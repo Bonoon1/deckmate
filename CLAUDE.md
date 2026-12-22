@@ -4,12 +4,14 @@ Engelstalige web-app die decks maakt, beoordeelt en bespreekt. De volledige opdr
 
 ## Stand
 - Repo: https://github.com/Bonoon1/deckmate (openbaar). De GitHub CLI staat niet op de pc; pushen gaat met gewone git.
-- **Huidige fase: 1**, gebouwd en getest op branch `phase-1`. Nog geen "akkoord" gekregen.
-- PR: https://github.com/Bonoon1/deckmate/pull/1. De CI draait bij elke push.
-- Preview: https://deckmate-git-phase-1-bonoon.vercel.app (Vercel Hobby, gekoppeld aan de repo).
+- **Fase 1 is af**: akkoord van de eigenaar op 22-12-2026, na een geslaagde controle op een echte iPhone. Gemerged via https://github.com/Bonoon1/deckmate/pull/1.
+- App: https://deckmate-bonoon.vercel.app (bouwt vanaf `main`). Elke andere branch krijgt een eigen preview: `deckmate-git-<branch>-bonoon.vercel.app`.
+- **Huidige fase: 2**, nog niet begonnen. Werk op een nieuwe branch `phase-2` vanaf `main`.
 - **Volgende stap, samen met de eigenaar (weinig ervaring met GitHub, dus korte stappen):**
-  1. iPhone-controle: installeren, notch, toetsenbord, decklink, export en import. De eigenaar liet de Vercel-login voor previews uitzetten; zet die weer aan (Settings, Deployment Protection) voordat er keys in Vercel komen.
-  2. Pas na "akkoord": PR mergen en fase 2 starten op branch `phase-2`. Tot de merge toont de productielink een 404.
+  1. Zet eerst de Vercel-login voor previews weer aan (Settings, Deployment Protection). Die staat uit voor de iPhone-controle en moet aan voordat er keys in Vercel komen.
+  2. Help de eigenaar met de keys: `docs/PLAN.md`, "WAT IK ZELF DOE", "Voor fase 2". Nooit om een key in de chat vragen.
+  3. Bouw fase 2 volgens `docs/PLAN.md`, met de kaartplaatjes erbij (zie Open punten).
+- PR openen: geef de eigenaar een vooraf ingevulde GitHub-link, of gebruik Chrome als de eigenaar dat goedvindt. Mergen met gewone git (`--no-ff`), zodat de auteur neutraal blijft.
 
 ## Stack
 Next.js 16 (App Router), React 19, TypeScript 6 strict, gewone CSS, Vitest, Playwright. Geen database. Node 22.18+ (scripts draaien TypeScript direct).
@@ -60,7 +62,7 @@ Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oud
 - Arenanummer uit de API halen (`rawName`) is nog niet uitgezocht; nu staan alle slots open.
 - Wens van de eigenaar: echte kaartplaatjes, want de vlaggen zijn niet duidelijk genoeg. De adressen komen uit `/cards` (`iconUrls`, wordt al gelezen in `engine/levels.ts`). Onbewerkt tonen (fan content policy); de vlagtegel blijft als reserve.
 - Fase 2: Player, Decks en Chat gebruiken nu de vaste voorbeeldspeler uit `lib/app.ts`. Maak die afhankelijk van de gekozen speler.
-- Alleen op een echte iPhone te testen: toetsenbord, notch, installeren, decklink, delen van het exportbestand.
+- Alleen op een echte iPhone te testen, dus na elke fase opnieuw: toetsenbord, notch, installeren, decklink, delen van het exportbestand.
 
 ## Later (buiten de opdracht)
 Seizoensranglijst, tier list maker, stemmen op kaarten, 2v2 en tijdelijke spelmodi.
