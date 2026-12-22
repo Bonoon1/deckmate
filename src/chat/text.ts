@@ -58,6 +58,8 @@ const en = {
   tested: (swaps: string, win: number) => `${swaps}: ${num(win)}%`,
   counted: (games: number, total: Score, decks: readonly (Score & { name: string })[]) =>
     [`Counted by the app, your last ${games} battles without duels: ${total.won} won, ${total.lost} lost${total.drawn ? `, ${total.drawn} drawn` : ""}.`, ...decks.map((d) => `• ${d.name}: ${d.won} won, ${d.lost} lost`)].join("\n"),
+  greeting: "Hi! Ask me anything about your decks. I can build one around a card, improve yours, tell you why you lose, or explain how to counter something.",
+  offTopic: "I only know about Clash Royale. Ask me about your decks, your battles or a card.",
   byFigures: "By the figures alone, the app found no better variant within three swaps.",
   worked: (cards: string, based: string | null) =>
     `Here is your idea worked out.${cards ? ` I kept ${cards} in the deck.` : ""}${based ? ` It starts from the known deck ${based}.` : ""}`,
@@ -141,6 +143,8 @@ const nl: typeof en = {
   tested: (swaps, win) => `${swaps}: ${num(win)}%`,
   counted: (games, total, decks) =>
     [`Geteld door de app, je laatste ${games} potjes zonder duels: ${total.won} gewonnen, ${total.lost} verloren${total.drawn ? `, ${total.drawn} gelijk` : ""}.`, ...decks.map((d) => `• ${d.name}: ${d.won} gewonnen, ${d.lost} verloren`)].join("\n"),
+  greeting: "Hoi! Vraag me alles over je decks. Ik kan er een bouwen rond een kaart, jouw deck verbeteren, kijken waarom je verliest, of uitleggen hoe je iets countert.",
+  offTopic: "Ik weet alleen iets van Clash Royale. Vraag me iets over je decks, je potjes of een kaart.",
   byFigures: "Puur op de cijfers vond de app binnen drie wissels geen betere variant.",
   worked: (cards, based) =>
     `Hier is je idee uitgewerkt.${cards ? ` ${cards} ${cards.includes(" en ") ? "staan" : "staat"} vast in het deck.` : ""}${based ? ` Het begint bij het bekende deck ${based}.` : ""}`,

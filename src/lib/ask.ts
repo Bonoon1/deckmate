@@ -106,6 +106,10 @@ export async function askAi(app: App, message: string, chat: Chat, post: Post, o
   const before = { ...start, locked: [...new Set([...start.locked, ...keep])].filter((id) => !found.replace.includes(id)) };
   const reply = answer(parsed, before);
 
+  // These need no figures, so they cost no answer of the smart model either.
+  const fixed = intent === "question" && { greeting: t.greeting, off_topic: t.offTopic, battles: "", playing: "", other: "" }[found.about];
+  if (fixed) return { reply: { ...reply, blocks: [{ type: "text", text: fixed }] }, note: "" };
+
   if (intent === "question" || intent === "rate" || intent === "why") {
     if (intent !== "question" && !before.deck) return { reply, note: "" };
     const facts = [

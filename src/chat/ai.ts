@@ -19,7 +19,7 @@ export const ACTIONS = {
 } as const satisfies Record<string, Intent>;
 export type Action = keyof typeof ACTIONS;
 export const DECKS = ["chat", "own", "idea"] as const;
-export const TOPICS = ["battles", "playing", "other"] as const;
+export const TOPICS = ["battles", "playing", "other", "greeting", "off_topic"] as const;
 
 export interface Choice {
   name: Action;

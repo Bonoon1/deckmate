@@ -6,9 +6,9 @@ import { LiveError } from "./clash.ts";
 const BASE = "https://generativelanguage.googleapis.com/v1beta";
 /**
  * All have a free tier, each with its own limit, and all are overloaded now and then.
- * Measured on 22 December 2026: Helium gives by far the best advice, but only 20 times a day.
- * Without thinking it answers in about 2 seconds, with a little thinking in 18 to 55.
- * Gemini 3 Flash takes about 10 seconds and the Lite models 1 to 8.
+ * Measured on 22 December 2026: Helium gives by far the best advice, and Gemini 3 Flash the
+ * next best, but each only 20 times a day. Helium answers in about 2 seconds without thinking,
+ * and in 18 to 55 with a little. Flash takes 8 to 17 seconds and the Lite models 1 to 12.
  */
 const HELIUM = "gemini-helium";
 const FLASH = "gemini-3-flash-preview";
@@ -175,7 +175,7 @@ const PARAMETERS: Record<Action, { description: string; properties?: Json; requi
       about: {
         type: "string",
         enum: TOPICS,
-        description: "battles: how their battles went, or why they lose or win. playing: how to play or counter a card or a deck. other: everything else.",
+        description: "battles: how their battles went, or why they lose or win. playing: how to play or counter a card or a deck. other: everything else about the game. greeting: only a greeting or thanks. off_topic: not about Clash Royale at all.",
       },
       ...WHICH,
     },
@@ -313,13 +313,11 @@ const EXPLAIN = `You are the coach in Deckmate, an app for Clash Royale decks. Y
 The input is JSON with the player's "message", the conversation before it in "recent", and everything the app knows in "facts".
 Answer the question directly in the first sentence. No greeting, and do not repeat the question. Then explain the one or two reasons that matter most, and end with one concrete thing to do.
 Every sentence must help answer this question. Leave out whatever is true but beside the point: most of the facts are.
-- Why they lose: say how it went per deck they used. Use "What the opponents had in the lost" battles and the weak spots of that deck to find the pattern, and say which card of theirs should answer it. Also say it when the results are fine, when there are too few battles to tell, or when they switch decks a lot.
+- Why they lose: the app shows the counts of won and lost battles below your answer, so leave those out. If they won more than they lost, start by saying that it is going better than they think. Use "What the opponents had in the lost" battles and the weak spots of that deck to find the pattern, and say which card of theirs should answer it. Also say it when there are too few battles to tell, or when they switch decks a lot.
 - How to counter or play a card: say what to place, where and when, using the cards of the player's own deck. Be honest if the deck has no good answer. No figures.
 - What they think of a deck: how it wins, what is good, what is weak, and what to change first.
 - Best deck or card: weigh the win rate and the number of games, and whether the player owns the cards at a good level.
-- Upgrades: compare the levels of the cards in the deck they use. Level 16 is the highest, so a card at 16 needs nothing.
-- A greeting: greet back in one sentence, and say that you can build a deck, improve theirs, or look at why they lose.
-- Not about Clash Royale: say in one sentence that you only help with that.
+- Upgrades: first the cards in the deck they use. Level 16 is the highest, so a card at 16 needs nothing. If that whole deck is done, say so and take the most useful card from "Often used in Ranked, but not at the highest level yet".
 Rules for figures and names:
 - Use at most 3 figures. Copy them exactly from "facts", in digits, and name the card or deck they belong to in the same sentence. Never calculate, estimate, round, count or combine figures yourself.
 - "used in" says how popular a card is, and "win rate" how often it wins. A win rate over few games means little.

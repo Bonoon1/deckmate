@@ -1,4 +1,4 @@
-import { autoName, type CardId, type Deck, type GameMode, type Role } from "../engine/index.ts";
+import { autoName, MAX_GAME_LEVEL, type CardId, type Deck, type GameMode, type Role } from "../engine/index.ts";
 import type { App } from "../lib/app.ts";
 import { MODES as BATTLE_MODES, percent, readTime, whole } from "../lib/format.ts";
 import { TEXT } from "./text.ts";
@@ -117,7 +117,7 @@ export function battleLines(app: AppData, now = Date.now()): string[] {
   const score = (x: Score) => `${x.won} won, ${x.lost} lost${x.drawn ? `, ${x.drawn} drawn` : ""}`;
   const often = [...met].filter(([, n]) => n.lost >= 2 && n.lost > n.won).sort(([, a], [, b]) => b.lost - a.lost || a.won - b.won).slice(0, 8);
   return [
-    `All ${games} together: ${score(total)}. In events and tournaments the card levels can differ from the player's own.`,
+    `All ${games} together: ${score(total)}${total.won > total.lost ? ", so more won than lost" : total.won < total.lost ? ", so more lost than won" : ""}. In events and tournaments the card levels can differ from the player's own.`,
     ...decks.flatMap((d) => [
       `Used the ${d.name} deck: ${d.cards.map(engine.cardName).join(", ")}. In these battles: ${score(d)}.`,
       ...lossLines(engine, d),
@@ -154,6 +154,21 @@ export function cardLines({ engine, collection, stats }: AppData, ids: Iterable<
   });
 }
 
+const TO_UPGRADE = 8;
+/** The owned cards below the highest level that good players use most. */
+function upgradeLine({ engine, collection, stats }: AppData): string[] {
+  const longest = stats?.modes.ranked.periods.reduce((a, b) => (b.days > a.days ? b : a));
+  if (!longest || longest.battles < MIN_BATTLES) return [];
+  const below = longest.cards
+    .toSorted(([, a], [, b]) => b - a)
+    .flatMap(([id]) => {
+      const level = collection.get(id)?.level;
+      return level && level < MAX_GAME_LEVEL && engine.catalog.has(id) ? [`${engine.cardName(id)} (level ${level})`] : [];
+    })
+    .slice(0, TO_UPGRADE);
+  return below.length ? [`Often used in Ranked, but not at the highest level yet: ${below.join(", ")}.`] : ["Every card the player owns is at the highest level."];
+}
+
 /** Everything the app knows, as text. Every figure is counted or predicted by the app. */
 export function allData(app: AppData, deck: Deck | null, title: string): string {
   const { engine, stats } = app;
@@ -174,6 +189,7 @@ export function allData(app: AppData, deck: Deck | null, title: string): string 
   }
   const played = battleLines(app);
   if (played.length) lines.push("", "THE PLAYER'S LAST BATTLES, newest first", ...played);
+  lines.push("", "UPGRADES", ...upgradeLine(app));
   lines.push("", "ALL CARDS", ...cardLines(app, engine.catalog.keys()));
   return lines.join("\n");
 }

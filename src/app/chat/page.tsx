@@ -32,20 +32,23 @@ function useVisibleHeight() {
   }, []);
 }
 
-/** Whether the AI answers on this device. false until the server says so. */
+/** Whether the AI answers on this device. null until the server has said so; `ask` waits for that. */
 function useAi() {
-  const [ai, setAi] = useState(false);
+  const [ai, setAi] = useState<boolean | null>(null);
+  const answer = useRef<Promise<boolean> | null>(null);
+  const ask = () =>
+    (answer.current ??= fetch("/api/chat", { signal: AbortSignal.timeout(8000) })
+      .then((r) => r.json())
+      .then((x: { ai?: unknown }) => x.ai === true)
+      .catch(() => false));
   useEffect(() => {
     let here = true;
-    fetch("/api/chat")
-      .then((r) => r.json())
-      .then((x: { ai?: unknown }) => here && setAi(x.ai === true))
-      .catch(() => {});
+    void ask().then((x) => here && setAi(x));
     return () => {
       here = false;
     };
   }, []);
-  return ai;
+  return { ai, ask };
 }
 
 function Blocks({ blocks }: { blocks: Block[] }) {
@@ -79,7 +82,7 @@ function promptBefore(messages: Message[], index: number): string | null {
 export default function ChatPage() {
   const state = useAppState();
   const app = useApp();
-  const ai = useAi();
+  const { ai, ask } = useAi();
   /** What the AI is doing now, or "" when it is not. */
   const [step, setStep] = useState("");
   const busy = !!step;
@@ -103,7 +106,8 @@ export default function ChatPage() {
     const before = getState().chat;
     update(() => ({ chat: { ...before, messages: [...before.messages, { from: "me", text: clean }] } }));
     const asked = getState().chat;
-    const { reply, note } = ai
+    if (ai === null) setStep("Connecting…");
+    const { reply, note } = (ai ?? (await ask()))
       ? await askAi(await freshApp(() => setStep("Getting your latest battles…")), clean, before, post, setStep)
       : { reply: app.chat.respond(clean, before.context), note: "" };
     setStep("");
@@ -128,7 +132,7 @@ export default function ChatPage() {
     <main className="chat">
       <div className="chat-bar">
         <h1>Chat</h1>
-        <p>{ai ? "With Gemini AI" : "Simple chat: fixed rules, no AI"}</p>
+        <p>{ai === null ? "Connecting…" : ai ? "With Gemini AI" : "Simple chat: fixed rules, no AI"}</p>
         {state && total > 0 && (
           <div className="chat-tools">
             <button

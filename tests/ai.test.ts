@@ -80,6 +80,7 @@ describe("what the AI gets to see", () => {
   it("holds every kind of statistic, but no names or tags", () => {
     for (const part of [
       /^Deck "Current deck": .*Predicted win rate \d+\.\d%(?: \(by its cards alone \d+\.\d%\))?, score/m, /^Hard matchup for "Current deck": .+ \(.+\), predicted win rate/m, /^Weak spot: /m,
+      /^(?:Often used in Ranked, but not at the highest level yet: .+ \(level \d+\)|Every card the player owns)/m,
       /^POPULAR DECKS IN RANKED, from [\d,]+ battles$/m, /^POPULAR DECKS IN TROPHY ROAD/m, /^(?:Won|Lost|Draw) \d-\d, .+ ago, with the .+ deck.* against .+\.$/m, /^All \d+ together: \d+ won, \d+ lost/m,
       /^Hog Rider: 4 elixir; win condition.*; player has it at level \d+; Ranked: used in \d+\.\d% of decks, Ranked win rate \d+\.\d%; Trophy Road: /m,
     ]) expect(data).toMatch(part);
@@ -103,7 +104,7 @@ describe("the counted battles", () => {
   const lines = (battles: ReturnType<typeof battle>[]) => battleLines({ ...app, battles }, Date.UTC(2026, 11, 22, 12));
   it("counts per deck, per opposing card and in total", () => {
     const text = lines([battle([1, 0], 0), battle([0, 1], 5), battle([1, 3], 30), battle([1, 1], 80, { type: "x" }), battle([0, 1], 90, {}, other)]).join("\n");
-    expect(text).toContain("All 5 together: 1 won, 3 lost, 1 drawn.");
+    expect(text).toContain("All 5 together: 1 won, 3 lost, 1 drawn, so more lost than won.");
     expect(text).toMatch(/^Used the .+ deck: .+ In these battles: 1 won, 2 lost, 1 drawn\.$/m);
     expect(text).toMatch(/^Used the Golem .*deck: .+ In these battles: 0 won, 1 lost\.$/m);
     expect(text).toContain("The opponent had Golem in 3 lost and 1 won battles.");
@@ -280,6 +281,13 @@ describe("asking the AI", () => {
     const { reply } = await ask(post, "tell me more about your idea", chat);
     expect(sent[0]!.ideaDeck).toEqual(idea.cards.map(name));
     expect(reply.context.deck).toEqual(idea);
+  });
+  it("greets and declines without spending an answer of the smart model", async () => {
+    for (const [about, text] of [["greeting", "Hoi!"], ["off_topic", "alleen iets van Clash Royale"]] as const) {
+      const { post, sent } = server(choose("answer_question", { language: "nl", about }));
+      expect(textOf((await ask(post, "hoi")).reply)).toContain(text);
+      expect(sent).toHaveLength(1);
+    }
   });
   it("explains why cards are there, with their statistics", async () => {
     const { post, sent } = server(choose("explain_cards", { cards: ["Hog Rider"] }), { text: "Hog Rider attacks towers." });
