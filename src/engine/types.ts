@@ -49,6 +49,7 @@ export interface Card {
   icons: { base?: string; evolution?: string; hero?: string };
 }
 
+/** Keyed by card id, or by card name when the id has not been confirmed yet. */
 export type RoleTable = Record<string, { name: string; roles: string[]; lean: number }>;
 
 export interface OwnedCard {
@@ -70,6 +71,8 @@ export interface MetaDeck {
   cards: CardId[];
   games: number;
   wins: number;
+  /** The forms these cards were played in most often. */
+  forms?: Readonly<Record<string, Form>>;
 }
 
 export type Weights = Record<string, number>;
@@ -134,6 +137,8 @@ export interface DeckMetrics {
   winRate: number;
   levelsIncluded: boolean;
   exactGames: number;
+  /** Games won with exactly this deck. */
+  exactWins: number;
   similarGames: number;
   averageElixir: number;
   cycle: number;

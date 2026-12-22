@@ -1,0 +1,92 @@
+import { pairKey } from "./model.ts";
+import type { Catalog } from "./levels.ts";
+import type { CardId, Form, MetaDeck, ModelFile, Weights } from "./types.ts";
+
+export const GAME_MODES = ["ranked", "ladder"] as const;
+export type GameMode = (typeof GAME_MODES)[number];
+
+export interface DeckStat {
+  /** In slot order, as it was played most often. */
+  cards: CardId[];
+  forms: Record<string, Form>;
+  games: number;
+  wins: number;
+}
+export interface PeriodStats {
+  days: number;
+  battles: number;
+  /** [card, times played, times won] */
+  cards: [CardId, number, number][];
+}
+export interface ModeStats {
+  battles: number;
+  from: string | null;
+  to: string | null;
+  /** Only the periods that collecting already covers. */
+  periods: PeriodStats[];
+  decks: DeckStat[];
+}
+/** Made by scripts/collect/collect.py from the collected battles. */
+export interface StatsFile {
+  formatVersion: 1;
+  sample: boolean;
+  updatedAt: string;
+  collectingSince: string;
+  modes: Record<GameMode, ModeStats>;
+}
+
+/** Below this many battles the card win rates say too little. */
+export const MIN_ESTIMATE_BATTLES = 500;
+/** Rare cards are pulled towards 50% as if they had this many extra games. */
+const PRIOR_GAMES = 200;
+
+export const hasEstimate = (stats: StatsFile | null): stats is StatsFile =>
+  !!stats && stats.modes.ranked.battles >= MIN_ESTIMATE_BATTLES && stats.modes.ranked.decks.length > 0;
+
+/**
+ * A simple stand-in until there is a trained model: a deck is as strong as the
+ * average win rate of its cards. Uses Ranked only, where levels are nearly equal.
+ */
+export function baselineModel(stats: StatsFile): ModelFile {
+  const { periods, decks } = stats.modes.ranked;
+  const longest = periods.reduce<PeriodStats | null>((a, b) => (a && a.days > b.days ? a : b), null);
+  const weights: Weights = {};
+  const support = { cards: {} as Weights, pairs: {} as Weights };
+  for (const [id, uses, wins] of longest?.cards ?? []) {
+    const p = (wins + PRIOR_GAMES / 2) / (uses + PRIOR_GAMES);
+    weights[id] = Math.log(p / (1 - p)) / 8;
+    support.cards[id] = uses;
+  }
+  for (const { cards, games } of decks)
+    cards.forEach((a, i) => {
+      for (const b of cards.slice(i + 1)) {
+        const key = pairKey(a, b);
+        support.pairs[key] = (support.pairs[key] ?? 0) + games;
+      }
+    });
+  return {
+    formatVersion: 1,
+    sample: stats.sample,
+    version: `card-average-${stats.updatedAt}`,
+    trainedAt: stats.updatedAt,
+    members: [{ name: "card average", share: 1, cards: weights }],
+    levelWeight: null,
+    ratingWeight: null,
+    support,
+    evaluation: null,
+  };
+}
+
+/** Names a deck after its win conditions and, if needed, its costliest other card. */
+export function autoName(cards: readonly CardId[], catalog: Catalog): string {
+  const known = cards.flatMap((id) => catalog.get(id) ?? []);
+  const wins = known.filter((c) => c.roles.includes("win-condition")).slice(0, 2);
+  const others = known
+    .filter((c) => c.type !== "spell" && !wins.includes(c))
+    .sort((a, b) => (b.elixir ?? 0) - (a.elixir ?? 0) || a.id - b.id);
+  const parts = [...wins, ...others].slice(0, 2).map((c) => c.name);
+  return parts.length ? parts.join(" + ") : "Unknown deck";
+}
+
+export const metaDecksFrom = (stats: StatsFile, catalog: Catalog): MetaDeck[] =>
+  stats.modes.ranked.decks.map((d) => ({ ...d, name: autoName(d.cards, catalog) }));

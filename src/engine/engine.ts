@@ -33,6 +33,8 @@ const KNOWN_PAIR_GAMES = 100;
 const FULL_DATA_GAMES = 2000;
 /** Win rate spread in points at which the models count as fully disagreeing. */
 const FULL_DISAGREEMENT = 6;
+/** Decks are scored against this many of the most played decks. */
+const FIELD_SIZE = 40;
 
 const RARITY_EASE: Record<Rarity, number> = {
   common: 100,
@@ -59,8 +61,15 @@ export function createEngine(data: EngineData) {
   const { model } = data;
   const catalog = buildCatalog(data.cards, data.roles);
 
+  const formGames = new Map<string, number>();
+  for (const { forms, games } of data.metaDecks)
+    for (const [id, form] of Object.entries(forms ?? {}))
+      formGames.set(formKey(Number(id), form), (formGames.get(formKey(Number(id), form)) ?? 0) + games);
+  const mostGames = Math.max(1, ...formGames.values());
+  /** Popularity only breaks ties between forms the model has no opinion on. */
   const formValue = (id: CardId, form: "evolution" | "hero") =>
-    model.members.reduce((n, m) => n + m.share * (m.forms?.[formKey(id, form)] ?? 0), 0);
+    model.members.reduce((n, m) => n + m.share * (m.forms?.[formKey(id, form)] ?? 0), 0) +
+    (0.001 * (formGames.get(formKey(id, form)) ?? 0)) / mostGames;
 
   const arrange = (
     cards: readonly CardId[],
@@ -68,11 +77,22 @@ export function createEngine(data: EngineData) {
     slots: readonly SlotRule[] = SLOT_RULES,
   ) => arrangeDeck(cards, catalog, slots, { collection, formValue });
 
-  const field = data.metaDecks.flatMap((meta) => {
+  const known = data.metaDecks.flatMap((meta) => {
     const deck = arrange(meta.cards);
     return deck ? [{ meta, deck }] : [];
   });
+  const field = [...known].sort((a, b) => b.meta.games - a.meta.games).slice(0, FIELD_SIZE);
   const scoreField = compileField(model, field);
+  /** Card -> 1 for every known deck that holds it. */
+  const holds = new Map<CardId, Uint8Array>();
+  known.forEach(({ meta }, i) => {
+    for (const id of meta.cards) {
+      let row = holds.get(id);
+      if (!row) holds.set(id, (row = new Uint8Array(known.length)));
+      row[i] = 1;
+    }
+  });
+  const shared = new Uint8Array(known.length);
   const pairGames = pairTable(model.support.pairs);
 
   function averageElixir(cards: readonly CardId[]) {
@@ -90,33 +110,43 @@ export function createEngine(data: EngineData) {
   }
 
   function games(cards: readonly CardId[]) {
-    let exact = 0;
-    let similar = 0;
-    for (const { meta } of field) {
-      if (!meta.games) continue;
-      const shared = sharedCards(cards, meta.cards);
-      if (shared === DECK_SIZE) exact += meta.games;
-      else if (shared >= SIMILAR_DECK_CARDS) similar += meta.games;
+    shared.fill(0);
+    for (const id of cards) {
+      const row = holds.get(id);
+      if (row) for (let i = 0; i < row.length; i++) shared[i]! += row[i]!;
     }
-    return { exact, similar };
+    let exact = 0;
+    let wins = 0;
+    let similar = 0;
+    for (let i = 0; i < shared.length; i++) {
+      if (shared[i]! < SIMILAR_DECK_CARDS) continue;
+      const { meta } = known[i]!;
+      if (shared[i] === DECK_SIZE) {
+        exact += meta.games;
+        wins += meta.wins;
+      } else similar += meta.games;
+    }
+    return { exact, wins, similar };
   }
 
   function metrics(deck: Deck, collection?: Collection): DeckMetrics {
     const { cards } = deck;
     const result = scoreField(deck);
-    const { exact, similar } = games(cards);
+    const { exact, wins, similar } = games(cards);
 
     const seen = Math.log1p(exact + 0.25 * similar) / Math.log1p(FULL_DATA_GAMES);
-    let known = 0;
+    let knownPairs = 0;
     let pairs = 0;
     for (let i = 0; i < cards.length; i++)
       for (let j = i + 1; j < cards.length; j++) {
         pairs++;
-        known += Math.min(1, pairGames(cards[i]!, cards[j]!) / KNOWN_PAIR_GAMES);
+        knownPairs += Math.min(1, pairGames(cards[i]!, cards[j]!) / KNOWN_PAIR_GAMES);
       }
-    const agreement = 1 - Math.min(1, (result.disagreement * 100) / FULL_DISAGREEMENT);
+    // One model cannot agree or disagree with anything, so it earns nothing here.
+    const agreement =
+      model.members.length > 1 ? 1 - Math.min(1, (result.disagreement * 100) / FULL_DISAGREEMENT) : 0;
     const confidence =
-      100 * (0.4 * Math.min(1, seen) + 0.35 * (pairs ? known / pairs : 0) + 0.25 * agreement);
+      100 * (0.4 * Math.min(1, seen) + 0.35 * (pairs ? knownPairs / pairs : 0) + 0.25 * agreement);
 
     const mean = (f: (id: CardId) => number) =>
       cards.length ? cards.reduce((n, id) => n + f(id), 0) / cards.length : 0;
@@ -125,6 +155,7 @@ export function createEngine(data: EngineData) {
       winRate,
       levelsIncluded: false,
       exactGames: exact,
+      exactWins: wins,
       similarGames: similar,
       averageElixir: averageElixir(cards),
       cycle: cycle(cards),
@@ -219,7 +250,8 @@ export function createEngine(data: EngineData) {
   return {
     catalog,
     model,
-    metaDecks: field,
+    /** Every known deck, not only the ones used for scoring. */
+    metaDecks: known,
     arrange,
     metrics,
     matchups,

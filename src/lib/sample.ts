@@ -31,7 +31,7 @@ export interface ApiPlayer {
   name: string;
   trophies: number;
   bestTrophies: number;
-  arena: { name: string };
+  arena: { name: string; rawName?: string };
   cards: ApiPlayerCard[];
   supportCards: ApiPlayerCard[];
   currentDeck: ApiPlayerCard[];

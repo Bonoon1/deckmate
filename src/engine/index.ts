@@ -5,6 +5,7 @@ export * from "./slots.ts";
 export * from "./validate.ts";
 export * from "./model.ts";
 export * from "./engine.ts";
+export * from "./baseline.ts";
 export * from "./search.ts";
 export * from "./link.ts";
 export * from "../config/deck-rules.ts";
