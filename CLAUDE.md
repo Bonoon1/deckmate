@@ -6,14 +6,13 @@ Engelstalige web-app die decks maakt, beoordeelt en bespreekt. De volledige opdr
 - Repo: https://github.com/Bonoon1/deckmate (openbaar). De GitHub CLI staat niet op de pc; pushen gaat met gewone git.
 - **Fase 1 is af**: akkoord van de eigenaar op 22-12-2026, na een geslaagde controle op een echte iPhone. Gemerged via https://github.com/Bonoon1/deckmate/pull/1.
 - App: https://deckmate-phi.vercel.app (openbaar, bouwt vanaf `main`; `deckmate-bonoon` vraagt een Vercel-login). Elke andere branch krijgt een eigen preview: `deckmate-git-<branch>-bonoon.vercel.app`.
-- **Huidige fase: 2**, op branch `phase-2`. Gebouwd en getest met nagebootste antwoorden; met de echte key werken de verbinding en het verzamelen, een echte speler is nog niet bekeken:
+- **Huidige fase: 2**, op branch `phase-2`. Gebouwd en getest met nagebootste antwoorden; ook getest met de echte key, de tag van de eigenaar en een echte iPhone ("alles ziet er erg goed uit", 22-12-2026):
   API-koppeling met PIN, `/api/health`, kaartplaatjes, battle log, Meta-scherm, verzamelworkflow.
-- **Nog te doen in fase 2:**
-  1. Vercel-login voor previews staat aan (22-12-2026, gecontroleerd). Nooit om een key in de chat vragen.
-  2. Keys en PIN staan goed; `/api/health` meldt alles werkend (22-12-2026).
-  3. Workflow "Collect battles" slaagde drie keer zonder dubbele potjes (22-12-2026: 10.607, waarvan 3.726 Trophy Road tussen 11.800 en 14.000 trofeeën). Het `push`-blok in `collect.yml` weghalen bij het mergen.
-  4. Echte tag vergelijken met het spel: huidig deck klopt volgens de eigenaar. Nog na te kijken: levels, laatste potjes en de iPhone.
-  5. Gemini-chat: **wacht op besluit van de eigenaar**, zie Gecontroleerde feiten.
+- **Nog te doen in fase 2, in deze volgorde:**
+  1. **Eerst dit, wens van de eigenaar:** op het Meta-scherm staan de populaire decks (Ranked en Trophy Road) nu ingeklapt. Toon bij elk deck meteen alle 8 kaarten, zonder openklappen. Nu is het een `<details>` in `PopularDeck` in `src/app/meta/page.tsx`. Let op de laadtijd: 12 decks zijn 96 plaatjes (`loading="lazy"` staat al aan). Pas de e2e-tests aan en laat de eigenaar op de iPhone kijken.
+  2. Gemini-chat: **wacht op besluit van de eigenaar**, advies is overslaan, zie Gecontroleerde feiten.
+  3. PR openen zodat de CI draait. Bij het mergen het `push`-blok in `collect.yml` weghalen. Mergen pas na "akkoord" van de eigenaar.
+  - Klaar: keys en PIN staan goed (`/api/health` meldt alles werkend; nooit om een key in de chat vragen), previews vragen een Vercel-login, "Collect battles" slaagde drie keer zonder dubbele potjes (10.607, waarvan 3.726 Trophy Road).
 - PR openen: geef de eigenaar een vooraf ingevulde GitHub-link, of gebruik Chrome als de eigenaar dat goedvindt. Mergen met gewone git (`--no-ff`), zodat de auteur neutraal blijft.
 
 ## Stack
