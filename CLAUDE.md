@@ -8,7 +8,7 @@ Engelstalige web-app die decks maakt, beoordeelt en bespreekt. De volledige opdr
 - PR: https://github.com/Bonoon1/deckmate/pull/1. De CI draait bij elke push.
 - Preview: https://deckmate-git-phase-1-bonoon.vercel.app (Vercel Hobby, gekoppeld aan de repo).
 - **Volgende stap, samen met de eigenaar (weinig ervaring met GitHub, dus korte stappen):**
-  1. iPhone-controle: installeren, notch, toetsenbord, decklink, export en import. De preview zit achter een Vercel-login.
+  1. iPhone-controle: installeren, notch, toetsenbord, decklink, export en import. De eigenaar liet de Vercel-login voor previews uitzetten; zet die weer aan (Settings, Deployment Protection) voordat er keys in Vercel komen.
   2. Pas na "akkoord": PR mergen en fase 2 starten op branch `phase-2`. Tot de merge toont de productielink een 404.
 
 ## Stack
@@ -58,6 +58,7 @@ Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oud
 - Voorbeeldlijst mist 10 nieuwe of onzekere kaarten, omdat hun id of kosten niet bevestigd zijn: Little Prince, Suspicious Bush, Berserker, Spirit Empress, Furnace, Void, Goblin Curse, Vines, Ronin, Minion Giant. Ook Barbarian King (nieuw in december 2026). In fase 2 komt de lijst uit `/cards`; vul dan de rollen aan.
 - Evolutie- en hero-vlaggen en elixirkosten in `data/sample/cards.json` komen deels uit het geheugen. Fase 2 vervangt ze.
 - Arenanummer uit de API halen (`rawName`) is nog niet uitgezocht; nu staan alle slots open.
+- Wens van de eigenaar: echte kaartplaatjes, want de vlaggen zijn niet duidelijk genoeg. De adressen komen uit `/cards` (`iconUrls`, wordt al gelezen in `engine/levels.ts`). Onbewerkt tonen (fan content policy); de vlagtegel blijft als reserve.
 - Fase 2: Player, Decks en Chat gebruiken nu de vaste voorbeeldspeler uit `lib/app.ts`. Maak die afhankelijk van de gekozen speler.
 - Alleen op een echte iPhone te testen: toetsenbord, notch, installeren, decklink, delen van het exportbestand.
 
