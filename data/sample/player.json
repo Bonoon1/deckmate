@@ -1,0 +1,1097 @@
+{
+ "tag": "#SAMPLE",
+ "name": "Sample Player",
+ "expLevel": 52,
+ "trophies": 7630,
+ "bestTrophies": 7815,
+ "arena": {
+  "id": 54000141,
+  "name": "Magic Academy",
+  "rawName": "Arena_L15"
+ },
+ "cards": [
+  {
+   "name": "Knight",
+   "id": 26000000,
+   "level": 12,
+   "maxLevel": 16,
+   "maxEvolutionLevel": 3,
+   "evolutionLevel": 3,
+   "rarity": "common",
+   "count": 220,
+   "elixirCost": 3
+  },
+  {
+   "name": "Archers",
+   "id": 26000001,
+   "level": 14,
+   "maxLevel": 16,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "common",
+   "count": 11,
+   "elixirCost": 3
+  },
+  {
+   "name": "Goblins",
+   "id": 26000002,
+   "level": 12,
+   "maxLevel": 16,
+   "maxEvolutionLevel": 2,
+   "rarity": "common",
+   "count": 228,
+   "elixirCost": 2
+  },
+  {
+   "name": "Giant",
+   "id": 26000003,
+   "level": 11,
+   "maxLevel": 14,
+   "maxEvolutionLevel": 2,
+   "evolutionLevel": 2,
+   "rarity": "rare",
+   "count": 284,
+   "elixirCost": 5
+  },
+  {
+   "name": "P.E.K.K.A",
+   "id": 26000004,
+   "level": 8,
+   "maxLevel": 11,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "epic",
+   "count": 422,
+   "elixirCost": 7
+  },
+  {
+   "name": "Minions",
+   "id": 26000005,
+   "level": 13,
+   "maxLevel": 16,
+   "rarity": "common",
+   "count": 227,
+   "elixirCost": 3
+  },
+  {
+   "name": "Balloon",
+   "id": 26000006,
+   "level": 7,
+   "maxLevel": 11,
+   "rarity": "epic",
+   "count": 701,
+   "elixirCost": 5
+  },
+  {
+   "name": "Witch",
+   "id": 26000007,
+   "level": 7,
+   "maxLevel": 11,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "epic",
+   "count": 701,
+   "elixirCost": 5
+  },
+  {
+   "name": "Barbarians",
+   "id": 26000008,
+   "level": 13,
+   "maxLevel": 16,
+   "maxEvolutionLevel": 1,
+   "rarity": "common",
+   "count": 11,
+   "elixirCost": 5
+  },
+  {
+   "name": "Golem",
+   "id": 26000009,
+   "level": 10,
+   "maxLevel": 11,
+   "rarity": "epic",
+   "count": 453,
+   "elixirCost": 8
+  },
+  {
+   "name": "Skeletons",
+   "id": 26000010,
+   "level": 15,
+   "maxLevel": 16,
+   "maxEvolutionLevel": 1,
+   "rarity": "common",
+   "count": 404,
+   "elixirCost": 1,
+   "evolutionLevel": 1
+  },
+  {
+   "name": "Valkyrie",
+   "id": 26000011,
+   "level": 13,
+   "maxLevel": 14,
+   "maxEvolutionLevel": 1,
+   "rarity": "rare",
+   "count": 169,
+   "elixirCost": 4
+  },
+  {
+   "name": "Skeleton Army",
+   "id": 26000012,
+   "level": 9,
+   "maxLevel": 11,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "epic",
+   "count": 305,
+   "elixirCost": 3
+  },
+  {
+   "name": "Bomber",
+   "id": 26000013,
+   "level": 14,
+   "maxLevel": 16,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "common",
+   "count": 420,
+   "elixirCost": 2
+  },
+  {
+   "name": "Musketeer",
+   "id": 26000014,
+   "level": 10,
+   "maxLevel": 14,
+   "maxEvolutionLevel": 3,
+   "evolutionLevel": 3,
+   "rarity": "rare",
+   "count": 607,
+   "elixirCost": 4
+  },
+  {
+   "name": "Baby Dragon",
+   "id": 26000015,
+   "level": 10,
+   "maxLevel": 11,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "epic",
+   "count": 395,
+   "elixirCost": 4
+  },
+  {
+   "name": "Prince",
+   "id": 26000016,
+   "level": 8,
+   "maxLevel": 11,
+   "rarity": "epic",
+   "count": 482,
+   "elixirCost": 5
+  },
+  {
+   "name": "Wizard",
+   "id": 26000017,
+   "level": 13,
+   "maxLevel": 14,
+   "maxEvolutionLevel": 3,
+   "rarity": "rare",
+   "count": 315,
+   "elixirCost": 5
+  },
+  {
+   "name": "Mini P.E.K.K.A",
+   "id": 26000018,
+   "level": 11,
+   "maxLevel": 14,
+   "maxEvolutionLevel": 2,
+   "evolutionLevel": 2,
+   "rarity": "rare",
+   "count": 587,
+   "elixirCost": 4
+  },
+  {
+   "name": "Spear Goblins",
+   "id": 26000019,
+   "level": 12,
+   "maxLevel": 16,
+   "rarity": "common",
+   "count": 48,
+   "elixirCost": 2
+  },
+  {
+   "name": "Giant Skeleton",
+   "id": 26000020,
+   "level": 8,
+   "maxLevel": 11,
+   "rarity": "epic",
+   "count": 686,
+   "elixirCost": 6
+  },
+  {
+   "name": "Hog Rider",
+   "id": 26000021,
+   "level": 11,
+   "maxLevel": 14,
+   "rarity": "rare",
+   "count": 323,
+   "elixirCost": 4
+  },
+  {
+   "name": "Minion Horde",
+   "id": 26000022,
+   "level": 13,
+   "maxLevel": 16,
+   "rarity": "common",
+   "count": 82,
+   "elixirCost": 5
+  },
+  {
+   "name": "Ice Wizard",
+   "id": 26000023,
+   "level": 5,
+   "maxLevel": 8,
+   "rarity": "legendary",
+   "count": 731,
+   "elixirCost": 3
+  },
+  {
+   "name": "Royal Giant",
+   "id": 26000024,
+   "level": 15,
+   "maxLevel": 16,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "common",
+   "count": 467,
+   "elixirCost": 6
+  },
+  {
+   "name": "Guards",
+   "id": 26000025,
+   "level": 8,
+   "maxLevel": 11,
+   "rarity": "epic",
+   "count": 716,
+   "elixirCost": 3
+  },
+  {
+   "name": "Princess",
+   "id": 26000026,
+   "level": 7,
+   "maxLevel": 8,
+   "rarity": "legendary",
+   "count": 459,
+   "elixirCost": 3
+  },
+  {
+   "name": "Dark Prince",
+   "id": 26000027,
+   "level": 7,
+   "maxLevel": 11,
+   "rarity": "epic",
+   "count": 742,
+   "elixirCost": 4
+  },
+  {
+   "name": "Ice Spirit",
+   "id": 26000030,
+   "level": 12,
+   "maxLevel": 16,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "common",
+   "count": 712,
+   "elixirCost": 1
+  },
+  {
+   "name": "Fire Spirit",
+   "id": 26000031,
+   "level": 14,
+   "maxLevel": 16,
+   "rarity": "common",
+   "count": 103,
+   "elixirCost": 1
+  },
+  {
+   "name": "Miner",
+   "id": 26000032,
+   "level": 5,
+   "maxLevel": 8,
+   "rarity": "legendary",
+   "count": 717,
+   "elixirCost": 3
+  },
+  {
+   "name": "Bowler",
+   "id": 26000034,
+   "level": 9,
+   "maxLevel": 11,
+   "rarity": "epic",
+   "count": 200,
+   "elixirCost": 5
+  },
+  {
+   "name": "Lumberjack",
+   "id": 26000035,
+   "level": 4,
+   "maxLevel": 8,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "legendary",
+   "count": 203,
+   "elixirCost": 4
+  },
+  {
+   "name": "Battle Ram",
+   "id": 26000036,
+   "level": 12,
+   "maxLevel": 14,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "rare",
+   "count": 330,
+   "elixirCost": 4
+  },
+  {
+   "name": "Inferno Dragon",
+   "id": 26000037,
+   "level": 4,
+   "maxLevel": 8,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "legendary",
+   "count": 144,
+   "elixirCost": 4
+  },
+  {
+   "name": "Ice Golem",
+   "id": 26000038,
+   "level": 13,
+   "maxLevel": 14,
+   "maxEvolutionLevel": 2,
+   "rarity": "rare",
+   "count": 325,
+   "elixirCost": 2
+  },
+  {
+   "name": "Mega Minion",
+   "id": 26000039,
+   "level": 12,
+   "maxLevel": 14,
+   "maxEvolutionLevel": 2,
+   "rarity": "rare",
+   "count": 541,
+   "elixirCost": 3
+  },
+  {
+   "name": "Dart Goblin",
+   "id": 26000040,
+   "level": 11,
+   "maxLevel": 14,
+   "maxEvolutionLevel": 1,
+   "rarity": "rare",
+   "count": 28,
+   "elixirCost": 3
+  },
+  {
+   "name": "Goblin Gang",
+   "id": 26000041,
+   "level": 14,
+   "maxLevel": 16,
+   "rarity": "common",
+   "count": 789,
+   "elixirCost": 3
+  },
+  {
+   "name": "Electro Wizard",
+   "id": 26000042,
+   "level": 7,
+   "maxLevel": 8,
+   "rarity": "legendary",
+   "count": 799,
+   "elixirCost": 4
+  },
+  {
+   "name": "Elite Barbarians",
+   "id": 26000043,
+   "level": 12,
+   "maxLevel": 16,
+   "rarity": "common",
+   "count": 540,
+   "elixirCost": 6
+  },
+  {
+   "name": "Hunter",
+   "id": 26000044,
+   "level": 7,
+   "maxLevel": 11,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "epic",
+   "count": 133,
+   "elixirCost": 4
+  },
+  {
+   "name": "Executioner",
+   "id": 26000045,
+   "level": 10,
+   "maxLevel": 11,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "epic",
+   "count": 153,
+   "elixirCost": 5
+  },
+  {
+   "name": "Bandit",
+   "id": 26000046,
+   "level": 4,
+   "maxLevel": 8,
+   "rarity": "legendary",
+   "count": 357,
+   "elixirCost": 3
+  },
+  {
+   "name": "Royal Recruits",
+   "id": 26000047,
+   "level": 14,
+   "maxLevel": 16,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "common",
+   "count": 170,
+   "elixirCost": 7
+  },
+  {
+   "name": "Night Witch",
+   "id": 26000048,
+   "level": 5,
+   "maxLevel": 8,
+   "rarity": "legendary",
+   "count": 730,
+   "elixirCost": 4
+  },
+  {
+   "name": "Bats",
+   "id": 26000049,
+   "level": 15,
+   "maxLevel": 16,
+   "maxEvolutionLevel": 1,
+   "rarity": "common",
+   "count": 593,
+   "elixirCost": 2
+  },
+  {
+   "name": "Royal Ghost",
+   "id": 26000050,
+   "level": 6,
+   "maxLevel": 8,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "legendary",
+   "count": 812,
+   "elixirCost": 3
+  },
+  {
+   "name": "Ram Rider",
+   "id": 26000051,
+   "level": 4,
+   "maxLevel": 8,
+   "rarity": "legendary",
+   "count": 605,
+   "elixirCost": 5
+  },
+  {
+   "name": "Zappies",
+   "id": 26000052,
+   "level": 12,
+   "maxLevel": 14,
+   "rarity": "rare",
+   "count": 722,
+   "elixirCost": 4
+  },
+  {
+   "name": "Rascals",
+   "id": 26000053,
+   "level": 13,
+   "maxLevel": 16,
+   "rarity": "common",
+   "count": 631,
+   "elixirCost": 5
+  },
+  {
+   "name": "Cannon Cart",
+   "id": 26000054,
+   "level": 7,
+   "maxLevel": 11,
+   "rarity": "epic",
+   "count": 556,
+   "elixirCost": 5
+  },
+  {
+   "name": "Mega Knight",
+   "id": 26000055,
+   "level": 4,
+   "maxLevel": 8,
+   "maxEvolutionLevel": 1,
+   "rarity": "legendary",
+   "count": 134,
+   "elixirCost": 7
+  },
+  {
+   "name": "Skeleton Barrel",
+   "id": 26000056,
+   "level": 15,
+   "maxLevel": 16,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "common",
+   "count": 247,
+   "elixirCost": 3
+  },
+  {
+   "name": "Flying Machine",
+   "id": 26000057,
+   "level": 12,
+   "maxLevel": 14,
+   "rarity": "rare",
+   "count": 2,
+   "elixirCost": 4
+  },
+  {
+   "name": "Wall Breakers",
+   "id": 26000058,
+   "level": 8,
+   "maxLevel": 11,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "epic",
+   "count": 756,
+   "elixirCost": 2
+  },
+  {
+   "name": "Royal Hogs",
+   "id": 26000059,
+   "level": 13,
+   "maxLevel": 14,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "rare",
+   "count": 473,
+   "elixirCost": 5
+  },
+  {
+   "name": "Goblin Giant",
+   "id": 26000060,
+   "level": 8,
+   "maxLevel": 11,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "epic",
+   "count": 800,
+   "elixirCost": 6
+  },
+  {
+   "name": "Fisherman",
+   "id": 26000061,
+   "level": 7,
+   "maxLevel": 8,
+   "rarity": "legendary",
+   "count": 371,
+   "elixirCost": 3
+  },
+  {
+   "name": "Electro Dragon",
+   "id": 26000063,
+   "level": 10,
+   "maxLevel": 11,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "epic",
+   "count": 22,
+   "elixirCost": 5
+  },
+  {
+   "name": "Firecracker",
+   "id": 26000064,
+   "level": 13,
+   "maxLevel": 16,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "common",
+   "count": 271,
+   "elixirCost": 3
+  },
+  {
+   "name": "Mighty Miner",
+   "id": 26000065,
+   "level": 4,
+   "maxLevel": 6,
+   "rarity": "champion",
+   "count": 167,
+   "elixirCost": 4
+  },
+  {
+   "name": "Elixir Golem",
+   "id": 26000067,
+   "level": 12,
+   "maxLevel": 14,
+   "rarity": "rare",
+   "count": 598,
+   "elixirCost": 3
+  },
+  {
+   "name": "Battle Healer",
+   "id": 26000068,
+   "level": 12,
+   "maxLevel": 14,
+   "rarity": "rare",
+   "count": 730,
+   "elixirCost": 4
+  },
+  {
+   "name": "Skeleton King",
+   "id": 26000069,
+   "level": 3,
+   "maxLevel": 6,
+   "rarity": "champion",
+   "count": 829,
+   "elixirCost": 4
+  },
+  {
+   "name": "Archer Queen",
+   "id": 26000072,
+   "level": 4,
+   "maxLevel": 6,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "champion",
+   "count": 149,
+   "elixirCost": 5
+  },
+  {
+   "name": "Golden Knight",
+   "id": 26000074,
+   "level": 4,
+   "maxLevel": 6,
+   "rarity": "champion",
+   "count": 3,
+   "elixirCost": 4
+  },
+  {
+   "name": "Skeleton Dragons",
+   "id": 26000080,
+   "level": 13,
+   "maxLevel": 16,
+   "rarity": "common",
+   "count": 321,
+   "elixirCost": 4
+  },
+  {
+   "name": "Electro Spirit",
+   "id": 26000084,
+   "level": 13,
+   "maxLevel": 16,
+   "rarity": "common",
+   "count": 734,
+   "elixirCost": 1
+  },
+  {
+   "name": "Electro Giant",
+   "id": 26000085,
+   "level": 7,
+   "maxLevel": 11,
+   "rarity": "epic",
+   "count": 762,
+   "elixirCost": 7
+  },
+  {
+   "name": "Phoenix",
+   "id": 26000087,
+   "level": 7,
+   "maxLevel": 8,
+   "rarity": "legendary",
+   "count": 4,
+   "elixirCost": 4
+  },
+  {
+   "name": "Goblin Demolisher",
+   "id": 26000095,
+   "level": 11,
+   "maxLevel": 14,
+   "rarity": "rare",
+   "count": 774,
+   "elixirCost": 4
+  },
+  {
+   "name": "Cannon",
+   "id": 27000000,
+   "level": 15,
+   "maxLevel": 16,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "common",
+   "count": 804,
+   "elixirCost": 3
+  },
+  {
+   "name": "Goblin Hut",
+   "id": 27000001,
+   "level": 10,
+   "maxLevel": 14,
+   "rarity": "rare",
+   "count": 540,
+   "elixirCost": 4
+  },
+  {
+   "name": "Mortar",
+   "id": 27000002,
+   "level": 13,
+   "maxLevel": 16,
+   "maxEvolutionLevel": 1,
+   "rarity": "common",
+   "count": 17,
+   "elixirCost": 4
+  },
+  {
+   "name": "Inferno Tower",
+   "id": 27000003,
+   "level": 13,
+   "maxLevel": 14,
+   "rarity": "rare",
+   "count": 733,
+   "elixirCost": 5
+  },
+  {
+   "name": "Bomb Tower",
+   "id": 27000004,
+   "level": 12,
+   "maxLevel": 14,
+   "rarity": "rare",
+   "count": 39,
+   "elixirCost": 4
+  },
+  {
+   "name": "Barbarian Hut",
+   "id": 27000005,
+   "level": 12,
+   "maxLevel": 14,
+   "rarity": "rare",
+   "count": 213,
+   "elixirCost": 6
+  },
+  {
+   "name": "Tesla",
+   "id": 27000006,
+   "level": 15,
+   "maxLevel": 16,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "common",
+   "count": 214,
+   "elixirCost": 4
+  },
+  {
+   "name": "Elixir Collector",
+   "id": 27000007,
+   "level": 12,
+   "maxLevel": 14,
+   "rarity": "rare",
+   "count": 792,
+   "elixirCost": 6
+  },
+  {
+   "name": "X-Bow",
+   "id": 27000008,
+   "level": 7,
+   "maxLevel": 11,
+   "rarity": "epic",
+   "count": 760,
+   "elixirCost": 6
+  },
+  {
+   "name": "Tombstone",
+   "id": 27000009,
+   "level": 12,
+   "maxLevel": 14,
+   "rarity": "rare",
+   "count": 460,
+   "elixirCost": 3
+  },
+  {
+   "name": "Goblin Cage",
+   "id": 27000012,
+   "level": 11,
+   "maxLevel": 14,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "rare",
+   "count": 299,
+   "elixirCost": 4
+  },
+  {
+   "name": "Goblin Drill",
+   "id": 27000013,
+   "level": 9,
+   "maxLevel": 11,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "epic",
+   "count": 556,
+   "elixirCost": 4
+  },
+  {
+   "name": "Fireball",
+   "id": 28000000,
+   "level": 11,
+   "maxLevel": 14,
+   "rarity": "rare",
+   "count": 735,
+   "elixirCost": 4
+  },
+  {
+   "name": "Arrows",
+   "id": 28000001,
+   "level": 14,
+   "maxLevel": 16,
+   "rarity": "common",
+   "count": 638,
+   "elixirCost": 3
+  },
+  {
+   "name": "Rage",
+   "id": 28000002,
+   "level": 9,
+   "maxLevel": 11,
+   "rarity": "epic",
+   "count": 66,
+   "elixirCost": 2
+  },
+  {
+   "name": "Rocket",
+   "id": 28000003,
+   "level": 12,
+   "maxLevel": 14,
+   "rarity": "rare",
+   "count": 826,
+   "elixirCost": 6
+  },
+  {
+   "name": "Goblin Barrel",
+   "id": 28000004,
+   "level": 7,
+   "maxLevel": 11,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "epic",
+   "count": 330,
+   "elixirCost": 3
+  },
+  {
+   "name": "Freeze",
+   "id": 28000005,
+   "level": 7,
+   "maxLevel": 11,
+   "rarity": "epic",
+   "count": 872,
+   "elixirCost": 4
+  },
+  {
+   "name": "Mirror",
+   "id": 28000006,
+   "level": 10,
+   "maxLevel": 11,
+   "rarity": "epic",
+   "count": 777
+  },
+  {
+   "name": "Lightning",
+   "id": 28000007,
+   "level": 7,
+   "maxLevel": 11,
+   "rarity": "epic",
+   "count": 726,
+   "elixirCost": 6
+  },
+  {
+   "name": "Zap",
+   "id": 28000008,
+   "level": 13,
+   "maxLevel": 16,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "common",
+   "count": 644,
+   "elixirCost": 2
+  },
+  {
+   "name": "Poison",
+   "id": 28000009,
+   "level": 10,
+   "maxLevel": 11,
+   "rarity": "epic",
+   "count": 724,
+   "elixirCost": 4
+  },
+  {
+   "name": "Graveyard",
+   "id": 28000010,
+   "level": 6,
+   "maxLevel": 8,
+   "rarity": "legendary",
+   "count": 651,
+   "elixirCost": 5
+  },
+  {
+   "name": "The Log",
+   "id": 28000011,
+   "level": 6,
+   "maxLevel": 8,
+   "rarity": "legendary",
+   "count": 714,
+   "elixirCost": 2
+  },
+  {
+   "name": "Tornado",
+   "id": 28000012,
+   "level": 10,
+   "maxLevel": 11,
+   "rarity": "epic",
+   "count": 611,
+   "elixirCost": 3
+  },
+  {
+   "name": "Clone",
+   "id": 28000013,
+   "level": 7,
+   "maxLevel": 11,
+   "rarity": "epic",
+   "count": 235,
+   "elixirCost": 3
+  },
+  {
+   "name": "Earthquake",
+   "id": 28000014,
+   "level": 11,
+   "maxLevel": 14,
+   "rarity": "rare",
+   "count": 511,
+   "elixirCost": 3
+  },
+  {
+   "name": "Barbarian Barrel",
+   "id": 28000015,
+   "level": 7,
+   "maxLevel": 11,
+   "maxEvolutionLevel": 2,
+   "evolutionLevel": 2,
+   "rarity": "epic",
+   "count": 392,
+   "elixirCost": 2
+  },
+  {
+   "name": "Heal Spirit",
+   "id": 28000016,
+   "level": 13,
+   "maxLevel": 14,
+   "rarity": "rare",
+   "count": 316,
+   "elixirCost": 1
+  },
+  {
+   "name": "Giant Snowball",
+   "id": 28000017,
+   "level": 15,
+   "maxLevel": 16,
+   "maxEvolutionLevel": 1,
+   "evolutionLevel": 1,
+   "rarity": "common",
+   "count": 195,
+   "elixirCost": 2
+  },
+  {
+   "name": "Royal Delivery",
+   "id": 28000018,
+   "level": 15,
+   "maxLevel": 16,
+   "rarity": "common",
+   "count": 84,
+   "elixirCost": 3
+  }
+ ],
+ "supportCards": [
+  {
+   "name": "Tower Princess",
+   "id": 159000000,
+   "level": 14,
+   "maxLevel": 16,
+   "rarity": "common"
+  }
+ ],
+ "currentDeck": [
+  {
+   "name": "Ice Spirit",
+   "id": 26000030,
+   "level": 12,
+   "maxLevel": 16,
+   "rarity": "common",
+   "elixirCost": 1
+  },
+  {
+   "name": "Ice Golem",
+   "id": 26000038,
+   "level": 13,
+   "maxLevel": 14,
+   "rarity": "rare",
+   "elixirCost": 2
+  },
+  {
+   "name": "Cannon",
+   "id": 27000000,
+   "level": 15,
+   "maxLevel": 16,
+   "rarity": "common",
+   "elixirCost": 3
+  },
+  {
+   "name": "Hog Rider",
+   "id": 26000021,
+   "level": 11,
+   "maxLevel": 14,
+   "rarity": "rare",
+   "elixirCost": 4
+  },
+  {
+   "name": "Musketeer",
+   "id": 26000014,
+   "level": 10,
+   "maxLevel": 14,
+   "rarity": "rare",
+   "elixirCost": 4,
+   "evolutionLevel": 2
+  },
+  {
+   "name": "Skeletons",
+   "id": 26000010,
+   "level": 15,
+   "maxLevel": 16,
+   "rarity": "common",
+   "elixirCost": 1,
+   "evolutionLevel": 1
+  },
+  {
+   "name": "Fireball",
+   "id": 28000000,
+   "level": 11,
+   "maxLevel": 14,
+   "rarity": "rare",
+   "elixirCost": 4
+  },
+  {
+   "name": "The Log",
+   "id": 28000011,
+   "level": 6,
+   "maxLevel": 8,
+   "rarity": "legendary",
+   "elixirCost": 2
+  }
+ ]
+}

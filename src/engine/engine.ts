@@ -1,0 +1,234 @@
+import {
+  DECK_SIZE,
+  MAX_GAME_LEVEL,
+  SIMILAR_DECK_CARDS,
+  SLOT_RULES,
+  type SlotRule,
+} from "../config/deck-rules.ts";
+import { buildCatalog } from "./levels.ts";
+import { compileField, formKey, pairTable, predict } from "./model.ts";
+import { arrangeDeck } from "./slots.ts";
+import { checkDeck, countRole } from "./validate.ts";
+import type {
+  ApiCard,
+  CardId,
+  Collection,
+  Deck,
+  DeckMetrics,
+  Matchup,
+  MetaDeck,
+  ModelFile,
+  Rarity,
+  Role,
+  RoleTable,
+  Swap,
+  Weakness,
+} from "./types.ts";
+
+/** Points taken off the score when nothing is known about a deck. */
+const UNCERTAINTY_PENALTY = 12;
+/** From this many games a card pair counts as known. */
+const KNOWN_PAIR_GAMES = 100;
+/** Data counts as complete from about this many games. */
+const FULL_DATA_GAMES = 2000;
+/** Win rate spread in points at which the models count as fully disagreeing. */
+const FULL_DISAGREEMENT = 6;
+
+const RARITY_EASE: Record<Rarity, number> = {
+  common: 100,
+  rare: 85,
+  epic: 60,
+  legendary: 40,
+  champion: 20,
+};
+
+const clamp = (x: number) => Math.min(100, Math.max(0, x));
+export const sharedCards = (a: readonly CardId[], b: readonly CardId[]) =>
+  a.reduce((n, id) => n + (b.includes(id) ? 1 : 0), 0);
+
+export interface EngineData {
+  cards: readonly ApiCard[];
+  roles: RoleTable;
+  model: ModelFile;
+  metaDecks: readonly MetaDeck[];
+}
+
+export type Engine = ReturnType<typeof createEngine>;
+
+export function createEngine(data: EngineData) {
+  const { model } = data;
+  const catalog = buildCatalog(data.cards, data.roles);
+
+  const formValue = (id: CardId, form: "evolution" | "hero") =>
+    model.members.reduce((n, m) => n + m.share * (m.forms?.[formKey(id, form)] ?? 0), 0);
+
+  const arrange = (
+    cards: readonly CardId[],
+    collection?: Collection,
+    slots: readonly SlotRule[] = SLOT_RULES,
+  ) => arrangeDeck(cards, catalog, slots, { collection, formValue });
+
+  const field = data.metaDecks.flatMap((meta) => {
+    const deck = arrange(meta.cards);
+    return deck ? [{ meta, deck }] : [];
+  });
+  const scoreField = compileField(model, field);
+  const pairGames = pairTable(model.support.pairs);
+
+  function averageElixir(cards: readonly CardId[]) {
+    const costs = cards.flatMap((id) => catalog.get(id)?.elixir ?? []);
+    return costs.length ? costs.reduce((a, b) => a + b, 0) / costs.length : 0;
+  }
+
+  /** Elixir needed to get back to the same card: the four cheapest cards. */
+  function cycle(cards: readonly CardId[]) {
+    return cards
+      .flatMap((id) => catalog.get(id)?.elixir ?? [])
+      .sort((a, b) => a - b)
+      .slice(0, 4)
+      .reduce((a, b) => a + b, 0);
+  }
+
+  function games(cards: readonly CardId[]) {
+    let exact = 0;
+    let similar = 0;
+    for (const { meta } of field) {
+      if (!meta.games) continue;
+      const shared = sharedCards(cards, meta.cards);
+      if (shared === DECK_SIZE) exact += meta.games;
+      else if (shared >= SIMILAR_DECK_CARDS) similar += meta.games;
+    }
+    return { exact, similar };
+  }
+
+  function metrics(deck: Deck, collection?: Collection): DeckMetrics {
+    const { cards } = deck;
+    const result = scoreField(deck);
+    const { exact, similar } = games(cards);
+
+    const seen = Math.log1p(exact + 0.25 * similar) / Math.log1p(FULL_DATA_GAMES);
+    let known = 0;
+    let pairs = 0;
+    for (let i = 0; i < cards.length; i++)
+      for (let j = i + 1; j < cards.length; j++) {
+        pairs++;
+        known += Math.min(1, pairGames(cards[i]!, cards[j]!) / KNOWN_PAIR_GAMES);
+      }
+    const agreement = 1 - Math.min(1, (result.disagreement * 100) / FULL_DISAGREEMENT);
+    const confidence =
+      100 * (0.4 * Math.min(1, seen) + 0.35 * (pairs ? known / pairs : 0) + 0.25 * agreement);
+
+    const mean = (f: (id: CardId) => number) =>
+      cards.length ? cards.reduce((n, id) => n + f(id), 0) / cards.length : 0;
+    const winRate = result.mean * 100;
+    return {
+      winRate,
+      levelsIncluded: false,
+      exactGames: exact,
+      similarGames: similar,
+      averageElixir: averageElixir(cards),
+      cycle: cycle(cards),
+      consistency: clamp(100 - result.deviation * 500),
+      confidence,
+      attackDefence: mean((id) => catalog.get(id)?.lean ?? 50),
+      f2p: mean((id) => {
+        const ease = RARITY_EASE[catalog.get(id)?.rarity ?? "common"];
+        if (!collection) return ease;
+        const level = collection.get(id)?.level ?? 0;
+        return (ease + (100 * level) / MAX_GAME_LEVEL) / 2;
+      }),
+      score: winRate - UNCERTAINTY_PENALTY * (1 - confidence / 100),
+    };
+  }
+
+  /** Known decks, hardest first. */
+  function matchups(deck: Deck): Matchup[] {
+    const { each } = scoreField(deck);
+    return field
+      .map((f, i) => ({ name: f.meta.name, deck: f.deck, winRate: each[i]! * 100 }))
+      .sort((a, b) => a.winRate - b.winRate);
+  }
+
+  function weaknesses(deck: Deck): Weakness[] {
+    const { cards } = deck;
+    const count = (role: Role) => countRole(cards, role, catalog);
+    const m = metrics(deck);
+    const found: Weakness[] = [];
+    for (const hard of matchups(deck).slice(0, 2))
+      if (hard.winRate < 48) found.push({ code: "bad-matchup", matchup: hard.name, value: hard.winRate });
+    if (count("anti-air") <= 2) found.push({ code: "few-anti-air", value: count("anti-air") });
+    if (!count("building")) found.push({ code: "no-building" });
+    if (!count("small-spell")) found.push({ code: "no-small-spell" });
+    if (!count("big-spell")) found.push({ code: "no-big-spell" });
+    if (!count("splash")) found.push({ code: "no-splash" });
+    if (!count("tank-killer")) found.push({ code: "no-tank-killer" });
+    if (m.averageElixir >= 4.2) found.push({ code: "expensive", value: m.averageElixir });
+    if (m.attackDefence >= 65) found.push({ code: "attack-heavy", value: m.attackDefence });
+    if (m.attackDefence <= 35) found.push({ code: "defence-heavy", value: m.attackDefence });
+    if (m.confidence < 45) found.push({ code: "uncertain", value: m.confidence });
+    return found;
+  }
+
+  /** Lists what changed between two decks and why each swap helps. */
+  function explainSwaps(from: Deck, to: Deck): Swap[] {
+    const out = from.cards.filter((id) => !to.cards.includes(id));
+    const added = to.cards.filter((id) => !from.cards.includes(id));
+    const before = scoreField(from).each;
+    // Pair each new card with the removed card it resembles most.
+    return added.map((id): Swap => {
+      const old = [...out].sort((a, b) => similarity(b, id) - similarity(a, id))[0] ?? id;
+      out.splice(out.indexOf(old), 1);
+      const addsRole = catalog
+        .get(id)
+        ?.roles.find((role) => countRole(from.cards, role, catalog) === 0);
+      const swapped = arrange(from.cards.map((c) => (c === old ? id : c)));
+      if (!swapped) return { out: old, in: id, addsRole };
+      let best = -1;
+      let gain = 0;
+      scoreField(swapped).each.forEach((p, i) => {
+        const g = (p - before[i]!) * 100;
+        if (g > gain) [best, gain] = [i, g];
+      });
+      return {
+        out: old,
+        in: id,
+        addsRole,
+        ...(best >= 0 && gain >= 0.5
+          ? { bestAgainst: field[best]!.meta.name, bestAgainstGain: gain }
+          : {}),
+      };
+    });
+  }
+
+  /** 0-1: how alike two cards are in role, cost and playing style. */
+  function similarity(a: CardId, b: CardId): number {
+    const x = catalog.get(a);
+    const y = catalog.get(b);
+    if (!x || !y) return 0;
+    const all = new Set([...x.roles, ...y.roles]);
+    const both = x.roles.filter((r) => y.roles.includes(r)).length;
+    const cost = Math.abs((x.elixir ?? 3) - (y.elixir ?? 3)) / 8;
+    return (
+      0.6 * (all.size ? both / all.size : 0) +
+      0.15 * (x.type === y.type ? 1 : 0) +
+      0.15 * (1 - cost) +
+      0.1 * (1 - Math.abs(x.lean - y.lean) / 100)
+    );
+  }
+
+  return {
+    catalog,
+    model,
+    metaDecks: field,
+    arrange,
+    metrics,
+    matchups,
+    weaknesses,
+    explainSwaps,
+    similarity,
+    check: (deck: Deck, options: { collection?: Collection; slots?: readonly SlotRule[]; excluded?: ReadonlySet<CardId> } = {}) =>
+      checkDeck(deck, { catalog, slots: SLOT_RULES, ...options }),
+    predict: (a: Deck, b: Deck) => predict(model, a, b) * 100,
+    cardName: (id: CardId) => catalog.get(id)?.name ?? `Card ${id}`,
+  };
+}
