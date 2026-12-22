@@ -1,4 +1,4 @@
-import { ACTIONS, DECKS, STYLES, type Action, type Choice } from "../chat/ai.ts";
+import { ACTIONS, DECKS, STYLES, TOPICS, type Action, type Choice } from "../chat/ai.ts";
 import type { LiveErrorCode } from "../lib/live.ts";
 import { LiveError } from "./clash.ts";
 
@@ -161,7 +161,7 @@ const PARAMETERS: Record<Action, { description: string; properties?: Json; requi
   remove_cards: { description: "Take cards out of the deck.", properties: { cards: names("The cards to take out."), ...KEEP, ...WHICH }, required: ["cards"] },
   improve_deck: {
     description: "Change the deck: make it better, stronger against something, or judge a swap of one card for another that the player asks about.",
-    properties: { ...KEEP, ...WHICH },
+    properties: { replace: names("Cards the player asks to take out in exchange for something else."), ...KEEP, ...WHICH },
   },
   rate_deck: { description: "Say what is good and weak about the deck, when the player asks for an opinion on the deck itself.", properties: WHICH },
   explain_cards: {
@@ -171,7 +171,15 @@ const PARAMETERS: Record<Action, { description: string; properties?: Json; requi
   answer_question: {
     description:
       "Any question that needs no new deck: why they lose or win, their battles, how to play or counter something, whether a card is good, which card to upgrade, popular decks, a greeting, or anything not about decks.",
-    properties: WHICH,
+    properties: {
+      about: {
+        type: "string",
+        enum: TOPICS,
+        description: "battles: how their battles went, or why they lose or win. playing: how to play or counter a card or a deck. other: everything else.",
+      },
+      ...WHICH,
+    },
+    required: ["about"],
   },
 };
 const TOOLS = Object.entries(PARAMETERS).map(([name, { description, properties, required = [] }]) => ({

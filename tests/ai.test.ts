@@ -19,9 +19,9 @@ const textOf = (r: Reply) => r.blocks.flatMap((b) => (b.type === "text" ? [b.tex
 describe("the AI's choice", () => {
   it("becomes a question for the engine", () => {
     expect(readChoice({ name: "build_deck", arguments: { language: "nl", cards: ["Hog Rider", "tesla"], without: ["The Log"], style: "fast" } }, read))
-      .toEqual({ deck: "chat", keep: [], parsed: { lang: "nl", intent: "build", cards: ids("Hog Rider, Tesla"), excluded: ids("The Log"), style: "fast" } });
+      .toEqual({ deck: "chat", keep: [], replace: [], about: "other", parsed: { lang: "nl", intent: "build", cards: ids("Hog Rider, Tesla"), excluded: ids("The Log"), style: "fast" } });
     expect(readChoice({ name: "remove_cards", arguments: { language: "en", cards: ["Fireball"], deck: "own", keep: ["Tesla"] } }, read))
-      .toEqual({ deck: "own", keep: ids("Tesla"), parsed: { lang: "en", intent: "without", cards: [], excluded: ids("Fireball"), style: undefined } });
+      .toEqual({ deck: "own", keep: ids("Tesla"), replace: [], about: "other", parsed: { lang: "en", intent: "without", cards: [], excluded: ids("Fireball"), style: undefined } });
   });
   it.each([
     ["build_deck", { cards: ["Fire Wizard King"] }],
@@ -148,6 +148,14 @@ describe("ideas of the AI", () => {
       if (better) expect(built.metrics.score).toBeGreaterThan(base.metrics.score);
     }
   });
+  it("may break the app's own rules only when the deck already did, or when the player asks for it", () => {
+    const deck = (cards: string) => app.search.measure({ cards: ids(cards), forms: {} });
+    const [hogless, single] = [deck("Hog Rider, Musketeer, Knight, Cannon, Fireball, The Log, Skeletons, Ice Golem"), deck("Hog Rider, Musketeer, Archers, Cannon, Fireball, The Log, Skeletons, Ice Golem")];
+    const test = (from: typeof base, out: string, into: string, replace: number[] = []) => testIdeas(app, from, [{ remove: ids(out), add: ids(into), explanation: "" }], { locked: [], excluded: [], cheaper: false, replace });
+    expect(test(hogless, "Knight", "Valkyrie")[0]!.breaks).toEqual(["anti-air"]);
+    expect(test(single, "Archers", "Valkyrie")).toEqual([]);
+    expect(test(single, "Archers", "Valkyrie", ids("Archers"))[0]!.breaks).toEqual(["anti-air"]);
+  });
   it("are dropped when they touch a fixed, excluded, missing or double card", () => {
     const fine = testIdeas(app, base, all, options)[0]!;
     expect(testIdeas(app, base, [fine, fine], options)).toHaveLength(1);
@@ -234,6 +242,13 @@ describe("asking the AI", () => {
     expect(sent[1]).toMatchObject({ language: "nl", facts: expect.stringMatching(/Mini P\.E\.K\.K\.A: .*tank killer/) });
     expect(sent[1]!.facts).toContain("THE PLAYER'S LAST BATTLES");
     expect(sent[2]!.problem).toBe("The figure 99,9% is not in the facts.");
+  });
+  it("adds the counted battles itself, and keeps win rates out of playing tips", async () => {
+    const lost = await ask(server(choose("answer_question", { about: "battles" }), { text: "You switch decks a lot." }).post, "why do I lose?");
+    expect(textOf(lost.reply)).toMatch(/^You switch decks a lot\.\nCounted by the app, your last \d+ battles without duels: \d+ won, \d+ lost.*\n• .+: \d+ won, \d+ lost/);
+    const figure = `Your deck wins ${app.engine.metrics(currentDeck(app), app.collection).winRate.toFixed(1)}%.`;
+    const play = await ask(server(choose("answer_question", { about: "playing" }), { text: `Place Tesla in the middle. Defend first. ${figure}` }).post, "how do I play Tesla?");
+    expect(textOf(play.reply)).toBe("Place Tesla in the middle. Defend first.");
   });
   it("gives the calculated answer when the words stay wrong", async () => {
     const wrong = { text: "It wins 99.9%." };

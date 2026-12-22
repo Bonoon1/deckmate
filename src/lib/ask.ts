@@ -1,5 +1,5 @@
 import { ACTIONS, plainText, problemWith, readChoice, soundPart, type Action } from "../chat/ai.ts";
-import { allData } from "../chat/data.ts";
+import { allData, countBattles } from "../chat/data.ts";
 import { readIdeas, testIdeas, type TestedIdea } from "../chat/ideas.ts";
 import { EMPTY_CONTEXT, type Block, type ChatContext, type Reply } from "../chat/respond.ts";
 import { TEXT } from "../chat/text.ts";
@@ -103,7 +103,7 @@ export async function askAi(app: App, message: string, chat: Chat, post: Post, o
         ? { ...chat.context, deck: idea, locked: chat.context.locked.filter((id) => idea.cards.includes(id)) }
         : chat.context;
   const keep = found.keep.filter((id) => start.deck?.cards.includes(id) && !parsed.excluded.includes(id));
-  const before = { ...start, locked: [...new Set([...start.locked, ...keep])] };
+  const before = { ...start, locked: [...new Set([...start.locked, ...keep])].filter((id) => !found.replace.includes(id)) };
   const reply = answer(parsed, before);
 
   if (intent === "question" || intent === "rate" || intent === "why") {
@@ -112,6 +112,8 @@ export async function askAi(app: App, message: string, chat: Chat, post: Post, o
       ...reply.blocks.flatMap((b) => (b.type === "text" && intent !== "question" ? [b.text] : [])),
       allData(app, before.deck, t.currentTitle.toLowerCase()),
     ].join("\n");
+    const { games, total, decks } = countBattles(app);
+    const counted: Block[] = intent === "question" && found.about === "battles" && games ? [{ type: "text", text: t.counted(games, total, decks) }] : [];
     onStep("Looking at your figures…");
     let problem: string | null = null;
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -120,10 +122,13 @@ export async function askAi(app: App, message: string, chat: Chat, post: Post, o
         return intent === "question" ? simple(noteFor(explained.error)) : { reply, note: noteFor(explained.error).replace(SIMPLE, CALCULATED) };
       const raw = field(explained.data, "text");
       const whole = plainText(typeof raw === "string" ? raw : "");
-      const check = (part: string) => problemWith(part, facts, message, read, engine.cardName);
+      const check = (part: string) =>
+        problemWith(part, facts, message, read, engine.cardName) ??
+        // How often a deck wins proves nothing about how to play one card.
+        (intent === "question" && found.about === "playing" && /\d\s?(?:%|procent|percent)/i.test(part) ? "Leave out win rates and other percentages: the question is how to play." : null);
       problem = check(whole);
       const text = soundPart(whole, check, "answer");
-      if (text) return { reply: { ...reply, blocks: [{ type: "text", text }, ...(intent === "rate" ? reply.blocks.filter((b) => b.type === "deck") : [])] }, note: "" };
+      if (text) return { reply: { ...reply, blocks: [{ type: "text", text }, ...(intent === "rate" ? reply.blocks.filter((b) => b.type === "deck") : []), ...counted] }, note: "" };
     }
     return intent === "question" ? simple(`Gemini's answer could not be checked, ${SIMPLE}`) : { reply, note: REFUSED };
   }
@@ -156,7 +161,7 @@ export async function askAi(app: App, message: string, chat: Chat, post: Post, o
   const analysis = words(field(invented.data, "analysis")).map((text): Block => ({ type: "text", text }));
   const sameCards = (deck: Deck) => deck.cards.toSorted((a, b) => a - b).join();
   const shown = new Set(reply.blocks.flatMap((b) => (b.type === "deck" ? [sameCards(b.deck)] : [])));
-  const tested = testIdeas(app, base, readIdeas(field(invented.data, "ideas"), read), { locked, excluded, cheaper: intent === "cheaper" });
+  const tested = testIdeas(app, base, readIdeas(field(invented.data, "ideas"), read), { locked, excluded, cheaper: intent === "cheaper", replace: found.replace });
   // The AI puts its favourite first. An idea the app also found is on screen already.
   const [best, ...others] = tested.filter((i) => !shown.has(sameCards(i.built.deck)));
   if (!best) return { reply: { ...reply, blocks: [...reply.blocks, ...analysis] }, note: tested.length ? "" : NO_IDEAS };
@@ -165,7 +170,7 @@ export async function askAi(app: App, message: string, chat: Chat, post: Post, o
   const baseTitle = changing ? (start.deck === idea ? t.previousTitle : t.currentTitle) : intent === "without" ? t.changedTitle : t.ideaTitle;
   const swaps = ({ remove, add }: { remove: CardId[]; add: CardId[] }) => remove.map((id, i) => `${engine.cardName(id)} → ${engine.cardName(add[i]!)}`);
   const list = (lines: string[]) => lines.map((l) => `• ${l}`).join("\n");
-  const ideaText = [...words(best.explanation), list(swaps(best)), t.figures(baseTitle, base.metrics, best.built.metrics)].join("\n\n");
+  const ideaText = [...words(best.explanation), list(swaps(best)), t.figures(baseTitle, base.metrics, best.built.metrics), ...(best.breaks.length ? [t.breaks(best.breaks)] : [])].join("\n\n");
   const otherLines = others.slice(0, MAX_OTHERS).map((i: TestedIdea) => t.tested(swaps(i).join(", "), i.built.metrics.winRate));
   const ideaBlocks: Block[] = [
     { type: "text", text: ideaText },
@@ -174,7 +179,8 @@ export async function askAi(app: App, message: string, chat: Chat, post: Post, o
   ];
 
   const improving = intent === "improve";
-  const calculated: Block[] = improving && !shown.size ? [{ type: "text", text: t.byFigures }] : reply.blocks;
+  // Whoever asks about one swap does not ask for the best deck.
+  const calculated: Block[] = !improving ? reply.blocks : found.replace.length ? [] : shown.size ? reply.blocks : [{ type: "text", text: t.byFigures }];
   // Follow-up questions go on with the best deck, not with one that scores lower.
   const score = reply.context.deck ? app.search.measure(reply.context.deck).metrics.score : -Infinity;
   const deck = improving && best.better && best.built.metrics.score > score ? best.built.deck : reply.context.deck;

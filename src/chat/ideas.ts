@@ -1,4 +1,4 @@
-import type { BuiltDeck, CardId } from "../engine/index.ts";
+import type { BuiltDeck, CardId, DeckIssue } from "../engine/index.ts";
 import { MIN_GAIN } from "../engine/index.ts";
 import { cardsIn } from "./ai.ts";
 import type { Token } from "./cards.ts";
@@ -14,7 +14,13 @@ export interface Idea {
 export interface TestedIdea extends Idea {
   built: BuiltDeck;
   better: boolean;
+  /** Rules for a good deck that it does not meet. The game itself allows such a deck. */
+  breaks: Advice[];
 }
+/** The app's own rules for a good deck. All other rules come from the game or the player. */
+const ADVICE = ["no-win-condition", "no-spell", "anti-air"] as const satisfies readonly DeckIssue["code"][];
+export type Advice = (typeof ADVICE)[number];
+const isAdvice = (code: DeckIssue["code"]): code is Advice => (ADVICE as readonly string[]).includes(code);
 
 const MAX_IDEAS = 5;
 
@@ -30,14 +36,18 @@ export function readIdeas(x: unknown, read: (text: string) => Token[]): Idea[] {
   });
 }
 
-/** The engine builds and measures every idea; one that breaks a rule is dropped. */
+/**
+ * The engine builds and measures every idea; one that breaks a rule is dropped.
+ * A rule the deck already broke does not count, and a swap the player asks for may break the app's own rules.
+ */
 export function testIdeas(
   { engine, search, collection, slots }: AppData,
   base: BuiltDeck,
   ideas: readonly Idea[],
-  { locked, excluded, cheaper }: { locked: readonly CardId[]; excluded: readonly CardId[]; cheaper: boolean },
+  { locked, excluded, cheaper, replace = [] }: { locked: readonly CardId[]; excluded: readonly CardId[]; cheaper: boolean; replace?: readonly CardId[] },
 ): TestedIdea[] {
   const banned = new Set(excluded);
+  const broken = new Set(engine.check(base.deck).map((i) => i.code));
   const seen = new Set<string>();
   return ideas.flatMap((idea) => {
     const { remove, add } = idea;
@@ -46,10 +56,14 @@ export function testIdeas(
     const key = cards.toSorted((a, b) => a - b).join();
     const built = seen.has(key) ? null : search.build(cards);
     seen.add(key);
-    if (!built || engine.check(built.deck, { collection, slots, excluded: banned }).length) return [];
+    if (!built) return [];
+    const issues = engine.check(built.deck, { collection, slots, excluded: banned }).map((i) => i.code);
+    const breaks = issues.filter(isAdvice);
+    const asked = remove.every((id) => replace.includes(id));
+    if (breaks.length < issues.length || (!asked && breaks.some((code) => !broken.has(code)))) return [];
     if (cheaper && built.metrics.averageElixir > base.metrics.averageElixir - 0.25 + 1e-9) return [];
     const better =
       built.metrics.score >= base.metrics.score + MIN_GAIN && built.metrics.winRate >= base.metrics.winRate;
-    return [{ ...idea, built, better }];
+    return [{ ...idea, built, better, breaks }];
   });
 }

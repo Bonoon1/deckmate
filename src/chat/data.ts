@@ -47,7 +47,7 @@ const ago = (time: string, now: number) => {
 
 const MET: [Role, string][] = [["win-condition", "Win conditions"], ["flying", "Flying cards"], ["building", "Buildings"], ["swarm", "Swarms"], ["big-spell", "Big spells"]];
 /** What the opponents that beat a deck had, and what that deck lacks. */
-function lossLines(engine: AppData["engine"], { name, cards, beatenBy }: { name: string; cards: readonly CardId[]; beatenBy: CardId[][] }): string[] {
+function lossLines(engine: AppData["engine"], { name, cards, beatenBy }: Played): string[] {
   if (!beatenBy.length) return [];
   const met = MET.flatMap(([role, title]) => {
     const has = (id: CardId) => engine.catalog.get(id)?.roles.includes(role);
@@ -57,33 +57,34 @@ function lossLines(engine: AppData["engine"], { name, cards, beatenBy }: { name:
   });
   const lacks = engine.weaknesses({ cards: [...cards], forms: {} }).filter((w) => w.code !== "bad-matchup" && w.code !== "uncertain");
   return [
-    `What the opponents had in the ${beatenBy.length} lost with the ${name}: ${met.join("; ")}.`,
-    ...lacks.map((w) => `Weak spot of the ${name}: ${TEXT.en.weak(w)}`),
+    `What the opponents had in the ${beatenBy.length} lost with the ${name} deck: ${met.join("; ")}.`,
+    ...lacks.map((w) => `Weak spot of the ${name} deck: ${TEXT.en.weak(w)}`),
   ];
 }
 
-/** The last battles, already counted, so the AI does not have to. Duels have several decks at once and are left out. */
-export function battleLines({ engine, battles }: AppData, now = Date.now()): string[] {
-  const names = (cards: readonly { id: CardId }[]) => cards.map((c) => engine.cardName(c.id)).join(", ");
+interface Score {
+  won: number;
+  lost: number;
+  drawn: number;
+}
+interface Played extends Score {
+  name: string;
+  cards: readonly CardId[];
+  /** The cards of the opponents that beat it. */
+  beatenBy: CardId[][];
+}
+
+/** The last battles, counted per deck of the player. Duels have several decks at once and are left out. */
+export function countBattles({ engine, battles }: AppData) {
   const recent = battles.filter((b) => b.team.length === 1 && b.team[0]!.cards.length === 8 && b.opponent[0]?.cards.length === 8).slice(0, RECENT_BATTLES);
-  if (!recent.length) return [];
-  interface Played {
-    name: string;
-    cards: readonly CardId[];
-    won: number;
-    lost: number;
-    drawn: number;
-    /** The cards of the opponents that beat it. */
-    beatenBy: CardId[][];
-  }
   const decks = new Map<string, Played>();
   const nameFor = (cards: readonly CardId[]) => {
-    const name = `${autoName(cards, engine.catalog)} deck`;
+    const name = autoName(cards, engine.catalog);
     const same = [...decks.values()].filter((d) => d.name.startsWith(name)).length;
     return same ? `${name} (version ${same + 1})` : name;
   };
   const met = new Map<CardId, { won: number; lost: number }>();
-  const total = { won: 0, lost: 0, drawn: 0 };
+  const total: Score = { won: 0, lost: 0, drawn: 0 };
   const rows = recent.map(({ type, battleTime, team, opponent }) => {
     const [mine, theirs] = [team[0]!, opponent[0]!];
     const result = mine.crowns > theirs.crowns ? "won" : mine.crowns < theirs.crowns ? "lost" : "drawn";
@@ -99,18 +100,30 @@ export function battleLines({ engine, battles }: AppData, now = Date.now()): str
         count[result]++;
         met.set(id, count);
       }
-    return `${result === "won" ? "Won" : result === "lost" ? "Lost" : "Draw"} ${mine.crowns}-${theirs.crowns}, ${BATTLE_MODES[type] ?? "Other mode"}, ${ago(battleTime, now)}, with the ${deck.name} against ${names(theirs.cards)}.`;
+    return { type, battleTime, result, mine, theirs, deck };
   });
-  const score = (x: { won: number; lost: number; drawn: number }) => `${x.won} won, ${x.lost} lost${x.drawn ? `, ${x.drawn} drawn` : ""}`;
+  return { games: recent.length, total, decks: [...decks.values()], met, rows };
+}
+
+/** The counted battles as text, so the AI does not have to count. */
+export function battleLines(app: AppData, now = Date.now()): string[] {
+  const { engine } = app;
+  const { games, total, decks, met, rows } = countBattles(app);
+  if (!games) return [];
+  const names = (cards: readonly { id: CardId }[]) => cards.map((c) => engine.cardName(c.id)).join(", ");
+  const lines = rows.map(({ type, battleTime, result, mine, theirs, deck }) => {
+    return `${result === "won" ? "Won" : result === "lost" ? "Lost" : "Draw"} ${mine.crowns}-${theirs.crowns}, ${BATTLE_MODES[type] ?? "Other mode"}, ${ago(battleTime, now)}, with the ${deck.name} deck against ${names(theirs.cards)}.`;
+  });
+  const score = (x: Score) => `${x.won} won, ${x.lost} lost${x.drawn ? `, ${x.drawn} drawn` : ""}`;
   const often = [...met].filter(([, n]) => n.lost >= 2 && n.lost > n.won).sort(([, a], [, b]) => b.lost - a.lost || a.won - b.won).slice(0, 8);
   return [
-    `All ${recent.length} together: ${score(total)}. In events and tournaments the card levels can differ from the player's own.`,
-    ...[...decks.values()].flatMap((d) => [
-      `Used the ${d.name}: ${d.cards.map(engine.cardName).join(", ")}. In these battles: ${score(d)}.`,
+    `All ${games} together: ${score(total)}. In events and tournaments the card levels can differ from the player's own.`,
+    ...decks.flatMap((d) => [
+      `Used the ${d.name} deck: ${d.cards.map(engine.cardName).join(", ")}. In these battles: ${score(d)}.`,
       ...lossLines(engine, d),
     ]),
     ...often.map(([id, n]) => `The opponent had ${engine.cardName(id)} in ${n.lost} lost and ${n.won} won battles.`),
-    ...rows,
+    ...lines,
   ];
 }
 

@@ -19,6 +19,7 @@ export const ACTIONS = {
 } as const satisfies Record<string, Intent>;
 export type Action = keyof typeof ACTIONS;
 export const DECKS = ["chat", "own", "idea"] as const;
+export const TOPICS = ["battles", "playing", "other"] as const;
 
 export interface Choice {
   name: Action;
@@ -43,6 +44,10 @@ export interface ReadChoice {
   deck: (typeof DECKS)[number];
   /** Cards that must stay. */
   keep: CardId[];
+  /** Cards the player wants to swap out. */
+  replace: CardId[];
+  /** What a question is about. */
+  about: (typeof TOPICS)[number];
 }
 
 /** Turns the AI's choice into the same shape the simple chat works with. null means it makes no sense. */
@@ -57,6 +62,8 @@ export function readChoice({ name, arguments: args }: Choice, read: Read): ReadC
   return {
     deck: DECKS.find((d) => d === args.deck) ?? "chat",
     keep: cardsIn(args.keep, read).cards,
+    replace: cardsIn(args.replace, read).cards,
+    about: TOPICS.find((t) => t === args.about) ?? "other",
     parsed: {
       lang: args.language === "nl" ? "nl" : "en",
       intent,
