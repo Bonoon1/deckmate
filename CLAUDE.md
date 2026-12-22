@@ -11,8 +11,8 @@ Engelstalige web-app die decks maakt, beoordeelt en bespreekt. De volledige opdr
 - **Nog te doen in fase 2:**
   1. Vercel-login voor previews staat aan (22-12-2026, gecontroleerd). Nooit om een key in de chat vragen.
   2. Keys en PIN staan goed; `/api/health` meldt alles werkend (22-12-2026).
-  3. Workflow "Collect battles" slaagde twee keer zonder dubbele potjes (6515, daarna 6624, allemaal uniek). Trophy Road had er maar 12; de zoektocht begint nu ook bij tegenstanders van topspelers. Het `push`-blok in `collect.yml` weghalen bij het mergen.
-  4. Echte tag vergelijken met het spel: loopt. Evo's buiten een slot en het lege plaatje van Archer Queen zijn hersteld; de eigenaar kijkt nog naar de rest.
+  3. Workflow "Collect battles" slaagde drie keer zonder dubbele potjes (22-12-2026: 10.607, waarvan 3.726 Trophy Road tussen 11.800 en 14.000 trofeeën). Het `push`-blok in `collect.yml` weghalen bij het mergen.
+  4. Echte tag vergelijken met het spel: huidig deck klopt volgens de eigenaar. Nog na te kijken: levels, laatste potjes en de iPhone.
   5. Gemini-chat: **wacht op besluit van de eigenaar**, zie Gecontroleerde feiten.
 - PR openen: geef de eigenaar een vooraf ingevulde GitHub-link, of gebruik Chrome als de eigenaar dat goedvindt. Mergen met gewone git (`--no-ff`), zodat de auteur neutraal blijft.
 
