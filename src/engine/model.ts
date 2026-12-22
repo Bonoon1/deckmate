@@ -1,0 +1,132 @@
+import type { CardId, Deck, Form, MetaDeck, ModelFile, ModelMember, Weights } from "./types.ts";
+
+export const pairKey = (a: CardId, b: CardId) => (a < b ? `${a}-${b}` : `${b}-${a}`);
+export const formKey = (id: CardId, form: Form) => `${id}:${form}`;
+const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
+
+/** Weight of card a in one deck against card b in the other; antisymmetric. */
+function matchupWeight(member: ModelMember, a: CardId, b: CardId): number {
+  if (a === b || !member.matchups) return 0;
+  const w = member.matchups[pairKey(a, b)] ?? 0;
+  return a < b ? w : -w;
+}
+
+function strength(member: ModelMember, deck: Deck): number {
+  let s = 0;
+  deck.cards.forEach((id, i) => {
+    s += member.cards[id] ?? 0;
+    const form = deck.forms[id];
+    if (form) s += member.forms?.[formKey(id, form)] ?? 0;
+    for (let j = i + 1; j < deck.cards.length; j++)
+      s += member.pairs?.[pairKey(id, deck.cards[j]!)] ?? 0;
+  });
+  return s;
+}
+
+function memberLogit(member: ModelMember, a: Deck, b: Deck): number {
+  let x = strength(member, a) - strength(member, b);
+  for (const i of a.cards) for (const j of b.cards) x += matchupWeight(member, i, j);
+  return x;
+}
+
+/**
+ * Chance (0-1) that deck A beats deck B with equal levels and equally rated
+ * players. Built from differences only, so predict(A, B) + predict(B, A) = 1.
+ */
+export function predict(model: ModelFile, a: Deck, b: Deck): number {
+  let x = 0;
+  for (const member of model.members) x += member.share * memberLogit(member, a, b);
+  return sigmoid(x);
+}
+
+export interface FieldResult {
+  /** Win rate (0-1) against each known deck, in the same order. */
+  each: number[];
+  mean: number;
+  /** Spread between known decks. */
+  deviation: number;
+  /** Spread between the models in the ensemble. */
+  disagreement: number;
+}
+
+/** Numeric lookup for "low-high" weights; string keys are too slow in a search. */
+export function pairTable(weights: Weights | undefined): (a: CardId, b: CardId) => number {
+  const index = new Map<CardId, number>();
+  const at = (id: CardId) => {
+    let i = index.get(id);
+    if (i === undefined) index.set(id, (i = index.size));
+    return i;
+  };
+  const entries = Object.entries(weights ?? {}).map(([key, w]) => {
+    const [a, b] = key.split("-").map(Number) as [CardId, CardId];
+    return [at(a), at(b), w] as const;
+  });
+  const n = index.size;
+  const table = new Float64Array(n * n);
+  for (const [a, b, w] of entries) table[a * n + b] = table[b * n + a] = w;
+  return (a, b) => {
+    const i = index.get(a);
+    const j = index.get(b);
+    return i === undefined || j === undefined ? 0 : table[i * n + j]!;
+  };
+}
+
+/** Tables that make scoring one deck against the whole field cheap. */
+export function compileField(model: ModelFile, field: readonly { deck: Deck; meta: MetaDeck }[]) {
+  const totalGames = field.reduce((n, f) => n + f.meta.games, 0);
+  const popularity = field.map((f) => f.meta.games / totalGames);
+  const members = model.members.map((member) => {
+    const pair = pairTable(member.pairs);
+    // Card weight plus its matchup weights against every known deck.
+    const rows = new Map<CardId, Float64Array>();
+    const row = (id: CardId) => {
+      let r = rows.get(id);
+      if (!r) {
+        r = Float64Array.from(field, (f) =>
+          f.deck.cards.reduce((n, b) => n + matchupWeight(member, id, b), member.cards[id] ?? 0),
+        );
+        rows.set(id, r);
+      }
+      return r;
+    };
+    return { member, pair, row, opponent: field.map((f) => strength(member, f.deck)) };
+  });
+  const total = new Float64Array(field.length);
+  const x = new Float64Array(field.length);
+
+  return ({ cards, forms }: Deck): FieldResult => {
+    total.fill(0);
+    const means = members.map(({ member, pair, row, opponent }) => {
+      let own = 0;
+      for (let i = 0; i < cards.length; i++) {
+        const form = forms[cards[i]!];
+        if (form) own += member.forms?.[formKey(cards[i]!, form)] ?? 0;
+        for (let j = i + 1; j < cards.length; j++) own += pair(cards[i]!, cards[j]!);
+      }
+      x.fill(own);
+      for (const id of cards) {
+        const r = row(id);
+        for (let i = 0; i < x.length; i++) x[i]! += r[i]!;
+      }
+      let mean = 0;
+      for (let i = 0; i < x.length; i++) {
+        const logit = x[i]! - opponent[i]!;
+        total[i]! += member.share * logit;
+        mean += popularity[i]! * sigmoid(logit);
+      }
+      return mean;
+    });
+    const each = Array.from(total, sigmoid);
+    let mean = 0;
+    each.forEach((p, i) => (mean += popularity[i]! * p));
+    let variance = 0;
+    each.forEach((p, i) => (variance += popularity[i]! * (p - mean) ** 2));
+    const average = means.reduce((a, b) => a + b, 0) / means.length;
+    return {
+      each,
+      mean,
+      deviation: Math.sqrt(variance),
+      disagreement: Math.sqrt(means.reduce((n, m) => n + (m - average) ** 2, 0) / means.length),
+    };
+  };
+}

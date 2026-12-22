@@ -1,0 +1,2170 @@
+[
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261221T191600.000Z",
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#SAMPLE",
+    "name": "Sample Player",
+    "crowns": 0,
+    "cards": [
+     {
+      "name": "Ice Spirit",
+      "id": 26000030,
+      "level": 12,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1
+     },
+     {
+      "name": "Ice Golem",
+      "id": 26000038,
+      "level": 13,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 2
+     },
+     {
+      "name": "Cannon",
+      "id": 27000000,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3
+     },
+     {
+      "name": "Hog Rider",
+      "id": 26000021,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Musketeer",
+      "id": 26000014,
+      "level": 10,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Fireball",
+      "id": 28000000,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 6,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 1.066
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#SAMPLE1",
+    "name": "Sample Opponent 1",
+    "crowns": 2,
+    "cards": [
+     {
+      "name": "Mega Knight",
+      "id": 26000055,
+      "level": 4,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 7,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Ram Rider",
+      "id": 26000051,
+      "level": 4,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 5
+     },
+     {
+      "name": "Goblin Cage",
+      "id": 27000012,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Bandit",
+      "id": 26000046,
+      "level": 4,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3
+     },
+     {
+      "name": "Electro Wizard",
+      "id": 26000042,
+      "level": 7,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 4
+     },
+     {
+      "name": "Flying Machine",
+      "id": 26000057,
+      "level": 12,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Fireball",
+      "id": 28000000,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Zap",
+      "id": 28000008,
+      "level": 13,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 0.427
+   }
+  ]
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261221T180600.000Z",
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#SAMPLE",
+    "name": "Sample Player",
+    "crowns": 0,
+    "cards": [
+     {
+      "name": "Ice Spirit",
+      "id": 26000030,
+      "level": 12,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1
+     },
+     {
+      "name": "Ice Golem",
+      "id": 26000038,
+      "level": 13,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 2
+     },
+     {
+      "name": "Cannon",
+      "id": 27000000,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3
+     },
+     {
+      "name": "Hog Rider",
+      "id": 26000021,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Musketeer",
+      "id": 26000014,
+      "level": 10,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Fireball",
+      "id": 28000000,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 6,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 0.345
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#SAMPLE2",
+    "name": "Sample Opponent 2",
+    "crowns": 3,
+    "cards": [
+     {
+      "name": "Royal Hogs",
+      "id": 26000059,
+      "level": 13,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Archer Queen",
+      "id": 26000072,
+      "level": 4,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 5
+     },
+     {
+      "name": "Barbarian Barrel",
+      "id": 28000015,
+      "level": 7,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Flying Machine",
+      "id": 26000057,
+      "level": 12,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 13,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1
+     },
+     {
+      "name": "Goblin Cage",
+      "id": 27000012,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Earthquake",
+      "id": 28000014,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 3
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 1.896
+   }
+  ]
+ },
+ {
+  "type": "PvP",
+  "battleTime": "20261221T164900.000Z",
+  "gameMode": {
+   "id": 72000006,
+   "name": "Ladder"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#SAMPLE",
+    "name": "Sample Player",
+    "crowns": 2,
+    "startingTrophies": 7600,
+    "trophyChange": 30,
+    "cards": [
+     {
+      "name": "Ice Spirit",
+      "id": 26000030,
+      "level": 12,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1
+     },
+     {
+      "name": "Ice Golem",
+      "id": 26000038,
+      "level": 13,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 2
+     },
+     {
+      "name": "Cannon",
+      "id": 27000000,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3
+     },
+     {
+      "name": "Hog Rider",
+      "id": 26000021,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Musketeer",
+      "id": 26000014,
+      "level": 10,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Fireball",
+      "id": 28000000,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 6,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 4.12
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#SAMPLE3",
+    "name": "Sample Opponent 3",
+    "crowns": 0,
+    "startingTrophies": 7600,
+    "trophyChange": -30,
+    "cards": [
+     {
+      "name": "Mega Knight",
+      "id": 26000055,
+      "level": 4,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 7,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Skeleton Barrel",
+      "id": 26000056,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3
+     },
+     {
+      "name": "Inferno Dragon",
+      "id": 26000037,
+      "level": 4,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 4,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2
+     },
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 5,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3
+     },
+     {
+      "name": "Spear Goblins",
+      "id": 26000019,
+      "level": 12,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2
+     },
+     {
+      "name": "Zap",
+      "id": 28000008,
+      "level": 13,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 0.542
+   }
+  ]
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261221T153600.000Z",
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#SAMPLE",
+    "name": "Sample Player",
+    "crowns": 2,
+    "cards": [
+     {
+      "name": "Ice Spirit",
+      "id": 26000030,
+      "level": 12,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1
+     },
+     {
+      "name": "Ice Golem",
+      "id": 26000038,
+      "level": 13,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 2
+     },
+     {
+      "name": "Cannon",
+      "id": 27000000,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3
+     },
+     {
+      "name": "Hog Rider",
+      "id": 26000021,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Musketeer",
+      "id": 26000014,
+      "level": 10,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Fireball",
+      "id": 28000000,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 6,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 0.761
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#SAMPLE4",
+    "name": "Sample Opponent 4",
+    "crowns": 0,
+    "cards": [
+     {
+      "name": "Baby Dragon",
+      "id": 26000015,
+      "level": 10,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Golden Knight",
+      "id": 26000074,
+      "level": 4,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 4
+     },
+     {
+      "name": "Barbarian Barrel",
+      "id": 28000015,
+      "level": 7,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Electro Giant",
+      "id": 26000085,
+      "level": 7,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 7
+     },
+     {
+      "name": "Phoenix",
+      "id": 26000087,
+      "level": 7,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 4
+     },
+     {
+      "name": "Tombstone",
+      "id": 27000009,
+      "level": 12,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 3
+     },
+     {
+      "name": "Tornado",
+      "id": 28000012,
+      "level": 10,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 3
+     },
+     {
+      "name": "Lightning",
+      "id": 28000007,
+      "level": 7,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 0.936
+   }
+  ]
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261221T143000.000Z",
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#SAMPLE",
+    "name": "Sample Player",
+    "crowns": 0,
+    "cards": [
+     {
+      "name": "Ice Spirit",
+      "id": 26000030,
+      "level": 12,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1
+     },
+     {
+      "name": "Ice Golem",
+      "id": 26000038,
+      "level": 13,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 2
+     },
+     {
+      "name": "Cannon",
+      "id": 27000000,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3
+     },
+     {
+      "name": "Hog Rider",
+      "id": 26000021,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Musketeer",
+      "id": 26000014,
+      "level": 10,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Fireball",
+      "id": 28000000,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 6,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 4.022
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#SAMPLE5",
+    "name": "Sample Opponent 5",
+    "crowns": 1,
+    "cards": [
+     {
+      "name": "Mega Knight",
+      "id": 26000055,
+      "level": 4,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 7,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Ram Rider",
+      "id": 26000051,
+      "level": 4,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 5
+     },
+     {
+      "name": "Goblin Cage",
+      "id": 27000012,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Bandit",
+      "id": 26000046,
+      "level": 4,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3
+     },
+     {
+      "name": "Electro Wizard",
+      "id": 26000042,
+      "level": 7,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 4
+     },
+     {
+      "name": "Flying Machine",
+      "id": 26000057,
+      "level": 12,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Fireball",
+      "id": 28000000,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Zap",
+      "id": 28000008,
+      "level": 13,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 3.685
+   }
+  ]
+ },
+ {
+  "type": "PvP",
+  "battleTime": "20261221T135300.000Z",
+  "gameMode": {
+   "id": 72000006,
+   "name": "Ladder"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#SAMPLE",
+    "name": "Sample Player",
+    "crowns": 0,
+    "startingTrophies": 7600,
+    "trophyChange": -29,
+    "cards": [
+     {
+      "name": "Ice Spirit",
+      "id": 26000030,
+      "level": 12,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1
+     },
+     {
+      "name": "Ice Golem",
+      "id": 26000038,
+      "level": 13,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 2
+     },
+     {
+      "name": "Cannon",
+      "id": 27000000,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3
+     },
+     {
+      "name": "Hog Rider",
+      "id": 26000021,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Musketeer",
+      "id": 26000014,
+      "level": 10,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Fireball",
+      "id": 28000000,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 6,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 3.267
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#SAMPLE6",
+    "name": "Sample Opponent 6",
+    "crowns": 2,
+    "startingTrophies": 7600,
+    "trophyChange": 29,
+    "cards": [
+     {
+      "name": "Goblin Barrel",
+      "id": 28000004,
+      "level": 7,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 3,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 12,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Ice Spirit",
+      "id": 26000030,
+      "level": 12,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Princess",
+      "id": 26000026,
+      "level": 7,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 13,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 12,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 6,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 0.052
+   }
+  ]
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261221T132300.000Z",
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#SAMPLE",
+    "name": "Sample Player",
+    "crowns": 3,
+    "cards": [
+     {
+      "name": "Ice Spirit",
+      "id": 26000030,
+      "level": 12,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1
+     },
+     {
+      "name": "Ice Golem",
+      "id": 26000038,
+      "level": 13,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 2
+     },
+     {
+      "name": "Cannon",
+      "id": 27000000,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3
+     },
+     {
+      "name": "Hog Rider",
+      "id": 26000021,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Musketeer",
+      "id": 26000014,
+      "level": 10,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Fireball",
+      "id": 28000000,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 6,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 2.624
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#SAMPLE7",
+    "name": "Sample Opponent 7",
+    "crowns": 0,
+    "cards": [
+     {
+      "name": "Royal Ghost",
+      "id": 26000050,
+      "level": 6,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Ice Golem",
+      "id": 26000038,
+      "level": 13,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 2,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Barbarian Barrel",
+      "id": 28000015,
+      "level": 7,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Three Musketeers",
+      "id": 26000028,
+      "level": 12,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 9
+     },
+     {
+      "name": "Battle Ram",
+      "id": 26000036,
+      "level": 12,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Elixir Collector",
+      "id": 27000007,
+      "level": 12,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3
+     },
+     {
+      "name": "Minions",
+      "id": 26000005,
+      "level": 13,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 2.037
+   }
+  ]
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261221T115500.000Z",
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#SAMPLE",
+    "name": "Sample Player",
+    "crowns": 1,
+    "cards": [
+     {
+      "name": "Ice Spirit",
+      "id": 26000030,
+      "level": 12,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1
+     },
+     {
+      "name": "Ice Golem",
+      "id": 26000038,
+      "level": 13,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 2
+     },
+     {
+      "name": "Cannon",
+      "id": 27000000,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3
+     },
+     {
+      "name": "Hog Rider",
+      "id": 26000021,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Musketeer",
+      "id": 26000014,
+      "level": 10,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Fireball",
+      "id": 28000000,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 6,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 3.791
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#SAMPLE8",
+    "name": "Sample Opponent 8",
+    "crowns": 0,
+    "cards": [
+     {
+      "name": "Baby Dragon",
+      "id": 26000015,
+      "level": 10,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Golden Knight",
+      "id": 26000074,
+      "level": 4,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 4
+     },
+     {
+      "name": "Barbarian Barrel",
+      "id": 28000015,
+      "level": 7,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Electro Giant",
+      "id": 26000085,
+      "level": 7,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 7
+     },
+     {
+      "name": "Phoenix",
+      "id": 26000087,
+      "level": 7,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 4
+     },
+     {
+      "name": "Tombstone",
+      "id": 27000009,
+      "level": 12,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 3
+     },
+     {
+      "name": "Tornado",
+      "id": 28000012,
+      "level": 10,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 3
+     },
+     {
+      "name": "Lightning",
+      "id": 28000007,
+      "level": 7,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 1.618
+   }
+  ]
+ },
+ {
+  "type": "PvP",
+  "battleTime": "20261221T111700.000Z",
+  "gameMode": {
+   "id": 72000006,
+   "name": "Ladder"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#SAMPLE",
+    "name": "Sample Player",
+    "crowns": 0,
+    "startingTrophies": 7600,
+    "trophyChange": -32,
+    "cards": [
+     {
+      "name": "Ice Spirit",
+      "id": 26000030,
+      "level": 12,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1
+     },
+     {
+      "name": "Ice Golem",
+      "id": 26000038,
+      "level": 13,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 2
+     },
+     {
+      "name": "Cannon",
+      "id": 27000000,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3
+     },
+     {
+      "name": "Hog Rider",
+      "id": 26000021,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Musketeer",
+      "id": 26000014,
+      "level": 10,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Fireball",
+      "id": 28000000,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 6,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 0.893
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#SAMPLE9",
+    "name": "Sample Opponent 9",
+    "crowns": 1,
+    "startingTrophies": 7600,
+    "trophyChange": 32,
+    "cards": [
+     {
+      "name": "Royal Recruits",
+      "id": 26000047,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 7,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Barbarian Barrel",
+      "id": 28000015,
+      "level": 7,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Royal Hogs",
+      "id": 26000059,
+      "level": 13,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Flying Machine",
+      "id": 26000057,
+      "level": 12,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Goblin Cage",
+      "id": 27000012,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Zappies",
+      "id": 26000052,
+      "level": 12,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Fireball",
+      "id": 28000000,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Arrows",
+      "id": 28000001,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 2.014
+   }
+  ]
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261221T095300.000Z",
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#SAMPLE",
+    "name": "Sample Player",
+    "crowns": 3,
+    "cards": [
+     {
+      "name": "Ice Spirit",
+      "id": 26000030,
+      "level": 12,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1
+     },
+     {
+      "name": "Ice Golem",
+      "id": 26000038,
+      "level": 13,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 2
+     },
+     {
+      "name": "Cannon",
+      "id": 27000000,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3
+     },
+     {
+      "name": "Hog Rider",
+      "id": 26000021,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Musketeer",
+      "id": 26000014,
+      "level": 10,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Fireball",
+      "id": 28000000,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 6,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 1.356
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#SAMPLE10",
+    "name": "Sample Opponent 10",
+    "crowns": 0,
+    "cards": [
+     {
+      "name": "Baby Dragon",
+      "id": 26000015,
+      "level": 10,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Golden Knight",
+      "id": 26000074,
+      "level": 4,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 4
+     },
+     {
+      "name": "Barbarian Barrel",
+      "id": 28000015,
+      "level": 7,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Electro Giant",
+      "id": 26000085,
+      "level": 7,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 7
+     },
+     {
+      "name": "Phoenix",
+      "id": 26000087,
+      "level": 7,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 4
+     },
+     {
+      "name": "Tombstone",
+      "id": 27000009,
+      "level": 12,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 3
+     },
+     {
+      "name": "Tornado",
+      "id": 28000012,
+      "level": 10,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 3
+     },
+     {
+      "name": "Lightning",
+      "id": 28000007,
+      "level": 7,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 1.882
+   }
+  ]
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261221T082400.000Z",
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#SAMPLE",
+    "name": "Sample Player",
+    "crowns": 3,
+    "cards": [
+     {
+      "name": "Ice Spirit",
+      "id": 26000030,
+      "level": 12,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1
+     },
+     {
+      "name": "Ice Golem",
+      "id": 26000038,
+      "level": 13,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 2
+     },
+     {
+      "name": "Cannon",
+      "id": 27000000,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3
+     },
+     {
+      "name": "Hog Rider",
+      "id": 26000021,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Musketeer",
+      "id": 26000014,
+      "level": 10,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Fireball",
+      "id": 28000000,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 6,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 2.892
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#SAMPLE11",
+    "name": "Sample Opponent 11",
+    "crowns": 0,
+    "cards": [
+     {
+      "name": "Zap",
+      "id": 28000008,
+      "level": 13,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Mega Minion",
+      "id": 26000039,
+      "level": 12,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 3,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Lava Hound",
+      "id": 26000029,
+      "level": 6,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 7
+     },
+     {
+      "name": "Balloon",
+      "id": 26000006,
+      "level": 7,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 5
+     },
+     {
+      "name": "Skeleton Dragons",
+      "id": 26000080,
+      "level": 13,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4
+     },
+     {
+      "name": "Tombstone",
+      "id": 27000009,
+      "level": 12,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 3
+     },
+     {
+      "name": "Guards",
+      "id": 26000025,
+      "level": 8,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 3
+     },
+     {
+      "name": "Fireball",
+      "id": 28000000,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 2.475
+   }
+  ]
+ },
+ {
+  "type": "PvP",
+  "battleTime": "20261221T071900.000Z",
+  "gameMode": {
+   "id": 72000006,
+   "name": "Ladder"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#SAMPLE",
+    "name": "Sample Player",
+    "crowns": 0,
+    "startingTrophies": 7600,
+    "trophyChange": -32,
+    "cards": [
+     {
+      "name": "Ice Spirit",
+      "id": 26000030,
+      "level": 12,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1
+     },
+     {
+      "name": "Ice Golem",
+      "id": 26000038,
+      "level": 13,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 2
+     },
+     {
+      "name": "Cannon",
+      "id": 27000000,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3
+     },
+     {
+      "name": "Hog Rider",
+      "id": 26000021,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Musketeer",
+      "id": 26000014,
+      "level": 10,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 15,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Fireball",
+      "id": 28000000,
+      "level": 11,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 6,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 3.27
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#SAMPLE12",
+    "name": "Sample Opponent 12",
+    "crowns": 3,
+    "startingTrophies": 7600,
+    "trophyChange": 32,
+    "cards": [
+     {
+      "name": "Royal Ghost",
+      "id": 26000050,
+      "level": 6,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Ice Golem",
+      "id": 26000038,
+      "level": 13,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 2,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Barbarian Barrel",
+      "id": 28000015,
+      "level": 7,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "evolutionLevel": 2
+     },
+     {
+      "name": "Three Musketeers",
+      "id": 26000028,
+      "level": 12,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 9
+     },
+     {
+      "name": "Battle Ram",
+      "id": 26000036,
+      "level": 12,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4
+     },
+     {
+      "name": "Elixir Collector",
+      "id": 27000007,
+      "level": 12,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3
+     },
+     {
+      "name": "Minions",
+      "id": 26000005,
+      "level": 13,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 14,
+      "maxLevel": 16,
+      "rarity": "common"
+     }
+    ],
+    "elixirLeaked": 3.058
+   }
+  ]
+ }
+]

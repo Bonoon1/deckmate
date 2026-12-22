@@ -1,0 +1,124 @@
+import {
+  DECK_SIZE,
+  MERGE_EXCEPTION,
+  SLOT_RULES,
+  type SlotRule,
+  type SpecialKind,
+} from "../config/deck-rules.ts";
+import type { Catalog } from "./levels.ts";
+import type { CardId, Collection, Deck, Form } from "./types.ts";
+
+export interface SpecialCard {
+  id: CardId;
+  kind: SpecialKind;
+}
+
+/** Ranked opens every slot; on Trophy Road it depends on the arena. */
+export function openSlots(arena?: number): SlotRule[] {
+  return SLOT_RULES.filter((slot) => arena === undefined || arena >= slot.unlockArena);
+}
+
+const isMergeCard = (s: SpecialCard) =>
+  s.id === MERGE_EXCEPTION.cardId && s.kind === MERGE_EXCEPTION.form;
+
+/**
+ * Finds a slot for every special card. Returns position -> card, or null when
+ * they do not all fit.
+ */
+export function fitSpecials(
+  specials: readonly SpecialCard[],
+  slots: readonly SlotRule[],
+): Map<number, CardId> | null {
+  const merging = specials.find(isMergeCard);
+  if (merging) {
+    const wild = slots.find((s) => s.name === MERGE_EXCEPTION.slot);
+    const others = specials.filter((s) => s !== merging);
+    const free = slots.filter((s) => s !== wild);
+    if (!wild || others.length > MERGE_EXCEPTION.otherSpecialCards) return null;
+    const placed = new Map([[wild.index, merging.id]]);
+    const other = others[0];
+    if (other) {
+      const slot = free.find((s) => s.accepts.includes(other.kind)) ?? free[0];
+      if (!slot) return null;
+      placed.set(slot.index, other.id);
+    }
+    return placed;
+  }
+  const place = (i: number, used: Map<number, CardId>): Map<number, CardId> | null => {
+    const special = specials[i];
+    if (!special) return used;
+    for (const slot of slots) {
+      if (used.has(slot.index) || !slot.accepts.includes(special.kind)) continue;
+      const result = place(i + 1, new Map(used).set(slot.index, special.id));
+      if (result) return result;
+    }
+    return null;
+  };
+  return specials.length > slots.length ? null : place(0, new Map());
+}
+
+export function specialsOf(deck: Deck, catalog: Catalog): SpecialCard[] {
+  return deck.cards.flatMap((id): SpecialCard[] => {
+    const form = deck.forms[id];
+    if (form) return [{ id, kind: form }];
+    return catalog.get(id)?.rarity === "champion" ? [{ id, kind: "champion" }] : [];
+  });
+}
+
+/**
+ * Chooses evolutions and heroes for the open slots and puts the cards in slot
+ * order. Champions always need a slot. Returns null when they do not fit.
+ */
+export function arrangeDeck(
+  cards: readonly CardId[],
+  catalog: Catalog,
+  slots: readonly SlotRule[],
+  options: {
+    collection?: Collection;
+    formValue?: (id: CardId, form: Form) => number;
+  } = {},
+): Deck | null {
+  const { collection, formValue = () => 0 } = options;
+  const fixed: SpecialCard[] = [];
+  const optional: { special: SpecialCard; value: number }[] = [];
+  for (const id of cards) {
+    const card = catalog.get(id);
+    if (!card) continue;
+    const champion = card.rarity === "champion";
+    if (champion) fixed.push({ id, kind: "champion" });
+    for (const form of card.forms) {
+      if (collection && !collection.get(id)?.forms.includes(form)) continue;
+      // The small base value fills a free slot even when the model has no opinion.
+      optional.push({ special: { id, kind: form }, value: formValue(id, form) + 0.001 });
+    }
+  }
+  if (fixed.length > slots.length) return null;
+
+  let best: { placed: Map<number, CardId>; specials: SpecialCard[]; value: number } | null = null;
+  const search = (from: number, specials: SpecialCard[], value: number) => {
+    const placed = !best || value > best.value ? fitSpecials(specials, slots) : null;
+    if (placed) best = { placed, specials, value };
+    if (specials.length > slots.length) return;
+    for (let i = from; i < optional.length; i++) {
+      const option = optional[i]!;
+      const rest = specials.filter((s) => s.id !== option.special.id);
+      // Each card is played in one form only.
+      if (rest.length !== specials.length && specials.some((s) => s.id === option.special.id && s.kind !== "champion")) continue;
+      search(i + 1, [...rest, option.special], value + option.value);
+    }
+  };
+  search(0, fixed, 0);
+  if (!best) return null;
+
+  const { placed, specials } = best as { placed: Map<number, CardId>; specials: SpecialCard[] };
+  const forms: Record<string, Form> = {};
+  for (const s of specials) if (s.kind !== "champion") forms[s.id] = s.kind;
+  const special = new Set(placed.values());
+  const normal = cards.filter((id) => !special.has(id));
+  const ordered: CardId[] = [];
+  for (let i = 0; i < Math.max(DECK_SIZE, cards.length); i++) {
+    const id = placed.get(i) ?? normal.shift();
+    if (id !== undefined) ordered.push(id);
+  }
+  return { cards: ordered, forms };
+}
