@@ -12,3 +12,5 @@ screenshots/
 .vercel/
 .DS_Store
 .claude/settings.local.json
+collected/
+__pycache__/
