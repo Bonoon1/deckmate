@@ -133,10 +133,10 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .flag-spell { background: linear-gradient(to top right, var(--yellow) 50%, var(--red) 50.5%); }
 .flag-unknown { background: var(--muted); }
 .tile-elixir, .tile-forms, .tile-level { position: absolute; font-family: var(--label); font-weight: 700; line-height: 1; border-radius: 3px; }
-.tile-elixir { top: 4px; left: 4px; width: 22px; height: 22px; display: grid; place-content: center; border-radius: 50%; background: #0c1b2e; color: #fff; font-size: 15px; box-shadow: 0 0 0 1.5px #fff; }
-.tile-forms { top: 5px; right: 4px; display: grid; justify-items: end; gap: 3px; font-size: 13px; }
-.tile-forms span { padding: 3px 4px; border-radius: 3px; background: #0c1b2e; color: var(--yellow); }
-.tile-level { bottom: 4px; left: 4px; padding: 3px 4px; background: #fff; color: #0c1b2e; font-size: 13px; }
+.tile-elixir { top: 4px; left: 3px; width: 22px; height: 22px; display: grid; place-content: center; border-radius: 50%; background: #0c1b2e; color: #fff; font-size: 15px; box-shadow: 0 0 0 1.5px #fff; }
+.tile-forms { top: 5px; right: 2px; display: grid; justify-items: end; gap: 3px; font-size: 13px; }
+.tile-forms span { padding: 3px; border-radius: 3px; background: #0c1b2e; color: var(--yellow); }
+.tile-level { bottom: 4px; left: 3px; padding: 3px 4px; background: #fff; color: #0c1b2e; font-size: 13px; }
 .tile-name { min-height: 36px; padding: 3px 4px; display: grid; place-content: center; text-align: center; font: 600 14.5px/1.05 var(--label); }
 
 /* Deck */
