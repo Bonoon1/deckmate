@@ -5,11 +5,11 @@ Engelstalige web-app die decks maakt, beoordeelt en bespreekt. De volledige opdr
 ## Stand
 - Repo: https://github.com/Bonoon1/deckmate (openbaar). De GitHub CLI staat niet op de pc; pushen gaat met gewone git.
 - **Huidige fase: 1**, gebouwd en getest op branch `phase-1`. Nog geen "akkoord" gekregen.
+- PR: https://github.com/Bonoon1/deckmate/pull/1. De CI draait bij elke push.
+- Preview: https://deckmate-git-phase-1-bonoon.vercel.app (Vercel Hobby, gekoppeld aan de repo).
 - **Volgende stap, samen met de eigenaar (weinig ervaring met GitHub, dus korte stappen):**
-  1. PR openen: https://github.com/Bonoon1/deckmate/compare/main...phase-1 en kijken of de CI slaagt.
-  2. Vercel Hobby koppelen aan de repo (neutrale accountnaam) en de preview-link openen.
-  3. iPhone-controle: installeren, notch, toetsenbord, decklink, export en import.
-  4. Pas na "akkoord": PR mergen en fase 2 starten op branch `phase-2`.
+  1. iPhone-controle: installeren, notch, toetsenbord, decklink, export en import. De preview zit achter een Vercel-login.
+  2. Pas na "akkoord": PR mergen en fase 2 starten op branch `phase-2`. Tot de merge toont de productielink een 404.
 
 ## Stack
 Next.js 16 (App Router), React 19, TypeScript 6 strict, gewone CSS, Vitest, Playwright. Geen database. Node 22.18+ (scripts draaien TypeScript direct).
@@ -49,7 +49,9 @@ Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oud
 
 ## Gecontroleerde feiten (22-12-2026)
 - GitHub Actions is gratis op standaard-runners voor openbare repo's.
-- Vercel Hobby blokkeert in **privé**-repo's commits waarvan de auteur niet de eigenaar is; er zijn meldingen dat ook een co-auteur-regel van Claude dit veroorzaakt. Bij een **openbare** repo is samenwerken gratis. Dus: openbare repo. Zelf nog niet getest.
+- Vercel Hobby blokkeert in **privé**-repo's commits waarvan de auteur niet de eigenaar is; er zijn meldingen dat ook een co-auteur-regel van Claude dit veroorzaakt. Bij een **openbare** repo is samenwerken gratis. Dus: openbare repo. Getest: een commit met neutrale auteur en co-auteur-regel wordt gewoon gebouwd.
+- `vercel.json` zet het framework op Next.js, omdat het project in Vercel op "Other" staat (`main` was leeg bij het importeren).
+- Linux (CI) tekent tekst iets breder dan Windows. Een overlaptest kan dus hier slagen en in de CI falen; laat een paar pixels ruimte.
 - Slots bij Arena 3, 5 en 10, en de Archer Queen-uitzondering: bevestigd door Supercell (links in `deck-rules.ts`).
 
 ## Open punten
