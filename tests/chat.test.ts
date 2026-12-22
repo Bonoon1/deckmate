@@ -106,6 +106,14 @@ describe("answers", () => {
     expect(textOf(chat("why this card?", first.context)).split("•")).toHaveLength(9);
   });
 
+  it("rates a deck exactly as it is, with its own evolutions and heroes", () => {
+    const { cards } = chat("build around Hog").context.deck!;
+    const deck = { cards, forms: {} };
+    const reply = chat("what is weak about it?", { ...EMPTY_CONTEXT, deck });
+    expect(deckOf(reply)).toEqual([deck]);
+    expect(textOf(reply)).toContain(`${engine.metrics(deck).winRate.toFixed(1)}%`);
+  });
+
   it("says what it cannot do", () => {
     expect(textOf(chat("cheaper"))).toContain("no deck in this chat");
     expect(textOf(chat("build around Sparky"))).toContain("do not own Sparky");

@@ -91,6 +91,8 @@ export function createSearch(engine: Engine, player: Player) {
     const deck = engine.arrange(cards, collection, slots);
     return deck && { deck, metrics: engine.metrics(deck, collection) };
   };
+  /** The numbers of a deck exactly as it is, without choosing other forms. */
+  const measure = (deck: Deck): BuiltDeck => ({ deck, metrics: engine.metrics(deck, collection) });
   const valid = (cards: readonly CardId[], excluded?: ReadonlySet<CardId>) =>
     isValidSet(cards, { catalog, collection, slots, excluded });
 
@@ -347,7 +349,7 @@ export function createSearch(engine: Engine, player: Player) {
     return best && { card: best.card, scoreChange: best.built.metrics.score - base.metrics.score };
   }
 
-  return { owns: (id: CardId) => collection.has(id), build, pool, recommend, buildAround, improve, cheaper, without, bestReplacement };
+  return { owns: (id: CardId) => collection.has(id), build, measure, pool, recommend, buildAround, improve, cheaper, without, bestReplacement };
 }
 
 export type Search = ReturnType<typeof createSearch>;

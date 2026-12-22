@@ -55,9 +55,11 @@ export function createRuleChat(engine: Engine, search: Search) {
       winFrom: from.metrics.winRate,
       winTo: to.metrics.winRate,
     });
-    const swaps = (from: BuiltDeck, to: BuiltDeck) =>
-      bullets(
-        engine.explainSwaps(from.deck, to.deck).map((s) => {
+    const swaps = (from: BuiltDeck, to: BuiltDeck) => {
+      const changed = engine.explainSwaps(from.deck, to.deck);
+      if (!changed.length) return [t.formsOnly];
+      const lines = bullets(
+        changed.map((s) => {
           const reasons = [
             ...(s.addsRole ? [t.adds(s.addsRole)] : []),
             ...(s.bestAgainst ? [t.helps(s.bestAgainst, s.bestAgainstGain!)] : []),
@@ -65,6 +67,8 @@ export function createRuleChat(engine: Engine, search: Search) {
           return t.swap(engine.cardName(s.out), engine.cardName(s.in), reasons.join(", ") || t.overall);
         }),
       );
+      return [t.swapped, ...lines];
+    };
     const weak = (deck: Deck) => {
       const found = engine.weaknesses(deck);
       return found.length ? [t.weakTitle, ...bullets(found.map(t.weak))] : [t.noWeak];
@@ -81,7 +85,6 @@ export function createRuleChat(engine: Engine, search: Search) {
       say(
         ...(variant.gaveUp === null ? [] : [t.gaveUp(engine.cardName(variant.gaveUp))]),
         t.better(change(base, variant)),
-        t.swapped,
         ...swaps(base, variant),
       );
       show(t.variantTitle, variant.deck);
@@ -123,7 +126,7 @@ export function createRuleChat(engine: Engine, search: Search) {
     }
     if (intent === "build") return build(parsed.cards, parsed.excluded, parsed.style);
 
-    const base = context.deck && search.build(context.deck.cards);
+    const base = context.deck && search.measure(context.deck);
     if (!base) {
       say(t.needDeck);
       return done();
@@ -145,7 +148,6 @@ export function createRuleChat(engine: Engine, search: Search) {
           say(
             t.cheaper(base.metrics.averageElixir, found.metrics.averageElixir),
             t.change(change(base, found)),
-            t.swapped,
             ...swaps(base, found),
           );
           show(t.cheaperTitle, found.deck);
@@ -165,7 +167,7 @@ export function createRuleChat(engine: Engine, search: Search) {
           say(t.noWithout);
           return done();
         }
-        say(t.removed(names(present)), t.change(change(base, found)), t.swapped, ...swaps(base, found));
+        say(t.removed(names(present)), t.change(change(base, found)), ...swaps(base, found));
         show(t.changedTitle, found.deck);
         say(...weak(found.deck));
         next = { ...next, deck: found.deck };

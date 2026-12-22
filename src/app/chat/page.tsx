@@ -1,0 +1,189 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { Block } from "@/chat/respond";
+import { DeckCard } from "@/components/DeckCard";
+import { NeedPlayer } from "@/components/Shell";
+import { ruleChat } from "@/lib/app";
+import { EMPTY_CHAT, saveChat, saveIdea, update, useAppState, type Message } from "@/lib/store";
+
+const STARTERS = ["Build something around Hog and Tesla", "I like to play defensive", "Fast deck without The Log"];
+const FOLLOW_UPS = ["Cheaper", "Better", "What is weak about it?", "Why these cards?"];
+
+/** Keeps the chat inside the part of the screen the keyboard leaves free. */
+function useVisibleHeight() {
+  useEffect(() => {
+    const view = window.visualViewport;
+    if (!view) return;
+    const root = document.documentElement;
+    const fit = () => {
+      root.style.setProperty("--visible-height", `${view.height}px`);
+      root.style.setProperty("--visible-top", `${view.offsetTop}px`);
+      root.toggleAttribute("data-keyboard", root.clientHeight - view.height > 120);
+    };
+    fit();
+    view.addEventListener("resize", fit);
+    view.addEventListener("scroll", fit);
+    return () => {
+      view.removeEventListener("resize", fit);
+      view.removeEventListener("scroll", fit);
+      root.removeAttribute("data-keyboard");
+    };
+  }, []);
+}
+
+function Blocks({ blocks }: { blocks: Block[] }) {
+  return blocks.map((b, i) =>
+    b.type === "text" ? (
+      <p key={i} className="bubble">
+        {b.text}
+      </p>
+    ) : (
+      <DeckCard key={i} deck={b.deck} title={b.title} inChat />
+    ),
+  );
+}
+
+function SaveIdea({ prompt, blocks }: { prompt: string; blocks: Block[] }) {
+  const state = useAppState();
+  const key = JSON.stringify(blocks);
+  const saved = state?.saved.ideas.some((x) => JSON.stringify(x.blocks) === key);
+  return (
+    <button type="button" className="button small" disabled={saved} onClick={() => saveIdea(prompt, blocks)}>
+      {saved ? "Idea saved" : "Save idea"}
+    </button>
+  );
+}
+
+function promptBefore(messages: Message[], index: number): string | null {
+  const before = messages[index - 1];
+  return before?.from === "me" ? before.text : null;
+}
+
+export default function ChatPage() {
+  const state = useAppState();
+  const [text, setText] = useState("");
+  const [note, setNote] = useState("");
+  const start = useRef<HTMLLIElement>(null);
+  useVisibleHeight();
+  const messages = state?.chat.messages ?? [];
+  const total = messages.length;
+  // Start reading at the newest question, or at the deck that was just added.
+  const anchor = messages[total - 2]?.from === "me" ? total - 2 : total - 1;
+  useEffect(() => {
+    if (total) start.current?.scrollIntoView({ block: "start" });
+  }, [total]);
+
+  const send = (message: string) => {
+    const clean = message.trim();
+    if (!clean) return;
+    setNote("");
+    setText("");
+    update((s) => {
+      const reply = ruleChat(clean, s.chat.context);
+      return {
+        chat: {
+          messages: [...s.chat.messages, { from: "me", text: clean }, { from: "app", blocks: reply.blocks }],
+          context: reply.context,
+        },
+      };
+    });
+  };
+
+  if (state && !state.player)
+    return (
+      <main className="page">
+        <h1>Chat</h1>
+        <NeedPlayer reason="The chat builds decks from the cards a player owns." />
+      </main>
+    );
+
+  const first = messages.find((m) => m.from === "me");
+  return (
+    <main className="chat">
+      <div className="chat-bar">
+        <h1>Chat</h1>
+        <p>Simple chat: fixed rules, no AI</p>
+        {state && total > 0 && (
+          <div className="chat-tools">
+            <button
+              type="button"
+              className="button small"
+              onClick={() => {
+                saveChat(first?.from === "me" ? first.text : "Deck chat", state.chat);
+                setNote("Chat saved. You find it under Saved.");
+              }}
+            >
+              Save chat
+            </button>
+            <button
+              type="button"
+              className="button small"
+              onClick={() => {
+                update(() => ({ chat: EMPTY_CHAT }));
+                setNote("");
+              }}
+            >
+              New chat
+            </button>
+          </div>
+        )}
+      </div>
+      <ol className="messages">
+        {state && total === 0 && (
+          <li className="from-app">
+            <p className="bubble">
+              Name cards or a play style, in English or Dutch. I will work out a deck, tell you what is weak about it, and look
+              for a better version.
+            </p>
+          </li>
+        )}
+        {messages.map((m, i) => {
+          const prompt = m.from === "app" ? promptBefore(messages, i) : null;
+          return (
+            <li key={i} className={`from-${m.from}`} ref={i === anchor ? start : undefined}>
+              {m.from === "me" ? <p className="bubble">{m.text}</p> : <Blocks blocks={m.blocks} />}
+              {m.from === "app" && prompt && m.blocks.some((b) => b.type === "deck") && (
+                <SaveIdea prompt={prompt} blocks={m.blocks} />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <div className="composer">
+        <p className="note" role="status">
+          {note}
+        </p>
+        <div className="chips">
+          {(state?.chat.context.deck ? FOLLOW_UPS : STARTERS).map((s) => (
+            <button key={s} type="button" className="chip" onClick={() => send(s)}>
+              {s}
+            </button>
+          ))}
+        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            send(text);
+          }}
+        >
+          <label className="visually-hidden" htmlFor="message">
+            Message
+          </label>
+          <input
+            id="message"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Cards or a play style"
+            autoComplete="off"
+            enterKeyHint="send"
+            maxLength={300}
+          />
+          <button className="button primary" type="submit" disabled={!text.trim()}>
+            Send
+          </button>
+        </form>
+      </div>
+    </main>
+  );
+}

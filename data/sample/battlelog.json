@@ -1,7 +1,7 @@
 [
  {
   "type": "pathOfLegend",
-  "battleTime": "20261221T204000.000Z",
+  "battleTime": "20261221T191600.000Z",
   "gameMode": {
    "id": 72000464,
    "name": "Ranked1v1_NewArena2"
@@ -180,7 +180,7 @@
  },
  {
   "type": "pathOfLegend",
-  "battleTime": "20261221T192700.000Z",
+  "battleTime": "20261221T180600.000Z",
   "gameMode": {
    "id": 72000464,
    "name": "Ranked1v1_NewArena2"
@@ -359,7 +359,7 @@
  },
  {
   "type": "PvP",
-  "battleTime": "20261221T180000.000Z",
+  "battleTime": "20261221T164900.000Z",
   "gameMode": {
    "id": 72000006,
    "name": "Ladder"
@@ -542,7 +542,7 @@
  },
  {
   "type": "pathOfLegend",
-  "battleTime": "20261221T165200.000Z",
+  "battleTime": "20261221T153600.000Z",
   "gameMode": {
    "id": 72000464,
    "name": "Ranked1v1_NewArena2"
@@ -721,7 +721,7 @@
  },
  {
   "type": "pathOfLegend",
-  "battleTime": "20261221T160000.000Z",
+  "battleTime": "20261221T143000.000Z",
   "gameMode": {
    "id": 72000464,
    "name": "Ranked1v1_NewArena2"
@@ -900,7 +900,7 @@
  },
  {
   "type": "PvP",
-  "battleTime": "20261221T165500.000Z",
+  "battleTime": "20261221T135300.000Z",
   "gameMode": {
    "id": 72000006,
    "name": "Ladder"
@@ -1084,7 +1084,7 @@
  },
  {
   "type": "pathOfLegend",
-  "battleTime": "20261221T164000.000Z",
+  "battleTime": "20261221T132300.000Z",
   "gameMode": {
    "id": 72000464,
    "name": "Ranked1v1_NewArena2"
@@ -1264,7 +1264,7 @@
  },
  {
   "type": "pathOfLegend",
-  "battleTime": "20261221T101700.000Z",
+  "battleTime": "20261221T115500.000Z",
   "gameMode": {
    "id": 72000464,
    "name": "Ranked1v1_NewArena2"
@@ -1443,7 +1443,7 @@
  },
  {
   "type": "PvP",
-  "battleTime": "20261221T143200.000Z",
+  "battleTime": "20261221T111700.000Z",
   "gameMode": {
    "id": 72000006,
    "name": "Ladder"
@@ -1627,7 +1627,7 @@
  },
  {
   "type": "pathOfLegend",
-  "battleTime": "20261221T074600.000Z",
+  "battleTime": "20261221T095300.000Z",
   "gameMode": {
    "id": 72000464,
    "name": "Ranked1v1_NewArena2"
@@ -1806,7 +1806,7 @@
  },
  {
   "type": "pathOfLegend",
-  "battleTime": "20261221T054000.000Z",
+  "battleTime": "20261221T082400.000Z",
   "gameMode": {
    "id": 72000464,
    "name": "Ranked1v1_NewArena2"
@@ -1985,7 +1985,7 @@
  },
  {
   "type": "PvP",
-  "battleTime": "20261221T075000.000Z",
+  "battleTime": "20261221T071900.000Z",
   "gameMode": {
    "id": 72000006,
    "name": "Ladder"

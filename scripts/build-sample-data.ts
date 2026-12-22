@@ -185,11 +185,12 @@ const tower = [{ name: "Tower Princess", id: 159000000, level: 14, maxLevel: 16,
 const mine = engine.metaDecks[0]!.deck;
 const myForms = { [idOf("Skeletons")]: "evolution", [idOf("Musketeer")]: "hero" };
 
+let clock = Date.UTC(2026, 11, 21, 20, 40);
 const battles = Array.from({ length: 12 }, (_, i) => {
   const enemy = engine.metaDecks[between(1, engine.metaDecks.length - 1)]!.deck;
   const won = random() * 100 < engine.predict(mine, enemy);
   const [win, lose] = [between(1, 3), 0];
-  const time = new Date(Date.UTC(2026, 11, 21, 20, 40) - i * between(18, 95) * 60_000);
+  const time = new Date((clock -= between(5, 95) * 60_000));
   const ranked = i % 3 !== 2;
   const change = between(26, 33) * (won ? 1 : -1);
   const side = (name: string, crowns: number, deck: unknown, trophyChange: number) => ({

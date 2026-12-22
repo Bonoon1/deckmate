@@ -1,0 +1,169 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useId, useState } from "react";
+import { deckLink, DECK_SIZE, type Deck, type DeckMetrics } from "@/engine";
+import { collection, deckName, engine } from "@/lib/app";
+import { sameDeck, saveDeck, update, useAppState } from "@/lib/store";
+import { CardGrid, CardTile } from "./CardTile";
+
+const count = (n: number) => n.toLocaleString("en-US");
+const short = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
+
+interface Figure {
+  label: string;
+  value: string;
+  explain: string;
+}
+
+function figures(m: DeckMetrics): Figure[] {
+  return [
+    {
+      label: "Win rate",
+      value: `${m.winRate.toFixed(1)}%`,
+      explain: `Win rate at equal levels: the predicted average against known decks, weighted by how often they are played. There is not enough data yet to include your card levels. Ranking score: ${m.score.toFixed(1)}, which is the win rate minus a penalty for uncertainty.`,
+    },
+    {
+      label: "Data",
+      value: short(m.exactGames),
+      explain: `${count(m.exactGames)} games with exactly this deck, and ${count(m.similarGames)} with similar decks that share at least 6 cards.`,
+    },
+    {
+      label: "Elixir",
+      value: m.averageElixir.toFixed(2),
+      explain: "Average elixir: the mean cost of the cards. Cards without a fixed cost, such as Mirror, are left out.",
+    },
+    {
+      label: "Cycle",
+      value: String(m.cycle),
+      explain: "The four cheapest cards added up. This is the elixir you need to get back to the same card.",
+    },
+    {
+      label: "Consistency",
+      value: m.consistency.toFixed(0),
+      explain: "How evenly the deck does against different decks, from 0 to 100. A low number means great and terrible matchups.",
+    },
+    {
+      label: "Confidence",
+      value: m.confidence.toFixed(0),
+      explain: "How sure the prediction is, from 0 to 100. It looks at the number of games, known card pairs, and how much the models agree.",
+    },
+    {
+      label: "Atk/def",
+      value: m.attackDefence.toFixed(0),
+      explain: "0 is all defence, 100 is all attack, and 50 is in balance.",
+    },
+    {
+      label: "F2P",
+      value: m.f2p.toFixed(0),
+      explain: "How doable the deck is without paying, from 0 to 100. It looks at rarity and at your card levels.",
+    },
+  ];
+}
+
+function Figures({ metrics }: { metrics: DeckMetrics }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const id = useId();
+  const all = figures(metrics);
+  return (
+    <div>
+      <div className="figures">
+        {all.map((f, i) => (
+          <button
+            key={f.label}
+            type="button"
+            className="figure"
+            aria-expanded={open === i}
+            aria-controls={id}
+            onClick={() => setOpen(open === i ? null : i)}
+          >
+            <span className="figure-value">{f.value}</span>
+            <span className="figure-label">{f.label}</span>
+          </button>
+        ))}
+      </div>
+      <p id={id} className="explain" aria-live="polite">
+        {open === null ? "Tap a figure to see what it means." : all[open]!.explain}
+      </p>
+    </div>
+  );
+}
+
+export function DeckCard({
+  deck,
+  title,
+  experimental = false,
+  own = false,
+  inChat = false,
+}: {
+  deck: Deck;
+  title: string;
+  experimental?: boolean;
+  /** The player's own deck: explain what is missing instead of hiding it. */
+  own?: boolean;
+  inChat?: boolean;
+}) {
+  const router = useRouter();
+  const state = useAppState();
+  const complete = deck.cards.length === DECK_SIZE;
+  const issues = engine.check(deck, { collection });
+  const saved = state?.saved.decks.some((d) => sameDeck(d.deck, deck)) ?? false;
+
+  const discuss = () => {
+    update((s) => ({
+      chat: {
+        messages: [...s.chat.messages, { from: "app", blocks: [{ type: "deck", title, deck }] }],
+        context: { lang: s.chat.context.lang, deck, locked: [], excluded: [] },
+      },
+    }));
+    router.push("/chat");
+  };
+
+  return (
+    <article className="deck">
+      <header className="deck-head">
+        <h3>{title}</h3>
+        {experimental && <span className="tag">Experimental</span>}
+      </header>
+      <CardGrid>
+        {deck.cards.map((id) => (
+          <CardTile key={id} id={id} form={deck.forms[id]} level={collection.get(id)?.level} />
+        ))}
+      </CardGrid>
+      {issues.length > 0 && (
+        <div className="issues">
+          <p>{own ? "This deck breaks a rule. It is shown as it is:" : "Check this deck:"}</p>
+          <ul>
+            {issues.map((i) => (
+              <li key={i.code}>{i.message}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {complete && <Figures metrics={engine.metrics(deck, collection)} />}
+      {complete && (
+        <>
+          <div className="deck-actions">
+            <a className="button primary" href={deckLink(deck.cards)} target="_blank" rel="noreferrer">
+              Open in Clash Royale
+            </a>
+            <button
+              type="button"
+              className="button"
+              disabled={saved}
+              onClick={() => saveDeck(inChat || own ? deckName(deck) : title, deck, experimental)}
+            >
+              {saved ? "Saved" : "Save"}
+            </button>
+            {!inChat && (
+              <button type="button" className="button" onClick={discuss}>
+                Discuss
+              </button>
+            )}
+          </div>
+          <p className="note">Check your Evolution, Hero and Tower Troop in the game.</p>
+        </>
+      )}
+    </article>
+  );
+}
