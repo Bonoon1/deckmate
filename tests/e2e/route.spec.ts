@@ -151,3 +151,17 @@ test("the app can be installed", async ({ page, request }) => {
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", /apple-icon/);
   await expect(page.locator('meta[name="viewport"]')).toHaveAttribute("content", /viewport-fit=cover/);
 });
+
+test.describe("far from the server", () => {
+  test.use({ timezoneId: "Asia/Tokyo" });
+  test("dates are local and the page loads without errors", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    for (const path of ["/meta", "/"]) await page.goto(path);
+    await page.goto("/meta");
+    const { from } = JSON.parse(readFileSync("data/sample/stats.json", "utf8")).modes.ranked;
+    const hour = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tokyo" }).format(new Date(from));
+    await expect(page.getByText(/^From [\d,]+ battles/)).toContainText(hour);
+    expect(errors).toEqual([]);
+  });
+});

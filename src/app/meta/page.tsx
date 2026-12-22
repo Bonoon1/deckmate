@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { DeckCard } from "@/components/DeckCard";
 import { Page } from "@/components/Shell";
+import { When } from "@/components/When";
 import type { DeckStat, GameMode, ModeStats, PeriodStats } from "@/engine";
 import { deckName } from "@/lib/app";
-import { dateTime, percent, whole } from "@/lib/format";
+import { percent, whole } from "@/lib/format";
 import { useApp } from "@/lib/store";
 
 const MODES: [GameMode, string][] = [["ranked", "Ranked"], ["ladder", "Trophy Road"]];
@@ -106,8 +107,8 @@ function Mode({ stats }: { stats: ModeStats }) {
       <section>
         <h2>Popular decks</h2>
         <p className="note">
-          From {whole(stats.battles)} battles, {stats.from && dateTime(new Date(stats.from))} to{" "}
-          {stats.to && dateTime(new Date(stats.to))}.
+          From {whole(stats.battles)} battles, {stats.from && <When date={new Date(stats.from)} />} to{" "}
+          {stats.to && <When date={new Date(stats.to)} />}.
         </p>
         {decks.length ? (
           <ul className="saved-list">
@@ -153,7 +154,7 @@ export default function MetaPage() {
           </p>
           <Choice label="Game mode" value={mode} options={MODES} onChange={setMode} />
           <Mode key={mode} stats={stats.modes[mode]} />
-          <p className="note">Updated {dateTime(new Date(stats.updatedAt))}.</p>
+          <p className="note">Updated <When date={new Date(stats.updatedAt)} />.</p>
         </>
       ) : (
         <p>No battles have been collected yet, so there is nothing real to show here.</p>

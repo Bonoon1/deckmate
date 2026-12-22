@@ -5,9 +5,10 @@ import { useEffect, useState } from "react";
 import { CardGrid, CardTile } from "@/components/CardTile";
 import { DeckCard } from "@/components/DeckCard";
 import { Page } from "@/components/Shell";
+import { When } from "@/components/When";
 import { DECK_SIZE } from "@/engine";
 import { playedDeck } from "@/lib/app";
-import { dateTime, readTime, whole } from "@/lib/format";
+import { readTime, whole } from "@/lib/format";
 import { LIVE_ERRORS, type LiveErrorCode } from "@/lib/live";
 import type { ApiBattle, ApiBattleSide } from "@/lib/sample";
 import { choosePlayer, lookUp, unlock, useApp, useAppState } from "@/lib/store";
@@ -124,7 +125,7 @@ function Battle({ battle }: { battle: ApiBattle }) {
           <span className="battle-main">
             {names(opponent)}
             <small>
-              {MODES[battle.type] ?? "Other mode"}, {dateTime(readTime(battle.battleTime))}
+              {MODES[battle.type] ?? "Other mode"}, <When date={readTime(battle.battleTime)} />
               {change ? `, ${change > 0 ? "+" : "−"}${Math.abs(change)}` : ""}
             </small>
           </span>
@@ -175,7 +176,7 @@ function Refresh({ tag, fetchedAt }: { tag: string; fetchedAt: string }) {
     <div className="refresh">
       <p className="note" role="status">
         {error ? `${LIVE_ERRORS[error]} You still see the data from ` : "Updated "}
-        {dateTime(new Date(fetchedAt))}
+        <When date={new Date(fetchedAt)} />
         {error && "."}
       </p>
       <button className="button small" type="button" disabled={busy} onClick={run}>
