@@ -1,3 +1,4 @@
+import { KINDS } from "../../../chat/ai.ts";
 import type { NextRequest } from "next/server.js";
 import { choose, explain, geminiKey, invent } from "../../../server/gemini.ts";
 import { fail, failFrom, reply } from "../../../server/live.ts";
@@ -45,7 +46,7 @@ export async function POST(request: NextRequest) {
       );
     if (body.step === "explain")
       return reply({
-        text: await explain({ message, language, recent, facts: text(body.facts, MAX_DATA), problem: text(body.problem, 200) || undefined }),
+        text: await explain({ message, language, recent, kind: KINDS.find((k) => k === body.kind) ?? "other", facts: text(body.facts, MAX_DATA), problem: text(body.problem, 200) || undefined }),
       });
     return fail("unexpected");
   } catch (e) {

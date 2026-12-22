@@ -154,6 +154,17 @@ export function cardLines({ engine, collection, stats }: AppData, ids: Iterable<
   });
 }
 
+/** Which cards of a deck the player still has to unlock or upgrade. */
+function readiness({ engine, collection }: AppData, cards: readonly CardId[]): string {
+  const missing = cards.filter((id) => !collection.has(id)).map(engine.cardName);
+  const low = cards.flatMap((id) => {
+    const level = collection.get(id)?.level;
+    return level && level < MAX_GAME_LEVEL ? [`${engine.cardName(id)} at level ${level}`] : [];
+  });
+  if (!missing.length && !low.length) return `The player has all 8 cards at level ${MAX_GAME_LEVEL}.`;
+  return [...(missing.length ? [`The player does not own ${missing.join(", ")}.`] : []), ...(low.length ? [`Not at level ${MAX_GAME_LEVEL} yet: ${low.join(", ")}.`] : [])].join(" ");
+}
+
 const TO_UPGRADE = 8;
 /** The owned cards below the highest level that good players use most. */
 function upgradeLine({ engine, collection, stats }: AppData): string[] {
@@ -183,7 +194,7 @@ export function allData(app: AppData, deck: Deck | null, title: string): string 
     lines.push("", `POPULAR DECKS IN ${name.toUpperCase()}, from ${whole(found.battles)} battles`);
     lines.push(
       ...found.decks.slice(0, 12).map(
-        (d) => `${d.cards.map(engine.cardName).join(", ")}: win rate ${percent(d.wins, d.games)} over ${whole(d.games)} games, used in ${percent(d.games, 2 * found.battles)} of decks.`,
+        (d) => `${d.cards.map(engine.cardName).join(", ")}: win rate ${percent(d.wins, d.games)} over ${whole(d.games)} games, used in ${percent(d.games, 2 * found.battles)} of decks. ${readiness(app, d.cards)}`,
       ),
     );
   }

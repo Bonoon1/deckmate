@@ -81,6 +81,7 @@ describe("what the AI gets to see", () => {
     for (const part of [
       /^Deck "Current deck": .*Predicted win rate \d+\.\d%(?: \(by its cards alone \d+\.\d%\))?, score/m, /^Hard matchup for "Current deck": .+ \(.+\), predicted win rate/m, /^Weak spot: /m,
       /^(?:Often used in Ranked, but not at the highest level yet: .+ \(level \d+\)|Every card the player owns)/m,
+      /^.+: win rate [\d.]+% over [\d,]+ games, used in [\d.]+% of decks\. (?:The player has all 8 cards at level 16|The player does not own .+|Not at level 16 yet: .+ at level \d+)/m,
       /^POPULAR DECKS IN RANKED, from [\d,]+ battles$/m, /^POPULAR DECKS IN TROPHY ROAD/m, /^(?:Won|Lost|Draw) \d-\d, .+ ago, with the .+ deck.* against .+\.$/m, /^All \d+ together: \d+ won, \d+ lost/m,
       /^Hog Rider: 4 elixir; win condition.*; player has it at level \d+; Ranked: used in \d+\.\d% of decks, Ranked win rate \d+\.\d%; Trophy Road: /m,
     ]) expect(data).toMatch(part);
@@ -383,6 +384,14 @@ describe("the chat route", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+  it("sends only the advice that fits the question", async () => {
+    const calls = gemini(() => say("x"), () => say("x"));
+    for (const kind of ["battles", "other"]) await (await route()).POST(request({ step: "explain", message: "x", kind, facts: "y" }));
+    const [battles, other] = calls.mock.calls.map(([, init]) => JSON.parse(init.body as string).system_instruction as string);
+    expect(battles).toContain("Why they lose");
+    expect(other).not.toContain("Why they lose");
+    expect(other).toContain("Best or good deck");
   });
   it("reads the explanation and skips thoughts", async () => {
     gemini(() => json({ status: "completed", steps: [{ type: "thought", summary: [{ type: "text", text: "hmm" }] }, { type: "model_output", content: [{ type: "text", text: "Good " }, { type: "text", text: "deck." }] }] }));

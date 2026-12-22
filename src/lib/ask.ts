@@ -121,7 +121,7 @@ export async function askAi(app: App, message: string, chat: Chat, post: Post, o
     onStep("Looking at your figures…");
     let problem: string | null = null;
     for (let attempt = 0; attempt < 2; attempt++) {
-      const explained = await send("explain", { language: lang, facts, problem });
+      const explained = await send("explain", { language: lang, kind: intent === "rate" ? "deck" : intent === "why" ? "cards" : found.about, facts, problem });
       if ("error" in explained)
         return intent === "question" ? simple(noteFor(explained.error)) : { reply, note: noteFor(explained.error).replace(SIMPLE, CALCULATED) };
       const raw = field(explained.data, "text");
