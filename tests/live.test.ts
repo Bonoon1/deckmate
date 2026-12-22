@@ -187,6 +187,7 @@ describe("routes", () => {
   const connect = (answer: (path: string) => Response | Promise<Response>) => {
     vi.stubEnv("CR_API_KEY", KEY);
     vi.stubEnv("APP_PIN", PIN);
+    vi.stubEnv("GEMINI_API_KEY", KEY);
     const calls = vi.fn(async (url: string | URL | Request) => answer(String(url)));
     vi.stubGlobal("fetch", calls);
     return calls;
@@ -200,12 +201,13 @@ describe("routes", () => {
   it("does nothing without keys", async () => {
     vi.stubEnv("CR_API_KEY", "");
     vi.stubEnv("APP_PIN", "");
+    vi.stubEnv("GEMINI_API_KEY", "");
     vi.stubGlobal("fetch", async () => json({}, 404));
     const [{ POST }, { GET }] = [await import("../src/app/api/player/route.ts"), await import("../src/app/api/health/route.ts")];
     const response = await POST(post("/api/player", { tag: "#2PYLQ" }));
     expect([response.status, await response.json()]).toEqual([503, { error: "not-configured" }]);
     const no = { configured: false, works: false };
-    expect(await (await GET()).json()).toEqual({ services: { gameApi: no, collectedBattles: { configured: true, works: false }, pin: no } });
+    expect(await (await GET()).json()).toEqual({ services: { gameApi: no, collectedBattles: { configured: true, works: false }, pin: no, gemini: no } });
   });
 
   it("stays locked without the PIN and never calls the API", async () => {
@@ -249,10 +251,10 @@ describe("routes", () => {
   });
 
   it("health says yes or no and nothing else", async () => {
-    connect((path) => (path.endsWith("/cards") ? json({ reason: "accessDenied", message: "Invalid IP 1.2.3.4" }, 403) : json(stats())));
+    connect((path) => (path.endsWith("/cards") || path.includes("/models/") ? json({ reason: "accessDenied", message: "Invalid IP 1.2.3.4" }, 403) : json(stats())));
     const text = await (await (await import("../src/app/api/health/route.ts")).GET()).text();
     expect(JSON.parse(text)).toEqual({
-      services: { gameApi: { configured: true, works: false }, collectedBattles: { configured: true, works: true }, pin: { configured: true, works: true } },
+      services: { gameApi: { configured: true, works: false }, collectedBattles: { configured: true, works: true }, pin: { configured: true, works: true }, gemini: { configured: true, works: false } },
     });
   });
 });

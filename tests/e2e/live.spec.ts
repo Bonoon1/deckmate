@@ -77,10 +77,32 @@ for (const width of [375, 430])
     await noSidewaysScroll(page);
 
     await page.getByRole("link", { name: "Chat" }).click();
-    await page.getByLabel("Message").fill("bouw iets rond Hog en Tesla");
-    await page.getByRole("button", { name: "Send" }).click();
-    await expect(page.locator(".messages > li").last()).toContainText("Wat er zwak aan is");
+    await expect(page.getByText("With Gemini AI")).toBeVisible();
+    const last = page.locator(".messages > li").last();
+    const ask = async (text: string) => {
+      await page.getByLabel("Message").fill(text);
+      await page.getByRole("button", { name: "Send" }).click();
+      await expect(page.getByLabel("Message")).toHaveValue("");
+      await expect(page.locator(".from-me").last()).toContainText(text);
+    };
+    await ask("build something around Hog and Tesla");
+    await expect(last).toContainText("Hog Rider is the way you win here");
+    await expect(last.getByRole("heading", { name: "Gemini's idea" })).toBeVisible();
     await shot(page, `${width}-live-5-chat`, false);
+    await noSidewaysScroll(page);
+    await touchTargets(page);
+    await tilesReadable(page);
+    await ask("How do I play against tanks?");
+    await expect(last).toContainText("Tesla pulls tanks away");
+    // A made-up figure never reaches the screen, and at the limit the fixed rules answer.
+    await ask("something wrong with Hog and Tesla");
+    await expect(page.getByText("did not match the calculation")).toBeVisible();
+    await expect(last).toContainText("What is weak about it");
+    await expect(page.getByText("99.9%")).toHaveCount(0);
+    await ask("bouw iets rond Hog en Tesla, limit");
+    await expect(page.getByText("free limit is reached")).toBeVisible();
+    await expect(last).toContainText("Wat er zwak aan is");
+    await shot(page, `${width}-live-6-chat-limit`, false);
 
     // Still there after closing, and gone for good after choosing another player.
     await page.goto("/");

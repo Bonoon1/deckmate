@@ -5,7 +5,7 @@ import { EMPTY_CONTEXT, createRuleChat, type Reply } from "../src/chat/respond.t
 import type { Style } from "../src/engine/index.ts";
 import { collection, engine, id, ids, search } from "./helpers.ts";
 
-const chat = createRuleChat(engine, search);
+const { respond: chat } = createRuleChat(engine, search);
 const read = createCardReader(engine.catalog);
 const deckOf = (r: Reply) => r.blocks.flatMap((b) => (b.type === "deck" ? [b.deck] : []));
 const textOf = (r: Reply) => r.blocks.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n");

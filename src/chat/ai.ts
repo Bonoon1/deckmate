@@ -1,0 +1,123 @@
+import type { CardId, Style } from "../engine/index.ts";
+import type { Token } from "./cards.ts";
+import type { Intent, ParsedMessage } from "./parse.ts";
+
+export const STYLES = [
+  "defensive", "aggressive", "fast", "heavy", "air", "bait", "siege", "control", "f2p",
+] as const satisfies readonly Style[];
+
+/** What the AI may ask the engine to do, and the rule of the simple chat behind it. */
+export const ACTIONS = {
+  build_deck: "build",
+  add_cards: "add",
+  make_cheaper: "cheaper",
+  remove_cards: "without",
+  improve_deck: "improve",
+  rate_deck: "rate",
+  explain_cards: "why",
+  answer_question: "question",
+} as const satisfies Record<string, Intent>;
+export type Action = keyof typeof ACTIONS;
+
+export interface Choice {
+  name: Action;
+  arguments: Record<string, unknown>;
+}
+
+type Read = (text: string) => Token[];
+
+/** Reads a list of card names. `unknown` says that one of them is no card. */
+export function cardsIn(x: unknown, read: Read): { cards: CardId[]; unknown: boolean } {
+  const names = Array.isArray(x) ? x.filter((n) => typeof n === "string") : [];
+  const cards = names.flatMap((name) => {
+    const [first, ...rest] = read(name);
+    return first && "card" in first && !rest.length ? [first.card] : [];
+  });
+  return { cards: [...new Set(cards)], unknown: cards.length < names.length };
+}
+
+export interface ReadChoice {
+  parsed: ParsedMessage;
+  /** The player means the deck they have ready in the game. */
+  ownDeck: boolean;
+}
+
+/** Turns the AI's choice into the same shape the simple chat works with. null means it makes no sense. */
+export function readChoice({ name, arguments: args }: Choice, read: Read): ReadChoice | null {
+  const intent = ACTIONS[name];
+  const cards = cardsIn(args.cards, read);
+  const without = cardsIn(args.without, read);
+  const style = STYLES.find((s) => s === args.style);
+  const removing = intent === "without";
+  if ((cards.unknown && !cards.cards.length) || (without.unknown && !without.cards.length)) return null;
+  if ((intent === "add" || removing) && !cards.cards.length) return null;
+  return {
+    ownDeck: args.own_deck === true,
+    parsed: {
+      lang: args.language === "nl" ? "nl" : "en",
+      intent,
+      cards: removing ? [] : cards.cards,
+      excluded: removing ? cards.cards : without.cards,
+      style,
+    },
+  };
+}
+
+const NUMBER = /\d+(?:[.,]\d+)*(?:\s?(?:%|percent\b|procent\b))?/gi;
+function numbersIn(text: string): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const [raw] of text.matchAll(NUMBER)) {
+    const digits = raw.replace(/[^\d.,]/g, "");
+    const value = Number(/^\d{1,3}(?:,\d{3})+$/.test(digits) ? digits.replaceAll(",", "") : digits.replace(",", "."));
+    found.set(`${value}${/[%a-z]/i.test(raw) ? "%" : ""}`, raw);
+  }
+  return found;
+}
+
+const wordsIn = (text: string) => text.match(/\p{L}[\p{L}\p{N}.'’-]*/gu)?.map((w) => w.replace(/(?:['’]s)?[.'’-]*$/, "")) ?? [];
+/** Words that are written with a capital without being a card or a deck. */
+const CAPITALS = new Set(
+  "i i'm i'd i've i'll evolution evolutions evo hero heroes champion champions clash royale elixir gemini deckmate ranked trophy road".split(" "),
+);
+const SPELLED_OUT = /(?<![\d.,]\s?)\b(?:percent|procent)\b/i;
+
+/**
+ * Checks an explanation against the facts. Returns what is wrong with it, or null.
+ * A figure must come from a line about a card in the same sentence, or from a
+ * line about no card at all. It cannot judge what the sentence claims with it.
+ */
+export function problemWith(text: string, facts: string, question: string, read: Read, cardName: (id: CardId) => string): string | null {
+  if (!text) return "The answer was empty.";
+  if (SPELLED_OUT.test(text)) return "Write figures in digits, exactly as in the facts.";
+  const source = `${facts}\n${question}`;
+  const cards = (from: string) => new Set(read(from).flatMap((t) => ("card" in t ? [t.card] : [])));
+  const known = cards(source);
+  for (const id of cards(text)) if (!known.has(id)) return `The card ${cardName(id)} is not in the facts.`;
+
+  const lines = source.split("\n").map((line) => ({ numbers: numbersIn(line), cards: cards(line) }));
+  for (const sentence of text.split(/[.!?]+(?:\s+|$)|\n/)) {
+    const named = cards(sentence);
+    for (const [key, raw] of numbersIn(sentence)) {
+      // A deck always has 8 cards.
+      if (key === "8") continue;
+      // Leaving out the percent sign of a right figure is fine; adding one is not.
+      const found = lines.filter((l) => l.numbers.has(key) || l.numbers.has(`${key}%`));
+      if (!found.length) return `The figure ${raw} is not in the facts.`;
+      if (named.size && !found.some((l) => !l.cards.size || [...named].some((id) => l.cards.has(id))))
+        return `The figure ${raw} belongs to something else than ${[...named].map(cardName).join(" and ")}.`;
+    }
+  }
+
+  // A made-up card or deck is no card we know, but its name still has capitals.
+  const words = new Set(wordsIn(source).flatMap((w) => [w, ...w.split("-")]).map((w) => w.toLowerCase()));
+  for (const sentence of text.split(/[.!?]+(?:\s+|$)|[:;\n•"“”(]+\s*/))
+    for (const word of wordsIn(sentence).slice(1))
+      // Dutch joins words with a dash: "Hog Rider-deck".
+      if (!words.has(word.toLowerCase()) && word.split("-").some((part) => /^\p{Lu}/u.test(part) && !CAPITALS.has(part.toLowerCase().replace("’", "'")) && !words.has(part.toLowerCase())))
+        return `The name ${word} is not in the facts.`;
+  return null;
+}
+
+/** The chat shows plain text. */
+export const plainText = (text: string) =>
+  text.replace(/\*\*|__|`/g, "").replace(/^#+\s*/gm, "").replace(/^\s*[*-]\s+/gm, "• ").replace(/\n{3,}/g, "\n\n").trim();

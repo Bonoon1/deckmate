@@ -1,4 +1,4 @@
-/** A local stand-in for the game API and the collected stats. All data is made up. */
+/** A local stand-in for the game API, Gemini and the collected stats. All data is made up. */
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 
@@ -24,6 +24,29 @@ const PLAYERS: Record<string, object | number> = {
   "#99999": 503,
 };
 
+interface AiRequest {
+  input: string;
+  tools?: { name: string }[];
+}
+/** What Gemini answers. The question decides how well it behaves. */
+function gemini({ input, tools }: AiRequest): object | number {
+  const { message, facts, data } = JSON.parse(input) as { message: string; facts?: string; data?: string };
+  const call = (name: string, args: object) => ({ status: "requires_action", steps: [{ type: "thought", signature: "x" }, { type: "function_call", id: "1", name, arguments: args }] });
+  if (message.includes("limit")) return 429;
+  if (tools?.[0]?.name === "test_ideas") {
+    // Any swap of a card that is not fixed; the app decides whether it is allowed.
+    const deck = /^Deck "Current deck": ([^.]+(?:\.[A-Z])*[^.]*)\. Predicted/m.exec(data!)![1]!.replace(/ \((?:Evolution|Hero)\)/g, "").split(", ");
+    const out = deck.find((c) => !/Hog Rider|Tesla/.test(c) && !/spell|anti-air/.test(new RegExp(`^${c}: .*`, "m").exec(data!)?.[0] ?? ""))!;
+    const into = ["Valkyrie", "Musketeer", "Mini P.E.K.K.A", "Wizard"].filter((c) => !deck.includes(c));
+    return call("test_ideas", { ideas: into.map((c) => ({ remove: [out], add: [c], reason: `${c} defends well.` })) });
+  }
+  if (tools) return message.includes("?") ? call("answer_question", { language: "en" }) : call("build_deck", { language: "en", cards: ["Hog Rider", "Tesla"] });
+  const text = message.includes("wrong") ? "This deck wins 99.9% of its games." : facts!.includes("ALL CARDS")
+    ? "Tesla pulls tanks away from your towers. Place it in the middle and defend first."
+    : "Hog Rider is the way you win here, and Tesla keeps tanks away from your towers.\n\nI would try my own idea first, because it defends better.";
+  return { status: "completed", steps: [{ type: "model_output", content: [{ type: "text", text }] }] };
+}
+
 createServer((request, response) => {
   const path = decodeURIComponent(request.url ?? "");
   const send = (body: unknown, status = 200) => {
@@ -31,6 +54,18 @@ createServer((request, response) => {
     response.end(JSON.stringify(body));
   };
   if (path === "/stats.json") return send({ ...stats, sample: false });
+  if (path.startsWith("/gemini/")) {
+    if (request.headers["x-goog-api-key"] !== "e2e-gemini-key") return send({ error: { code: "permission_denied" } }, 403);
+    if (path.startsWith("/gemini/models/")) return send({ name: "models/x" });
+    let body = "";
+    request.on("data", (part) => (body += part));
+    request.on("end", () => {
+      const answer = gemini(JSON.parse(body));
+      if (typeof answer === "number") send({ error: { code: "quota_exceeded" } }, answer);
+      else send(answer);
+    });
+    return;
+  }
   if (request.headers.authorization !== "Bearer e2e-key") return send({ reason: "accessDenied" }, 403);
   if (path === "/v1/cards") return send(cards);
   const match = /^\/v1\/players\/(#\w+)(\/battlelog)?$/.exec(path);

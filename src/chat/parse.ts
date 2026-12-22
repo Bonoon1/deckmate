@@ -2,7 +2,7 @@ import type { CardId, Style } from "../engine/index.ts";
 import { normalise, type Token } from "./cards.ts";
 
 export type Lang = "en" | "nl";
-export type Intent = "build" | "add" | "cheaper" | "without" | "why" | "improve" | "rate" | "help" | "unknown";
+export type Intent = "build" | "add" | "cheaper" | "without" | "why" | "improve" | "rate" | "question" | "help" | "unknown";
 
 export interface ParsedMessage {
   lang: Lang;

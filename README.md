@@ -17,7 +17,7 @@ Open http://localhost:3000. No keys are needed.
 
 ## Live data
 
-Copy `.env.example` to `.env.local` and fill in both values. Live data stays locked behind the PIN, because the address of a deployed app is public. `/api/health` shows for each service whether it is set up and works, and nothing else.
+Copy `.env.example` to `.env.local` and fill in the first two values. A key for Gemini is optional. Live data stays locked behind the PIN, because the address of a deployed app is public. `/api/health` shows for each service whether it is set up and works, and nothing else.
 
 The workflow **Collect battles** runs twice a day in GitHub Actions. It needs the secret `CR_API_KEY`, and `SEED_TAG` (a player tag) for Trophy Road battles. It reads the logs of top players and of players around the seed, at no more than 5 requests per second. The result is one release called `data` with the battles of the last 30 days and the stats made from them. GitHub pauses scheduled workflows after 60 days without activity in the repository.
 
@@ -39,7 +39,7 @@ The workflow **Collect battles** runs twice a day in GitHub Actions. It needs th
 - See a player's cards, levels, evolutions and recent battles with their real results
 - See popular decks, and how often each card is played and wins over 1, 7 and 30 days
 - Get up to 5 decks, each with 8 figures that explain themselves when tapped
-- Talk about decks in English or Dutch, using fixed rules instead of AI
+- Talk about decks in English or Dutch, with fixed rules or with Gemini. Gemini sees all statistics and thinks of its own swaps; the app works out every figure and refuses an answer with figures or cards it does not know
 - Save decks, ideas and chats on your device, with export and import
 
 ## What it will not do
@@ -58,3 +58,5 @@ The official API does not provide this, so the app does not pretend to have it:
 There are no accounts and there is no database. Everything you save stays in your browser.
 
 A player tag is sent to this app's own server, which passes it to the game API and does not store it. Collected battles hold no names or tags: players are replaced by a one-way code that changes every day.
+
+With a Gemini key, your chat messages, card levels, decks and the decks of your last battles go to Google, without names or tags. The app asks Google not to store them. Gemini is optional and only works behind the PIN.

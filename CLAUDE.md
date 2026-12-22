@@ -10,7 +10,7 @@ Engelstalige web-app die decks maakt, beoordeelt en bespreekt. De volledige opdr
   API-koppeling met PIN, `/api/health`, kaartplaatjes, battle log, Meta-scherm, verzamelworkflow.
 - **Nog te doen in fase 2, in deze volgorde:**
   1. **Eigenaar kijkt op de iPhone** naar het Meta-scherm: elk populair deck toont nu meteen alle 8 kaarten (`DeckCard` met `folded`); cijfers en knoppen openen met een tik. Gemeten met de nagemaakte API: 16 plaatjes bij openen, 51 na helemaal scrollen. Een echt plaatje is ongeveer 160 KB.
-  2. Gemini-chat: **wacht op besluit van de eigenaar**, advies is overslaan, zie Gecontroleerde feiten.
+  2. **Gemini-chat** (besluit eigenaar: gratis Gemini, alleen achter de PIN). Gebouwd en getest met nagebootste antwoorden, **nog nooit met een echte key**. De eigenaar maakt een key in Google AI Studio en zet `GEMINI_API_KEY` in Vercel; daarna opnieuw bouwen, `/api/health` bekijken en echte vragen proberen. Let op: kwaliteit van de ideeën, snelheid, gratis limiet, hoe vaak de controle een goed antwoord weigert.
   3. PR openen zodat de CI draait. Bij het mergen het `push`-blok in `collect.yml` weghalen. Mergen pas na "akkoord" van de eigenaar.
   - Klaar: keys en PIN staan goed (`/api/health` meldt alles werkend; nooit om een key in de chat vragen), previews vragen een Vercel-login, "Collect battles" slaagde drie keer zonder dubbele potjes (10.607, waarvan 3.726 Trophy Road).
 - PR openen: geef de eigenaar een vooraf ingevulde GitHub-link, of gebruik Chrome als de eigenaar dat goedvindt. Mergen met gewone git (`--no-ff`), zodat de auteur neutraal blijft.
@@ -27,9 +27,9 @@ Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oud
 ## Waar staat wat
 - `src/engine/`: rekenkern, enige bron van cijfers. `engine.ts` cijfers, `search.ts` decks zoeken, `validate.ts` regels, `slots.ts`, `model.ts`, `baseline.ts` (voorlopige schatting en vorm van `stats.json`)
 - `src/config/deck-rules.ts`: spelregels met bron en datum
-- `src/chat/`: chat op vaste regels. `cards.ts` afkortingen, `parse.ts` bedoeling en taal, `respond.ts` antwoord, `text.ts` alle zinnen EN/NL
+- `src/chat/`: chat op vaste regels. `cards.ts` afkortingen, `parse.ts` bedoeling en taal, `respond.ts` antwoord, `text.ts` alle zinnen EN/NL. AI: `ai.ts` keuze lezen en antwoord controleren, `data.ts` alles wat Gemini te zien krijgt, `ideas.ts` wissels van Gemini narekenen; `src/lib/ask.ts` is het hele verloop
 - `src/lib/`: `app.ts` (één App per gekozen speler), `store.ts` (localStorage, `useApp`), `live.ts` (API-antwoorden lezen, foutteksten), `sample.ts`, `recommend.worker.ts`
-- `src/server/`: `clash.ts` (API), `pin.ts` (slot), `live.ts` (alles samen). Routes in `src/app/api/`
+- `src/server/`: `clash.ts` (API), `pin.ts` (slot), `gemini.ts` (AI en opdrachten), `live.ts` (alles samen). Routes in `src/app/api/`
 - `scripts/collect/collect.py` en `.github/workflows/collect.yml`: verzamelen naar release `data`. `tests/e2e/mock-api.ts`: nagemaakte API
 - `src/app/`: schermen Player, Decks, Meta, Chat, Saved. `src/components/`: DeckCard, CardTile, Shell
 - `data/card-roles.json`: kaartrollen, met de hand bijhouden. `data/sample/`: verzonnen data
@@ -55,10 +55,12 @@ Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oud
 - Dubbele potjes herken je aan tijd, decks en kronen, dus zonder tags. Spelercodes wisselen per dag, zodat niemand te volgen is.
 - Levels zitten nog niet in de win rate (`levelWeight: null`), want daar is geen data over. De uitleg zegt "at equal levels".
 - Archer Queen Evolution: alleen in het wild slot (plek 3), met één andere speciale kaart op plek 2. Zo stond het in alle 3.753 verzamelde decks met twee speciale kaarten.
+- Gemini: snel model kiest en schrijft, slim model (`gemini-3.8-flash`) bedenkt wissels en beantwoordt vragen. Het idee van Gemini staat er ook als het lager scoort, met dat verschil erbij: de schatting weet niets van samenspel of counters. Cijfers in een antwoord moeten bij een kaart uit dezelfde zin horen, anders één nieuwe poging en dan alleen de berekening.
 - Stijl: seinvlaggen. Vlag per functie: rood-wit win condition, blauw-wit troep, geel-zwart gebouw, geel-rood spell.
 
 ## Gecontroleerde feiten (22-12-2026)
-- **Gemini-voorwaarden** (https://aistudio.google.com/docs/terms, geldig sinds 23-03-2026): minimaal 18 jaar, en apps voor gebruikers in de EU mogen alleen de betaalde dienst gebruiken. Vraag de eigenaar eerst wat die wil.
+- **Gemini-voorwaarden** (https://aistudio.google.com/docs/terms, geldig sinds 23-03-2026): 18+ (eigenaar bevestigd). Apps voor gebruikers in de EU mogen alleen de betaalde dienst gebruiken; of dat geldt als de eigenaar de enige gebruiker is, staat er niet. De eigenaar weet dit en koos gratis. Zet de AI dus nooit open voor anderen.
+- **Gemini-API**: Interactions API (`/v1beta/interactions`), `store: false`, geen `temperature`. Gratis limieten staan niet in de documentatie, wel in AI Studio.
 - Proxy-IP 45.79.218.79: bevestigd door twee openbare projecten; docs.royaleapi.com blokkeert automatisch lezen, dus de eigenaar kijkt zelf.
 - API-vorm: https://github.com/jthingelstad/cr-agent-api-docs. GitHub stopt geplande workflows na 60 dagen zonder activiteit. `currentDeck` geeft de vormen die iemand **bezit**; alleen potjes geven de gespeelde vorm. Het Evo-plaatje van Archer Queen staat in de API maar geeft 404; dan toont de app het gewone plaatje.
 - GitHub Actions is gratis op standaard-runners voor openbare repo's.

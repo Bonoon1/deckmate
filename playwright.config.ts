@@ -22,7 +22,7 @@ export default defineConfig({
     {
       command: "npm run start -- -p 3100",
       url: "http://localhost:3100",
-      env: { CR_API_KEY: "", APP_PIN: "" },
+      env: { CR_API_KEY: "", APP_PIN: "", GEMINI_API_KEY: "" },
       reuseExistingServer: !ci,
     },
     // The app with keys, connected to a local stand-in for the game API.
@@ -34,6 +34,8 @@ export default defineConfig({
         CR_API_KEY: "e2e-key",
         APP_PIN: "e2e-test-pin",
         CR_API_BASE: "http://localhost:3199/v1",
+        GEMINI_API_KEY: "e2e-gemini-key",
+        GEMINI_API_BASE: "http://localhost:3199/gemini",
         STATS_URL: "http://localhost:3199/stats.json",
       },
       reuseExistingServer: !ci,

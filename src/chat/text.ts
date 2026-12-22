@@ -37,6 +37,8 @@ const en = {
   cheaperTitle: "Cheaper version",
   changedTitle: "Updated deck",
   currentTitle: "Your deck",
+  aiTitle: "Gemini's idea",
+  aiIdea: (change: string) => `Gemini thought of this change, and the app worked it out. ${change}`,
   worked: (cards: string, based: string | null) =>
     `Here is your idea worked out.${cards ? ` I kept ${cards} in the deck.` : ""}${based ? ` It starts from the known deck ${based}.` : ""}`,
   style: (style: Style) => `I looked for a ${STYLE.en[style]} deck.`,
@@ -106,6 +108,8 @@ const nl: typeof en = {
   cheaperTitle: "Goedkopere versie",
   changedTitle: "Aangepast deck",
   currentTitle: "Jouw deck",
+  aiTitle: "Idee van Gemini",
+  aiIdea: (change) => `Gemini bedacht deze wijziging en de app rekende die na. ${change}`,
   worked: (cards, based) =>
     `Hier is je idee uitgewerkt.${cards ? ` ${cards} ${cards.includes(" en ") ? "staan" : "staat"} vast in het deck.` : ""}${based ? ` Het begint bij het bekende deck ${based}.` : ""}`,
   style: (style) => `Ik zocht een deck met de stijl: ${STYLE.nl[style]}.`,

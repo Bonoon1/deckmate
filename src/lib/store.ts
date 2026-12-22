@@ -150,7 +150,7 @@ export function choosePlayer(player: "sample" | null) {
   update(() => ({ player }));
 }
 
-async function post(path: string, body: unknown): Promise<{ data: unknown } | { error: LiveErrorCode }> {
+export async function post(path: string, body: unknown): Promise<{ data: unknown } | { error: LiveErrorCode }> {
   try {
     const response = await fetch(path, {
       method: "POST",

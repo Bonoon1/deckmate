@@ -1,6 +1,7 @@
 import type { StatsFile } from "../engine/index.ts";
 import { readBattles, readCards, readPlayer, readStats, type LiveData, type LiveErrorCode } from "../lib/live.ts";
 import { createClashClient, LiveError, type ClashClient } from "./clash.ts";
+import { geminiKey, geminiWorks } from "./gemini.ts";
 import { configuredPin } from "./pin.ts";
 
 const STATS_URL = "https://github.com/Bonoon1/deckmate/releases/download/data/stats.json";
@@ -54,15 +55,18 @@ let checked: { until: number; value: Record<string, Service> } | null = null;
 export async function health(): Promise<Record<string, Service>> {
   if (checked && checked.until > Date.now()) return checked.value;
   const configured = !!process.env.CR_API_KEY?.trim();
-  const [api, collected] = await Promise.all([
+  const ai = !!geminiKey();
+  const [api, collected, gemini] = await Promise.all([
     configured ? clash().cards().then((c) => !!readCards(c), () => false) : false,
     loadStats(),
+    ai && geminiWorks(),
   ]);
   const pin = !!configuredPin();
   const value = {
     gameApi: { configured, works: api },
     collectedBattles: { configured: true, works: !!collected },
     pin: { configured: pin, works: pin },
+    gemini: { configured: ai, works: gemini },
   };
   checked = { until: Date.now() + RETRY_MS, value };
   return value;
