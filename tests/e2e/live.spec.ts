@@ -88,6 +88,7 @@ for (const width of [375, 430])
     await ask("build something around Hog and Tesla");
     await expect(last).toContainText("Hog Rider is the way you win here");
     await expect(last.getByRole("heading", { name: "Gemini's idea" })).toBeVisible();
+    await expect(last).toContainText("Worked out by the app");
     await shot(page, `${width}-live-5-chat`, false);
     await noSidewaysScroll(page);
     await touchTargets(page);
@@ -96,7 +97,7 @@ for (const width of [375, 430])
     await expect(last).toContainText("Tesla pulls tanks away");
     // A made-up figure never reaches the screen, and at the limit the fixed rules answer.
     await ask("something wrong with Hog and Tesla");
-    await expect(page.getByText("did not match the calculation")).toBeVisible();
+    await expect(page.getByText("did not match the figures")).toBeVisible();
     await expect(last).toContainText("What is weak about it");
     await expect(page.getByText("99.9%")).toHaveCount(0);
     await ask("bouw iets rond Hog en Tesla, limit");

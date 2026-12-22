@@ -30,7 +30,7 @@ interface AiRequest {
 }
 /** What Gemini answers. The question decides how well it behaves. */
 function gemini({ input, tools }: AiRequest): object | number {
-  const { message, facts, data } = JSON.parse(input) as { message: string; facts?: string; data?: string };
+  const { message, data } = JSON.parse(input) as { message: string; data?: string };
   const call = (name: string, args: object) => ({ status: "requires_action", steps: [{ type: "thought", signature: "x" }, { type: "function_call", id: "1", name, arguments: args }] });
   if (message.includes("limit")) return 429;
   if (tools?.[0]?.name === "test_ideas") {
@@ -38,12 +38,13 @@ function gemini({ input, tools }: AiRequest): object | number {
     const deck = /^Deck "Current deck": ([^.]+(?:\.[A-Z])*[^.]*)\. Predicted/m.exec(data!)![1]!.replace(/ \((?:Evolution|Hero)\)/g, "").split(", ");
     const out = deck.find((c) => !/Hog Rider|Tesla/.test(c) && !/spell|anti-air/.test(new RegExp(`^${c}: .*`, "m").exec(data!)?.[0] ?? ""))!;
     const into = ["Valkyrie", "Musketeer", "Mini P.E.K.K.A", "Wizard"].filter((c) => !deck.includes(c));
-    return call("test_ideas", { ideas: into.map((c) => ({ remove: [out], add: [c], reason: `${c} defends well.` })) });
+    return call("test_ideas", {
+      analysis: message.includes("wrong") ? "This deck wins 99.9% of its games." : "Hog Rider is the way you win here, and Tesla keeps tanks away from your towers.",
+      ideas: into.map((c) => ({ remove: [out], add: [c], explanation: `${c} defends well next to Tesla. Place it behind your tower and let Hog Rider follow. You give up some speed for that.` })),
+    });
   }
   if (tools) return message.includes("?") ? call("answer_question", { language: "en" }) : call("build_deck", { language: "en", cards: ["Hog Rider", "Tesla"] });
-  const text = message.includes("wrong") ? "This deck wins 99.9% of its games." : facts!.includes("ALL CARDS")
-    ? "Tesla pulls tanks away from your towers. Place it in the middle and defend first."
-    : "Hog Rider is the way you win here, and Tesla keeps tanks away from your towers.\n\nI would try my own idea first, because it defends better.";
+  const text = "Tesla pulls tanks away from your towers. Place it in the middle and defend first.";
   return { status: "completed", steps: [{ type: "model_output", content: [{ type: "text", text }] }] };
 }
 

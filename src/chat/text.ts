@@ -40,13 +40,14 @@ const en = {
   changedTitle: "Updated deck",
   currentTitle: "Your deck",
   aiTitle: "Gemini's idea",
+  previousTitle: "the previous idea",
   figures: (from: string, a: Figures, b: Figures) =>
     `Worked out by the app: predicted win rate ${num(b.winRate)}%, against ${num(a.winRate)}% for "${from}".${
-      a.exactGames && !b.exactGames
+      a.exactGames && !b.exactGames && a.cardsWinRate !== a.winRate
         ? ` That is not quite even, because ${a.exactGames} real games with "${from}" are already in the figures and none with this one. By the cards alone it is ${num(b.cardsWinRate)}% against ${num(a.cardsWinRate)}%.`
         : ""
     } Average elixir goes from ${num(a.averageElixir, 2)} to ${num(b.averageElixir, 2)}.`,
-  alsoTested: "Gemini's other ideas, also worked out:",
+  alsoTested: "Gemini's other ideas, with their predicted win rate:",
   tested: (swaps: string, win: number) => `${swaps}: ${num(win)}%`,
   byFigures: "By the figures alone, the app found no better variant within three swaps.",
   worked: (cards: string, based: string | null) =>
@@ -58,7 +59,7 @@ const en = {
   weak: (w: Weakness): string => {
     switch (w.code) {
       case "bad-matchup": return `Hard matchup: ${w.matchup}, predicted win rate ${num(w.value!)}%.`;
-      case "few-anti-air": return `Only ${w.value} troops or buildings can hit air.`;
+      case "few-anti-air": return w.value === 1 ? "Only 1 troop or building can hit air." : `Only ${w.value} troops or buildings can hit air.`;
       case "no-building": return "No building to pull building-targeters away from your towers.";
       case "no-small-spell": return "No small spell against swarms.";
       case "no-big-spell": return "No big spell to finish a tower or hit support troops.";
@@ -119,13 +120,14 @@ const nl: typeof en = {
   changedTitle: "Aangepast deck",
   currentTitle: "Jouw deck",
   aiTitle: "Idee van Gemini",
+  previousTitle: "het vorige idee",
   figures: (from, a, b) =>
     `Nagerekend door de app: voorspelde win rate ${num(b.winRate)}%, tegen ${num(a.winRate)}% voor "${from}".${
-      a.exactGames && !b.exactGames
+      a.exactGames && !b.exactGames && a.cardsWinRate !== a.winRate
         ? ` Dat is niet helemaal eerlijk, want in "${from}" tellen ${a.exactGames} echte potjes mee en van dit deck zijn er nog geen. Alleen op de kaarten gerekend is het ${num(b.cardsWinRate)}% tegen ${num(a.cardsWinRate)}%.`
         : ""
     } Het gemiddelde elixir gaat van ${num(a.averageElixir, 2)} naar ${num(b.averageElixir, 2)}.`,
-  alsoTested: "Andere ideeën van Gemini, ook nagerekend:",
+  alsoTested: "Andere ideeën van Gemini, met hun voorspelde win rate:",
   tested: (swaps, win) => `${swaps}: ${num(win)}%`,
   byFigures: "Puur op de cijfers vond de app binnen drie wissels geen betere variant.",
   worked: (cards, based) =>
@@ -137,7 +139,7 @@ const nl: typeof en = {
   weak: (w) => {
     switch (w.code) {
       case "bad-matchup": return `Lastige matchup: ${w.matchup}, voorspelde win rate ${num(w.value!)}%.`;
-      case "few-anti-air": return `Maar ${w.value} troepen of gebouwen raken lucht.`;
+      case "few-anti-air": return w.value === 1 ? "Maar 1 troep of gebouw raakt lucht." : `Maar ${w.value} troepen of gebouwen raken lucht.`;
       case "no-building": return "Geen gebouw om aanvallers van gebouwen weg te lokken.";
       case "no-small-spell": return "Geen kleine spell tegen zwermen.";
       case "no-big-spell": return "Geen grote spell om een toren af te maken of steuntroepen te raken.";

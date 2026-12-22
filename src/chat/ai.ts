@@ -130,9 +130,28 @@ export function problemWith(text: string, facts: string, question: string, read:
   for (const sentence of text.split(/[.!?]+(?:\s+|$)|[:;\n•"“”(]+\s*/))
     for (const word of wordsIn(sentence).slice(1))
       // Dutch joins words with a dash: "Hog Rider-deck".
-      if (!words.has(word.toLowerCase()) && word.split("-").some((part) => /^\p{Lu}/u.test(part) && !CAPITALS.has(part.toLowerCase().replace("’", "'")) && !words.has(part.toLowerCase())))
+      if (!words.has(word.toLowerCase()) && !words.has(word.toLowerCase().replace(/s$/, "")) && word.split("-").some((part) => /^\p{Lu}/u.test(part) && !CAPITALS.has(part.toLowerCase().replace("’", "'")) && !words.has(part.toLowerCase())))
         return `The name ${word} is not in the facts.`;
   return null;
+}
+
+/** Says that a deck is better, which only the figures can tell. */
+const PRAISE = /\b(?:(?:best|strongest|beste|sterkste)\b.*\b(?:decks?|meta)|(?:better|vaker|beter)\s+(?:presteert|performs)|(?:presteert|performs)\s+(?:better|beter)|win(?:s|t)? (?:more|vaker|meer))/i;
+/** With less than this part of the sentences left, a text no longer makes sense. */
+const ENOUGH = 0.6;
+
+/**
+ * Leaves out the sentences that do not match the facts. Returns "" when too little is left.
+ * In an answer to a question the first sentence is the answer, so that one has to be right.
+ * An explanation of a change may not claim that it wins more.
+ */
+export function soundPart(text: string, check: (part: string) => string | null, kind: "answer" | "change"): string {
+  const lines = text.split("\n").map((line) => line.split(/(?<=[.!?])\s+/).filter(Boolean));
+  const isFine = (part: string) => !check(part) && !(kind === "change" && PRAISE.test(part));
+  const fine = lines.map((parts) => parts.filter(isFine));
+  const [all, left] = [lines.flat(), fine.flat()];
+  if (left.length < ENOUGH * all.length || (kind === "answer" && left[0] !== all[0])) return "";
+  return plainText(fine.map((parts) => parts.join(" ")).join("\n"));
 }
 
 /** The chat shows plain text. */

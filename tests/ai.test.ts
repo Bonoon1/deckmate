@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { plainText, problemWith, readChoice } from "../src/chat/ai.ts";
+import { plainText, problemWith, readChoice, soundPart } from "../src/chat/ai.ts";
 import { allData, battleLines, deckLine, matchupLines } from "../src/chat/data.ts";
 import { readIdeas, testIdeas, type Idea } from "../src/chat/ideas.ts";
 import type { Deck } from "../src/engine/index.ts";
@@ -56,6 +56,15 @@ describe("checking an explanation", () => {
     ["You could add Shadow Phoenix to it.", "Phoenix"],
     ["", "empty"],
   ])("refuses: %s", (text, why) => expect(check(text)).toContain(why));
+  it("leaves out only the sentences that are wrong, but not the answer itself", () => {
+    const part = (text: string, kind: "answer" | "change" = "answer") => soundPart(text, check, kind);
+    const [good, more, wrong] = ["Hog Rider attacks.", "Mini P.E.K.K.A defends.", "It wins 99%."];
+    expect(part(`${good} ${wrong}\n\n${more}`)).toBe(`${good}\n\n${more}`);
+    expect(part(`${wrong} ${good} ${more}`)).toBe("");
+    expect(part(`${good} ${wrong} ${wrong}`)).toBe("");
+    expect(part(`${good} Dit is een van de sterkste decks in de meta. ${more}`, "change")).toBe(`${good} ${more}`);
+    expect(check("Veel Teslas en Hog Riders.")).toBeNull();
+  });
   it("shows plain text", () => expect(plainText("## Idea\n**Hog Rider** is fast\n* one\n- two")).toBe("Idea\nHog Rider is fast\n• one\n• two"));
   it("accepts the calculated text itself", () => {
     for (const question of ["build something around Hog and Tesla", "ik speel graag verdedigend"]) {
@@ -71,7 +80,7 @@ describe("what the AI gets to see", () => {
   it("holds every kind of statistic, but no names or tags", () => {
     for (const part of [
       /^Deck "Current deck": .*Predicted win rate \d+\.\d%(?: \(by its cards alone \d+\.\d%\))?, score/m, /^Hard matchup for "Current deck": .+ \(.+\), predicted win rate/m, /^Weak spot: /m,
-      /^POPULAR DECKS IN RANKED, from [\d,]+ battles$/m, /^POPULAR DECKS IN TROPHY ROAD/m, /^(?:Won|Lost|Draw) \d-\d, .+ ago, with Played deck \d+ against .+\.$/m, /^All \d+ together: \d+ won, \d+ lost/m,
+      /^POPULAR DECKS IN RANKED, from [\d,]+ battles$/m, /^POPULAR DECKS IN TROPHY ROAD/m, /^(?:Won|Lost|Draw) \d-\d, .+ ago, with the .+ deck.* against .+\.$/m, /^All \d+ together: \d+ won, \d+ lost/m,
       /^Hog Rider: 4 elixir; win condition.*; player has it at level \d+; Ranked: used in \d+\.\d% of decks, Ranked win rate \d+\.\d%; Trophy Road: /m,
     ]) expect(data).toMatch(part);
     for (const card of app.engine.catalog.values()) expect(data).toContain(`\n${card.name}: `);
@@ -95,10 +104,11 @@ describe("the counted battles", () => {
   it("counts per deck, per opposing card and in total", () => {
     const text = lines([battle([1, 0], 0), battle([0, 1], 5), battle([1, 3], 30), battle([1, 1], 80, { type: "x" }), battle([0, 1], 90, {}, other)]).join("\n");
     expect(text).toContain("All 5 together: 1 won, 3 lost, 1 drawn.");
-    expect(text).toMatch(/^Played deck 1: .+ In these battles: 1 won, 2 lost, 1 drawn\.$/m);
-    expect(text).toMatch(/^Played deck 2: .+ In these battles: 0 won, 1 lost\.$/m);
+    expect(text).toMatch(/^Used the .+ deck: .+ In these battles: 1 won, 2 lost, 1 drawn\.$/m);
+    expect(text).toMatch(/^Used the Golem .*deck: .+ In these battles: 0 won, 1 lost\.$/m);
     expect(text).toContain("The opponent had Golem in 3 lost and 1 won battles.");
-    expect(text).toMatch(/^Won 1-0, Ranked, less than an hour ago, with Played deck 1 against Golem/m);
+    expect(text).toMatch(/^What the opponents had in the 2 lost with the .+ deck: Win conditions in 2 of 2 \(Golem\); Flying cards in 2 of 2 \(Bats\)/m);
+    expect(text).toMatch(/^Won 1-0, Ranked, less than an hour ago, with the .+ deck against Golem/m);
     expect(text).toMatch(/^Lost 1-3, Ranked, 30 hours ago/m);
     expect(text).toMatch(/^Draw 1-1, Other mode, 3 days ago/m);
     expect(text).not.toMatch(/Them|Me\b/);
@@ -184,14 +194,14 @@ describe("asking the AI", () => {
     const steps: string[] = [];
     const { reply, note } = await askAi(app, "something with hog and tesla", EMPTY, post, (s) => steps.push(s));
     expect(note).toBe("");
-    expect(reply.blocks[0]).toEqual({ type: "text", text: "Hog Rider attacks and Tesla defends." });
-    expect(reply.blocks.slice(1, 1 + simple.blocks.length)).toEqual(simple.blocks);
+    expect(reply.blocks.slice(0, simple.blocks.length)).toEqual(simple.blocks);
+    expect(reply.blocks[simple.blocks.length]).toEqual({ type: "text", text: "Hog Rider attacks and Tesla defends." });
     const idea = decksOf(reply).at(-1)!;
     expect(idea).toMatchObject({ title: "Gemini's idea", deck: { cards: expect.arrayContaining(swap.add) } });
     const [from, to] = [simple.context.deck!, idea.deck].map((d) => app.search.measure(d).metrics);
     const text = textOf(reply);
     expect(text).toContain(`It defends better.\n\n• ${name(swap.remove[0]!)} → ${name(swap.add[0]!)}\n\nWorked out by the app: predicted win rate ${to!.winRate.toFixed(1)}%, against ${from!.winRate.toFixed(1)}% for "Your idea".`);
-    expect(text).toMatch(new RegExp(`other ideas, also worked out:\\n• ${name(other.remove[0]!)} → ${name(other.add[0]!)}: \\d+\\.\\d%$`));
+    expect(text).toMatch(new RegExp(`other ideas, with their predicted win rate:\\n• ${name(other.remove[0]!)} → ${name(other.add[0]!)}: \\d+\\.\\d%$`));
     expect(sent.map((s) => s.step)).toEqual(["choose", "invent"]);
     expect(sent[1]).toMatchObject({ language: "en", locked: ["Hog Rider", "Tesla"], data: expect.stringContaining("POPULAR DECKS IN RANKED") });
     expect(steps).toEqual(["Thinking…", "Thinking of changes, this can take half a minute…"]);
@@ -340,11 +350,11 @@ describe("the chat route", () => {
   it("starts a backup when the smart model is slow, but still prefers the smart one", async () => {
     vi.useFakeTimers();
     try {
-      const calls = gemini(() => new Promise((done) => setTimeout(() => done(say("smart")), 30_000)), () => say("quick"));
+      const calls = gemini(() => new Promise((done) => setTimeout(() => done(say("smart")), 10_000)), () => say("quick"));
       const answer = (await route()).POST(request({ step: "explain", message: "x", language: "nl", facts: "y" }));
-      await vi.advanceTimersByTimeAsync(13_000);
+      await vi.advanceTimersByTimeAsync(5000);
       expect(modelsOf(calls)).toEqual(["gemini-helium"]);
-      await vi.advanceTimersByTimeAsync(18_000);
+      await vi.advanceTimersByTimeAsync(6000);
       expect(await (await answer).json()).toEqual({ text: "smart" });
       expect(modelsOf(calls)).toEqual(["gemini-helium", "gemini-3-flash-preview"]);
     } finally {
