@@ -7,6 +7,9 @@ export default defineConfig({
   // The first start of a browser can be slow.
   timeout: 60_000,
   retries: ci ? 1 : 0,
+  // The build server is small, and one test measures time.
+  fullyParallel: !ci,
+  workers: ci ? 1 : 4,
   use: {
     ...devices["iPhone 15"],
     // Chromium at iPhone size. Real Safari behaviour still needs a real iPhone.
@@ -14,5 +17,26 @@ export default defineConfig({
     channel: ci ? undefined : "chrome",
     baseURL: "http://localhost:3100",
   },
-  webServer: { command: "npm run start -- -p 3100", url: "http://localhost:3100", reuseExistingServer: !ci },
+  webServer: [
+    // The app without keys, as anyone who copies the project gets it.
+    {
+      command: "npm run start -- -p 3100",
+      url: "http://localhost:3100",
+      env: { CR_API_KEY: "", APP_PIN: "" },
+      reuseExistingServer: !ci,
+    },
+    // The app with keys, connected to a local stand-in for the game API.
+    { command: "node tests/e2e/mock-api.ts", url: "http://localhost:3199/stats.json", reuseExistingServer: !ci },
+    {
+      command: "npm run start -- -p 3101",
+      url: "http://localhost:3101",
+      env: {
+        CR_API_KEY: "e2e-key",
+        APP_PIN: "e2e-test-pin",
+        CR_API_BASE: "http://localhost:3199/v1",
+        STATS_URL: "http://localhost:3199/stats.json",
+      },
+      reuseExistingServer: !ci,
+    },
+  ],
 });

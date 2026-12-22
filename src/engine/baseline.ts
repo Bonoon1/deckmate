@@ -39,13 +39,15 @@ export interface StatsFile {
 export const MIN_ESTIMATE_BATTLES = 500;
 /** Rare cards are pulled towards 50% as if they had this many extra games. */
 const PRIOR_GAMES = 200;
+/** From this many games a deck's own results weigh more than its card average. */
+const DECK_PRIOR_GAMES = 100;
 
 export const hasEstimate = (stats: StatsFile | null): stats is StatsFile =>
   !!stats && stats.modes.ranked.battles >= MIN_ESTIMATE_BATTLES && stats.modes.ranked.decks.length > 0;
 
 /**
  * A simple stand-in until there is a trained model: a deck is as strong as the
- * average win rate of its cards. Uses Ranked only, where levels are nearly equal.
+ * average win rate of its cards, corrected by its own results when it has any. Uses Ranked only, where levels are nearly equal.
  */
 export function baselineModel(stats: StatsFile): ModelFile {
   const { periods, decks } = stats.modes.ranked;
@@ -72,6 +74,7 @@ export function baselineModel(stats: StatsFile): ModelFile {
     members: [{ name: "card average", share: 1, cards: weights }],
     levelWeight: null,
     ratingWeight: null,
+    deckPriorGames: DECK_PRIOR_GAMES,
     support,
     evaluation: null,
   };

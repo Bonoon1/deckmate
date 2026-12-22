@@ -6,11 +6,14 @@ Engelstalige web-app die decks maakt, beoordeelt en bespreekt. De volledige opdr
 - Repo: https://github.com/Bonoon1/deckmate (openbaar). De GitHub CLI staat niet op de pc; pushen gaat met gewone git.
 - **Fase 1 is af**: akkoord van de eigenaar op 22-12-2026, na een geslaagde controle op een echte iPhone. Gemerged via https://github.com/Bonoon1/deckmate/pull/1.
 - App: https://deckmate-bonoon.vercel.app (bouwt vanaf `main`). Elke andere branch krijgt een eigen preview: `deckmate-git-<branch>-bonoon.vercel.app`.
-- **Huidige fase: 2**, nog niet begonnen. Werk op een nieuwe branch `phase-2` vanaf `main`.
-- **Volgende stap, samen met de eigenaar (weinig ervaring met GitHub, dus korte stappen):**
-  1. Zet eerst de Vercel-login voor previews weer aan (Settings, Deployment Protection). Die staat uit voor de iPhone-controle en moet aan voordat er keys in Vercel komen.
-  2. Help de eigenaar met de keys: `docs/PLAN.md`, "WAT IK ZELF DOE", "Voor fase 2". Nooit om een key in de chat vragen.
-  3. Bouw fase 2 volgens `docs/PLAN.md`, met de kaartplaatjes erbij (zie Open punten).
+- **Huidige fase: 2**, op branch `phase-2`. Gebouwd en getest met nagebootste antwoorden, nog nooit met een echte key:
+  API-koppeling met PIN, `/api/health`, kaartplaatjes, battle log, Meta-scherm, verzamelworkflow.
+- **Nog te doen in fase 2:**
+  1. Eigenaar: Vercel-login voor previews weer aan (Settings, Deployment Protection), dan pas de keys. Nooit om een key in de chat vragen.
+  2. Eigenaar: `CR_API_KEY` en `APP_PIN` (minstens 8 tekens) in Vercel; `CR_API_KEY` en `SEED_TAG` in GitHub Actions-secrets.
+  3. Workflow "Collect battles" twee keer laten slagen (samenvatting: "Stored now" gelijk aan "unique"). Draait op `phase-2` bij een push; het `push`-blok in `collect.yml` weghalen bij het mergen.
+  4. Echte tag vergelijken met het spel. Kaarten zonder rol opzoeken (zeker Ronin) en `card-roles.json` aanvullen.
+  5. Gemini-chat: **wacht op besluit van de eigenaar**, zie Gecontroleerde feiten.
 - PR openen: geef de eigenaar een vooraf ingevulde GitHub-link, of gebruik Chrome als de eigenaar dat goedvindt. Mergen met gewone git (`--no-ff`), zodat de auteur neutraal blijft.
 
 ## Stack
@@ -18,15 +21,18 @@ Next.js 16 (App Router), React 19, TypeScript 6 strict, gewone CSS, Vitest, Play
 TypeScript blijft onder 6.1 en ESLint op 9: `eslint-config-next` ondersteunt nieuwere versies nog niet volledig.
 
 ## Commando's
-`npm run dev`, `build`, `typecheck`, `lint`, `test` (45 s), `test:e2e` (eerst `build`; screenshots in `screenshots/`), `sample-data`.
+`npm run dev`, `build`, `typecheck`, `lint`, `test` (10 s), `test:e2e` (eerst `build`; screenshots in `screenshots/`), `sample-data`.
+`python -m unittest discover -s tests/python` test de verzamelaar.
 Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oude shell.
 
 ## Waar staat wat
-- `src/engine/`: rekenkern, enige bron van cijfers. `engine.ts` cijfers, `search.ts` decks zoeken, `validate.ts` regels, `slots.ts`, `model.ts`
+- `src/engine/`: rekenkern, enige bron van cijfers. `engine.ts` cijfers, `search.ts` decks zoeken, `validate.ts` regels, `slots.ts`, `model.ts`, `baseline.ts` (voorlopige schatting en vorm van `stats.json`)
 - `src/config/deck-rules.ts`: spelregels met bron en datum
 - `src/chat/`: chat op vaste regels. `cards.ts` afkortingen, `parse.ts` bedoeling en taal, `respond.ts` antwoord, `text.ts` alle zinnen EN/NL
-- `src/lib/`: `app.ts` (één engine voor alles), `store.ts` (localStorage), `sample.ts`, `recommend.worker.ts`
-- `src/app/`: schermen Player, Decks, Chat, Saved. `src/components/`: DeckCard, CardTile, Shell
+- `src/lib/`: `app.ts` (één App per gekozen speler), `store.ts` (localStorage, `useApp`), `live.ts` (API-antwoorden lezen, foutteksten), `sample.ts`, `recommend.worker.ts`
+- `src/server/`: `clash.ts` (API), `pin.ts` (slot), `live.ts` (alles samen). Routes in `src/app/api/`
+- `scripts/collect/collect.py` en `.github/workflows/collect.yml`: verzamelen naar release `data`. `tests/e2e/mock-api.ts`: nagemaakte API
+- `src/app/`: schermen Player, Decks, Meta, Chat, Saved. `src/components/`: DeckCard, CardTile, Shell
 - `data/card-roles.json`: kaartrollen, met de hand bijhouden. `data/sample/`: verzonnen data
 
 ## Afspraken
@@ -45,11 +51,17 @@ Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oud
 - Voorgestelde decks vermijden kaarten die meer dan 3 levels achterlopen op je beste 8 (tenzij er dan minder dan 45 kaarten overblijven).
 - Bekende decks onder 47% voorspelde win rate worden niet voorgesteld.
 - "Goedkoper" betekent minder elixir (minstens 2 in totaal), niet makkelijker te upgraden.
+- Voorlopige schatting tot fase 3 (vanaf 500 Ranked-potjes): gemiddelde win rate van de 8 kaarten, bijgestuurd door echte uitslagen van precies dat deck. Overal "early estimate" genoemd. Daaronder blijven voorspellingen voorbeelddata, met label.
+- Verzamelen: alleen `pathOfLegend` en gewone `PvP`. `trail` is een evenement met kunstmatig hoge levels. Winnaar volgt uit de kronen; gelijkspel telt niet in win rates.
+- Dubbele potjes herken je aan tijd, decks en kronen, dus zonder tags. Spelercodes wisselen per dag, zodat niemand te volgen is.
 - Levels zitten nog niet in de win rate (`levelWeight: null`), want daar is geen data over. De uitleg zegt "at equal levels".
 - Archer Queen Evolution: alleen in het wild slot, met één andere speciale kaart.
 - Stijl: seinvlaggen. Vlag per functie: rood-wit win condition, blauw-wit troep, geel-zwart gebouw, geel-rood spell.
 
 ## Gecontroleerde feiten (22-12-2026)
+- **Gemini-voorwaarden** (https://aistudio.google.com/docs/terms, geldig sinds 23-03-2026): minimaal 18 jaar, en apps voor gebruikers in de EU mogen alleen de betaalde dienst gebruiken. Vraag de eigenaar eerst wat die wil.
+- Proxy-IP 45.79.218.79: bevestigd door twee openbare projecten; docs.royaleapi.com blokkeert automatisch lezen, dus de eigenaar kijkt zelf.
+- API-vorm: https://github.com/jthingelstad/cr-agent-api-docs. GitHub stopt geplande workflows na 60 dagen zonder activiteit.
 - GitHub Actions is gratis op standaard-runners voor openbare repo's.
 - Vercel Hobby blokkeert in **privé**-repo's commits waarvan de auteur niet de eigenaar is; er zijn meldingen dat ook een co-auteur-regel van Claude dit veroorzaakt. Bij een **openbare** repo is samenwerken gratis. Dus: openbare repo. Getest: een commit met neutrale auteur en co-auteur-regel wordt gewoon gebouwd.
 - `vercel.json` zet het framework op Next.js, omdat het project in Vercel op "Other" staat (`main` was leeg bij het importeren).
@@ -57,11 +69,8 @@ Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oud
 - Slots bij Arena 3, 5 en 10, en de Archer Queen-uitzondering: bevestigd door Supercell (links in `deck-rules.ts`).
 
 ## Open punten
-- Voorbeeldlijst mist 10 nieuwe of onzekere kaarten, omdat hun id of kosten niet bevestigd zijn: Little Prince, Suspicious Bush, Berserker, Spirit Empress, Furnace, Void, Goblin Curse, Vines, Ronin, Minion Giant. Ook Barbarian King (nieuw in december 2026). In fase 2 komt de lijst uit `/cards`; vul dan de rollen aan.
-- Evolutie- en hero-vlaggen en elixirkosten in `data/sample/cards.json` komen deels uit het geheugen. Fase 2 vervangt ze.
-- Arenanummer uit de API halen (`rawName`) is nog niet uitgezocht; nu staan alle slots open.
-- Wens van de eigenaar: echte kaartplaatjes, want de vlaggen zijn niet duidelijk genoeg. De adressen komen uit `/cards` (`iconUrls`, wordt al gelezen in `engine/levels.ts`). Onbewerkt tonen (fan content policy); de vlagtegel blijft als reserve.
-- Fase 2: Player, Decks en Chat gebruiken nu de vaste voorbeeldspeler uit `lib/app.ts`. Maak die afhankelijk van de gekozen speler.
+- Voorbeeldlijst mist 11 nieuwe kaarten; live komen ze uit `/cards`. Hun rollen staan op naam in `card-roles.json`, uit het geheugen, behalve Ronin (rol onbekend).
+- Arenanummer: alleen namen als `Arena7` worden gelezen, bij alle andere staan alle slots open. Nog niet met echte data gecontroleerd.
 - Alleen op een echte iPhone te testen, dus na elke fase opnieuw: toetsenbord, notch, installeren, decklink, delen van het exportbestand.
 
 ## Later (buiten de opdracht)

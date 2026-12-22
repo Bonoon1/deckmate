@@ -229,5 +229,38 @@ write(
 );
 write("battlelog.json", battles, 1);
 
+/** Made-up use and wins per card, in the shape of the collected stats. */
+function sampleMode(battles: number) {
+  const decks = [...engine.metaDecks].sort((a, b) => b.meta.games - a.meta.games);
+  const total = decks.reduce((n, d) => n + d.meta.games, 0);
+  const periods = [1, 7, 30].map((days) => {
+    const inPeriod = Math.round((battles * days) / 30);
+    const list = cards.map((c) => {
+      const share = decks.reduce((n, d) => n + (d.meta.cards.includes(c.id) ? (0.6 * d.meta.games) / total : 0), 0) + 0.03;
+      const uses = Math.max(1, Math.round(2 * inPeriod * share * (0.9 + random() * 0.2)));
+      return [c.id, uses, Math.round(uses * (0.5 + noise(0.06)))];
+    });
+    return { days, battles: inPeriod, cards: list };
+  });
+  return {
+    battles,
+    from: "2026-11-22T06:00:00Z",
+    to: "2026-12-22T05:10:00Z",
+    periods,
+    // The known decks together make up 60% of what is played.
+    decks: decks.map(({ meta, deck }) => {
+      const games = Math.round((meta.games / total) * 2 * battles * 0.6);
+      return { cards: deck.cards, forms: deck.forms, games, wins: Math.round((games * meta.wins) / meta.games) };
+    }),
+  };
+}
+write("stats.json", {
+  formatVersion: 1,
+  sample: true,
+  updatedAt: "2026-12-22T05:20:00Z",
+  collectingSince: "2026-11-22T06:00:00Z",
+  modes: { ranked: sampleMode(24000), ladder: sampleMode(9000) },
+});
+
 const rates = engine.metaDecks.map(({ deck, meta }) => ({ name: meta.name, ...engine.metrics(deck) }));
 console.table(rates.map((r) => ({ name: r.name, win: r.winRate.toFixed(1), cons: r.consistency.toFixed(0), conf: r.confidence.toFixed(0), ad: r.attackDefence.toFixed(0), f2p: r.f2p.toFixed(0), score: r.score.toFixed(1) })));

@@ -101,6 +101,11 @@ export interface ModelFile {
   levelWeight: number | null;
   /** Used in training only. Always treated as zero when predicting. */
   ratingWeight: number | null;
+  /**
+   * Set for the simple estimate only: a deck's own results count as much as the
+   * estimate from this many games, and more after that.
+   */
+  deckPriorGames?: number;
   /** How often a card or pair was seen in training. */
   support: { cards: Weights; pairs: Weights };
   /** null until the model has been tested on unseen games. */

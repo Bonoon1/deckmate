@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { deckLink, DECK_SIZE, type Deck, type DeckMetrics } from "@/engine";
-import { collection, deckName, engine } from "@/lib/app";
-import { sameDeck, saveDeck, update, useAppState } from "@/lib/store";
+import { deckName, type App } from "@/lib/app";
+import { sameDeck, saveDeck, update, useApp, useAppState } from "@/lib/store";
 import { CardGrid, CardTile } from "./CardTile";
 
 const count = (n: number) => n.toLocaleString("en-US");
@@ -16,17 +16,26 @@ interface Figure {
   explain: string;
 }
 
-function figures(m: DeckMetrics): Figure[] {
+/** Says where a predicted figure comes from, so nobody takes it for a fact. */
+export function predictionSource(app: App): string {
+  return app.predictions === "estimate"
+    ? `This is an early estimate: the average win rate of the eight cards in ${count(app.estimateBattles)} collected Ranked battles, corrected by how this exact deck did. It is not a tested prediction.`
+    : "This figure comes from a made-up sample model, so it says nothing about the real game.";
+}
+
+function figures(m: DeckMetrics, app: App): Figure[] {
+  const source = predictionSource(app);
+  const won = m.exactGames ? `, of which ${((m.exactWins / m.exactGames) * 100).toFixed(1)}% were won` : "";
   return [
     {
       label: "Win rate",
       value: `${m.winRate.toFixed(1)}%`,
-      explain: `Win rate at equal levels: the predicted average against known decks, weighted by how often they are played. There is not enough data yet to include your card levels. Ranking score: ${m.score.toFixed(1)}, which is the win rate minus a penalty for uncertainty.`,
+      explain: `Win rate at equal levels: the predicted average against known decks, weighted by how often they are played. ${source} There is not enough data yet to include your card levels. Ranking score: ${m.score.toFixed(1)}, which is the win rate minus a penalty for uncertainty.`,
     },
     {
       label: "Data",
       value: short(m.exactGames),
-      explain: `${count(m.exactGames)} games with exactly this deck, and ${count(m.similarGames)} with similar decks that share at least 6 cards.`,
+      explain: `${count(m.exactGames)} ${app.predictions === "estimate" ? "collected" : "made-up"} games with exactly this deck${won}, and ${count(m.similarGames)} with similar decks that share at least 6 cards.`,
     },
     {
       label: "Elixir",
@@ -41,7 +50,7 @@ function figures(m: DeckMetrics): Figure[] {
     {
       label: "Consistency",
       value: m.consistency.toFixed(0),
-      explain: "How evenly the deck does against different decks, from 0 to 100. A low number means great and terrible matchups.",
+      explain: `How evenly the deck does against different decks, from 0 to 100. A low number means great and terrible matchups. ${source}`,
     },
     {
       label: "Confidence",
@@ -61,10 +70,10 @@ function figures(m: DeckMetrics): Figure[] {
   ];
 }
 
-function Figures({ metrics }: { metrics: DeckMetrics }) {
+function Figures({ metrics, app }: { metrics: DeckMetrics; app: App }) {
   const [open, setOpen] = useState<number | null>(null);
   const id = useId();
-  const all = figures(metrics);
+  const all = figures(metrics, app);
   return (
     <div>
       <div className="figures">
@@ -105,8 +114,10 @@ export function DeckCard({
 }) {
   const router = useRouter();
   const state = useAppState();
+  const app = useApp();
+  const { engine, collection, slots } = app;
   const complete = deck.cards.length === DECK_SIZE;
-  const issues = engine.check(deck, { collection });
+  const issues = engine.check(deck, { collection, slots });
   const saved = state?.saved.decks.some((d) => sameDeck(d.deck, deck)) ?? false;
 
   const discuss = () => {
@@ -140,7 +151,7 @@ export function DeckCard({
           </ul>
         </div>
       )}
-      {complete && <Figures metrics={engine.metrics(deck, collection)} />}
+      {complete && <Figures metrics={engine.metrics(deck, collection)} app={app} />}
       {complete && (
         <>
           <div className="deck-actions">
@@ -151,7 +162,7 @@ export function DeckCard({
               type="button"
               className="button"
               disabled={saved}
-              onClick={() => saveDeck(inChat || own ? deckName(deck) : title, deck, experimental)}
+              onClick={() => saveDeck(inChat || own ? deckName(engine, deck) : title, deck, experimental)}
             >
               {saved ? "Saved" : "Save"}
             </button>

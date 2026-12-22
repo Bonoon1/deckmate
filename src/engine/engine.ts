@@ -150,7 +150,8 @@ export function createEngine(data: EngineData) {
 
     const mean = (f: (id: CardId) => number) =>
       cards.length ? cards.reduce((n, id) => n + f(id), 0) / cards.length : 0;
-    const winRate = result.mean * 100;
+    const prior = model.deckPriorGames;
+    const winRate = prior ? (100 * (result.mean * prior + wins)) / (prior + exact) : result.mean * 100;
     return {
       winRate,
       levelsIncluded: false,

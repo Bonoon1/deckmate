@@ -3,8 +3,9 @@ import metaDecks from "../../data/sample/meta-decks.json";
 import model from "../../data/sample/model.json";
 import player from "../../data/sample/player.json";
 import battles from "../../data/sample/battlelog.json";
+import stats from "../../data/sample/stats.json";
 import roles from "../../data/card-roles.json";
-import type { ApiPlayerCard, EngineData, ModelFile } from "../engine/index.ts";
+import type { ApiPlayerCard, EngineData, ModelFile, StatsFile } from "../engine/index.ts";
 
 /** Made-up data in the same shape as the official API and the real model. */
 export const sampleEngineData: EngineData = {
@@ -39,3 +40,4 @@ export interface ApiPlayer {
 
 export const samplePlayer: ApiPlayer = player;
 export const sampleBattles: ApiBattle[] = battles;
+export const sampleStats = stats as unknown as StatsFile;

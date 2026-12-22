@@ -1,0 +1,128 @@
+import { expect, test, type Page } from "@playwright/test";
+import { noSidewaysScroll, shot, tilesReadable, touchTargets } from "./checks";
+
+test.use({ baseURL: "http://localhost:3101" });
+
+/** A plain picture in the size of a card, so no test needs the real address. */
+const PICTURE = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="360"><rect width="300" height="360" rx="24" fill="#7a4fd0"/><circle cx="150" cy="170" r="90" fill="#f3b13c"/></svg>`;
+const pictures = (page: Page) =>
+  page.route("https://api-assets.clashroyale.com/**", (route) => route.fulfill({ contentType: "image/svg+xml", body: PICTURE }));
+
+const lookUp = async (page: Page, tag: string) => {
+  await page.getByLabel("Player tag").fill(tag);
+  await page.getByRole("button", { name: "Look up player" }).click();
+};
+const open = async (page: Page) => {
+  await page.goto("/");
+  await lookUp(page, "#2PYLQ");
+  await page.getByLabel("App PIN").fill("e2e-test-pin");
+  await page.getByRole("button", { name: "Look up player" }).click();
+  await expect(page.getByRole("heading", { name: "Mock Player" }).first()).toBeVisible();
+};
+
+for (const width of [375, 430])
+  test(`a live player behind the PIN at ${width}px`, async ({ page }) => {
+    await pictures(page);
+    await page.setViewportSize({ width, height: 812 });
+    await page.goto("/");
+    await lookUp(page, "#2PYLQ");
+    await page.getByLabel("App PIN").fill("not the pin");
+    await shot(page, `${width}-live-1-pin`);
+    await page.getByRole("button", { name: "Look up player" }).click();
+    await expect(page.getByText("That PIN is not right.")).toBeVisible();
+    await page.getByLabel("App PIN").fill("e2e-test-pin");
+    await page.getByRole("button", { name: "Look up player" }).click();
+    await expect(page.getByRole("heading", { name: "Mock Player" }).first()).toBeVisible();
+    await expect(page.getByText("Live, early estimates")).toBeVisible();
+    await expect(page.getByText("Sample data", { exact: true })).toHaveCount(0);
+
+    // Pictures are shown as they are: nothing may lie on top of them.
+    await expect(page.locator(".tile img").first()).toBeVisible();
+    const covered = await page.locator(".tile.with-picture").evaluateAll((tiles) =>
+      tiles.filter((t) => {
+        const picture = t.querySelector("img")!.getBoundingClientRect();
+        return [...t.querySelectorAll(".tile-facts, .tile-name")].some((e) => e.getBoundingClientRect().top < picture.bottom - 1);
+      }).length,
+    );
+    expect(covered).toBe(0);
+    await expect(page.getByText("Event,")).toBeVisible();
+    await page.locator(".battles summary").nth(1).click();
+    await expect(page.getByText("The game does not give one single deck")).toBeVisible();
+    await page.locator(".battles summary").nth(2).click();
+    await shot(page, `${width}-live-2-player`);
+    await tilesReadable(page);
+    await touchTargets(page);
+    await noSidewaysScroll(page);
+
+    const start = Date.now();
+    await page.getByRole("link", { name: "Get decks for these cards" }).click();
+    await expect(page.locator(".deck")).toHaveCount(5);
+    expect(Date.now() - start).toBeLessThan(3000);
+    // A card without a known role may never turn up in a suggested deck.
+    await expect(page.getByRole("listitem", { name: /Brand New Card/ })).toHaveCount(0);
+    await page.locator(".deck").first().getByRole("button", { name: "Win rate" }).click();
+    await expect(page.locator(".explain").first()).toContainText("early estimate");
+    await page.locator(".deck").first().getByRole("button", { name: "Data" }).click();
+    await expect(page.locator(".explain").first()).toContainText(/collected games with exactly this deck, of which \d+\.\d% were won/);
+    await shot(page, `${width}-live-3-decks`);
+
+    await page.getByRole("link", { name: "Meta" }).click();
+    await expect(page.getByText("counts of real battles")).toBeVisible();
+    await page.getByRole("button", { name: "Trophy Road" }).click();
+    await shot(page, `${width}-live-4-meta`);
+    await touchTargets(page);
+    await noSidewaysScroll(page);
+
+    await page.getByRole("link", { name: "Chat" }).click();
+    await page.getByLabel("Message").fill("bouw iets rond Hog en Tesla");
+    await page.getByRole("button", { name: "Send" }).click();
+    await expect(page.locator(".messages > li").last()).toContainText("Wat er zwak aan is");
+    await shot(page, `${width}-live-5-chat`, false);
+
+    // Still there after closing, and gone for good after choosing another player.
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Mock Player" }).first()).toBeVisible();
+    await page.getByRole("button", { name: "Change player" }).click();
+    expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("2PYLQ");
+    // This device stays unlocked.
+    await lookUp(page, "#2PYLL");
+    await expect(page.getByRole("heading", { name: "Unfinished Deck" }).first()).toBeVisible();
+    await expect(page.getByText("This deck has 5 cards. A deck needs exactly 8.")).toBeVisible();
+  });
+
+test("every problem gets its own clear text", async ({ page }) => {
+  await pictures(page);
+  await open(page);
+  await page.getByRole("button", { name: "Change player" }).click();
+  for (const [tag, text] of [
+    ["#0000", "There is no player with this tag"],
+    ["#22222", "refused our key"],
+    ["#88888", "API is busy"],
+    ["#99999", "down for maintenance"],
+  ] as const) {
+    await lookUp(page, tag);
+    await expect(page.getByText(text)).toBeVisible({ timeout: 10_000 });
+  }
+  await page.route("**/api/player", (route) => route.abort());
+  await lookUp(page, "#2PYLQ");
+  await expect(page.getByText("No connection")).toBeVisible();
+});
+
+test("a failed refresh keeps the last data, and a missing picture falls back to a flag", async ({ page }) => {
+  await page.route("https://api-assets.clashroyale.com/**", (route) => route.abort());
+  await open(page);
+  await expect(page.locator(".tile .flag").first()).toBeVisible();
+  // Pictures inside closed battles are not loaded yet, so only look at the open deck.
+  await expect(page.locator(".deck .tile img")).toHaveCount(0);
+  await page.route("**/api/player", (route) => route.fulfill({ status: 503, json: { error: "maintenance" } }));
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect(page.getByText("You still see the data from")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Mock Player" }).first()).toBeVisible();
+});
+
+test("live data stays closed without the PIN", async ({ request }) => {
+  const locked = await request.post("/api/player", { data: { tag: "#2PYLQ" } });
+  expect([locked.status(), await locked.json()]).toEqual([401, { error: "locked" }]);
+  const health = await (await request.get("/api/health")).json();
+  for (const service of Object.values(health.services)) expect(service).toEqual({ configured: true, works: true });
+});

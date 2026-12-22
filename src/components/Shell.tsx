@@ -2,14 +2,26 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSaveFailed } from "@/lib/store";
+import { useApp, useSaveFailed } from "@/lib/store";
 
 const TABS = [
   { href: "/", label: "Player", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9c0-4 3.6-6 8-6s8 2 8 6" },
   { href: "/decks", label: "Decks", icon: "M4 7h10v14H4zM8 7V3h12v14h-6" },
+  { href: "/meta", label: "Meta", icon: "M4 20V11h4v9M10 20V4h4v16M16 20v-6h4v6" },
   { href: "/chat", label: "Chat", icon: "M4 4h16v12h-9l-5 4v-4H4z" },
   { href: "/saved", label: "Saved", icon: "M6 21V3h13l-3 5 3 5H6" },
 ];
+
+/** One label for the whole app: what is real here and what is not? */
+function DataLabel() {
+  const app = useApp();
+  if (!app.live) return <span className="sample">Sample data</span>;
+  return app.predictions === "estimate" ? (
+    <span className="sample live">Live, early estimates</span>
+  ) : (
+    <span className="sample">Live player, sample predictions</span>
+  );
+}
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -21,7 +33,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <span className="brand-flag" aria-hidden />
           Deckmate
         </span>
-        <span className="sample">Sample data</span>
+        <DataLabel />
       </header>
       {saveFailed && (
         <p className="banner" role="alert">
@@ -43,6 +55,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
+function DataNote() {
+  const app = useApp();
+  if (!app.live) return <p>Every player, battle and figure here is made up. Look up a player to use live data.</p>;
+  if (app.predictions === "estimate")
+    return <p>Players and battles come from the official game API. Figures cover only the battles this app collected.</p>;
+  return (
+    <p>
+      This player is real, but the predictions, known decks and win rates still come from made-up sample data. That changes
+      when enough battles have been collected.
+    </p>
+  );
+}
+
 export function Page({
   title,
   children,
@@ -58,7 +83,7 @@ export function Page({
       <h1>{title}</h1>
       {children}
       <footer className="legal">
-        <p>Every player, battle and figure here is made up. No live data is connected yet.</p>
+        <DataNote />
         <p>
           This material is unofficial and is not endorsed by Supercell. For more information see{" "}
           <a href="https://supercell.com/en/fan-content-policy/" target="_blank" rel="noreferrer">

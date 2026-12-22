@@ -4,22 +4,23 @@ import { useEffect, useState } from "react";
 import { DeckCard } from "@/components/DeckCard";
 import { NeedPlayer, Page } from "@/components/Shell";
 import type { Search } from "@/engine";
-import { deckName, search } from "@/lib/app";
-import { useAppState } from "@/lib/store";
+import { deckName, type App } from "@/lib/app";
+import { getLive, useApp, useAppState } from "@/lib/store";
 
 type Result = ReturnType<Search["recommend"]>;
-/** The same cards always give the same decks, so one search per visit is enough. */
-let cached: Result | null = null;
+/** The same data always gives the same decks, so one search per player is enough. */
+const found = new WeakMap<App, Result>();
 
-function useDecks(enabled: boolean): Result | null {
-  const [result, setResult] = useState(cached);
+function useDecks(app: App, enabled: boolean): Result | null {
+  const [, refresh] = useState(0);
+  const result = found.get(app) ?? null;
   useEffect(() => {
-    if (!enabled || result) return;
+    if (!enabled || found.has(app)) return;
     const finish = (r: Result) => {
-      cached = r;
-      setResult(r);
+      found.set(app, r);
+      refresh((n) => n + 1);
     };
-    const direct = () => finish(search.recommend());
+    const direct = () => finish(app.search.recommend());
     if (typeof Worker === "undefined") {
       const timer = setTimeout(direct);
       return () => clearTimeout(timer);
@@ -27,16 +28,17 @@ function useDecks(enabled: boolean): Result | null {
     const worker = new Worker(new URL("../../lib/recommend.worker.ts", import.meta.url), { type: "module" });
     worker.onmessage = (e: MessageEvent<Result>) => finish(e.data);
     worker.onerror = direct;
-    worker.postMessage(null);
+    worker.postMessage(getLive());
     return () => worker.terminate();
-  }, [enabled, result]);
+  }, [app, enabled]);
   return result;
 }
 
 export default function DecksPage() {
   const state = useAppState();
-  const ready = state?.player === "sample";
-  const result = useDecks(ready);
+  const app = useApp();
+  const ready = !!state?.player;
+  const result = useDecks(app, ready);
   return (
     <Page title="Decks for you">
       {state && !ready && <NeedPlayer reason="Decks are built from the cards a player owns." />}
@@ -54,7 +56,7 @@ export default function DecksPage() {
             <DeckCard
               key={d.deck.cards.join()}
               deck={d.deck}
-              title={d.name ?? deckName(d.deck)}
+              title={d.name ?? deckName(app.engine, d.deck)}
               experimental={d.experimental}
             />
           ))}

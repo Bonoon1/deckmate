@@ -4,8 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Block } from "@/chat/respond";
 import { DeckCard } from "@/components/DeckCard";
 import { NeedPlayer } from "@/components/Shell";
-import { ruleChat } from "@/lib/app";
-import { EMPTY_CHAT, saveChat, saveIdea, update, useAppState, type Message } from "@/lib/store";
+import { EMPTY_CHAT, saveChat, saveIdea, update, useApp, useAppState, type Message } from "@/lib/store";
 
 const STARTERS = ["Build something around Hog and Tesla", "I like to play defensive", "Fast deck without The Log"];
 const FOLLOW_UPS = ["Cheaper", "Better", "What is weak about it?", "Why these cards?"];
@@ -62,6 +61,7 @@ function promptBefore(messages: Message[], index: number): string | null {
 
 export default function ChatPage() {
   const state = useAppState();
+  const { chat } = useApp();
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
   const start = useRef<HTMLLIElement>(null);
@@ -80,7 +80,7 @@ export default function ChatPage() {
     setNote("");
     setText("");
     update((s) => {
-      const reply = ruleChat(clean, s.chat.context);
+      const reply = chat(clean, s.chat.context);
       return {
         chat: {
           messages: [...s.chat.messages, { from: "me", text: clean }, { from: "app", blocks: reply.blocks }],

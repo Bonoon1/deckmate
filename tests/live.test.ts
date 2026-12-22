@@ -129,6 +129,16 @@ describe("collected battles", () => {
     expect(real.metrics(a!).confidence).toBeLessThanOrEqual(75);
     expect(a!.forms).toMatchObject(stats().modes.ranked.decks[0]!.forms);
   });
+  it("lets the real results of a deck outweigh its card average", () => {
+    const real = createEngine({ ...sampleEngineData, model: baselineModel(stats()), metaDecks: metaDecksFrom(stats(), engine.catalog) });
+    const winRate = (meta: { games: number; wins: number }) =>
+      createEngine({ ...sampleEngineData, model: baselineModel(stats()), metaDecks: [{ name: "x", cards: golem, ...meta }] })
+        .metrics({ cards: golem, forms: {} }).winRate;
+    expect(winRate({ games: 10_000, wins: 6000 })).toBeCloseTo(60, 0);
+    expect(winRate({ games: 5, wins: 5 })).toBeLessThan(55);
+    // 55% of 400 real games stays close to 55%.
+    expect(Math.abs(real.metrics(real.metaDecks[0]!.deck).winRate - 55)).toBeLessThan(1.5);
+  });
   it("names decks after their win condition", () => {
     expect(autoName(hog, engine.catalog)).toBe("Hog Rider + Musketeer");
     expect(autoName([1, 2], engine.catalog)).toBe("Unknown deck");

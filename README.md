@@ -1,6 +1,6 @@
 # Deckmate
 
-A free, phone-first web app that builds, rates and discusses decks for a well-known card battle game. It runs on made-up sample data until live data is connected.
+A free, phone-first web app that builds, rates and discusses decks for a well-known card battle game. Without keys it runs on made-up sample data. With keys it shows real players and works with battles it collects itself.
 
 > This material is unofficial and is not endorsed by Supercell. For more information see [Supercell's Fan Content Policy](https://supercell.com/en/fan-content-policy/).
 
@@ -15,6 +15,12 @@ npm run dev
 
 Open http://localhost:3000. No keys are needed.
 
+## Live data
+
+Copy `.env.example` to `.env.local` and fill in both values. Live data stays locked behind the PIN, because the address of a deployed app is public. `/api/health` shows for each service whether it is set up and works, and nothing else.
+
+The workflow **Collect battles** runs twice a day in GitHub Actions. It needs the secret `CR_API_KEY`, and `SEED_TAG` (a player tag) for Trophy Road battles. It reads the logs of top players and of players around the seed, at no more than 5 requests per second. The result is one release called `data` with the battles of the last 30 days and the stats made from them. GitHub pauses scheduled workflows after 60 days without activity in the repository.
+
 ## Commands
 
 | Command | What it does |
@@ -24,12 +30,14 @@ Open http://localhost:3000. No keys are needed.
 | `npm run typecheck` | Check types |
 | `npm run lint` | Check code style |
 | `npm test` | Run the unit and chat tests |
+| `python -m unittest discover -s tests/python` | Test the collector |
 | `npm run test:e2e` | Test the whole route in a phone-sized browser |
 | `npm run sample-data` | Regenerate the made-up data in `data/sample` |
 
 ## What works now
 
-- See a player's cards, levels, evolutions and recent battles (sample player)
+- See a player's cards, levels, evolutions and recent battles with their real results
+- See popular decks, and how often each card is played and wins over 1, 7 and 30 days
 - Get up to 5 decks, each with 8 figures that explain themselves when tapped
 - Talk about decks in English or Dutch, using fixed rules instead of AI
 - Save decks, ideas and chats on your device, with export and import
@@ -48,3 +56,5 @@ The official API does not provide this, so the app does not pretend to have it:
 ## Privacy
 
 There are no accounts and there is no database. Everything you save stays in your browser.
+
+A player tag is sent to this app's own server, which passes it to the game API and does not store it. Collected battles hold no names or tags: players are replaced by a one-way code that changes every day.

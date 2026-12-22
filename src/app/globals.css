@@ -62,6 +62,7 @@ button, a, summary { touch-action: manipulation; -webkit-tap-highlight-color: tr
 }
 .brand { display: flex; align-items: center; gap: 8px; font: 700 20px/1 var(--label); }
 .brand-flag { width: 26px; height: 18px; border-radius: 2px; background: linear-gradient(90deg, var(--yellow) 50%, var(--blue) 50%); }
+.sample.live { background: var(--win); color: var(--bg); }
 .sample { padding: 4px 8px; border-radius: 3px; background: var(--yellow); color: #0c1b2e; font: 700 15px/1.1 var(--label); }
 .page {
   display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr);
@@ -123,7 +124,7 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .loading { padding: 40px 0; text-align: center; color: var(--muted); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
 
-/* Card tiles: signal flags instead of artwork */
+/* Card tiles: official artwork when there is any, otherwise signal flags */
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .tile { display: grid; grid-template-rows: 54px 1fr; border-radius: 5px; overflow: hidden; background: var(--sunken); border: 1px solid var(--line); }
 .flag { position: relative; display: block; }
@@ -138,6 +139,13 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .tile-forms span { padding: 3px; border-radius: 3px; background: #0c1b2e; color: var(--yellow); }
 .tile-level { bottom: 4px; left: 3px; padding: 3px 4px; background: #fff; color: #0c1b2e; font-size: 13px; }
 .tile-name { min-height: 36px; padding: 3px 4px; display: grid; place-content: center; text-align: center; font: 600 14.5px/1.05 var(--label); }
+
+.tile.with-picture { grid-template-rows: auto auto 1fr; }
+.tile img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 6; object-fit: contain; }
+.tile-facts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px; padding: 2px; }
+.tile-facts > span { position: static; }
+.tile-facts .tile-forms { display: flex; }
+.tile-facts .tile-elixir { width: 20px; height: 20px; font-size: 14px; box-shadow: none; }
 
 /* Deck */
 .deck { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); padding: 14px 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); }
@@ -174,6 +182,22 @@ summary { min-height: 52px; padding: 8px 12px; cursor: pointer; }
 .battle-main { line-height: 1.25; }
 .battle-main small { display: block; color: var(--muted); font-size: 14px; }
 .crowns { font: 700 20px/1 var(--label); font-variant-numeric: tabular-nums; }
+
+.refresh { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.refresh .button { flex: none; min-width: 96px; }
+
+/* Meta */
+.choice { display: flex; border: 1.5px solid var(--line); border-radius: 6px; overflow: hidden; margin-bottom: 10px; }
+.choice button { flex: 1; min-height: 44px; border: 0; background: var(--surface); font-weight: 600; cursor: pointer; }
+.choice button + button { border-left: 1.5px solid var(--line); }
+.choice button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.choice button:focus-visible { outline-offset: -4px; }
+.meta-deck { display: inline-block; vertical-align: top; width: calc(100% - 24px); line-height: 1.3; }
+.meta-deck small { display: block; color: var(--muted); font-weight: 400; font-size: 14px; }
+.card-table { width: 100%; margin-top: 8px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.card-table th, .card-table td { padding: 9px 4px; border-bottom: 1px solid var(--line); text-align: right; }
+.card-table th:first-child { text-align: left; font-weight: 500; }
+.card-table thead th { color: var(--muted); font-size: 14.5px; font-weight: 600; }
 
 /* Saved */
 .saved-item summary { font-weight: 600; display: list-item; list-style-position: inside; padding-top: 13px; }
