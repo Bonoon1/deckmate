@@ -3,8 +3,13 @@
 Engelstalige web-app die decks maakt, beoordeelt en bespreekt. De volledige opdracht staat in `docs/PLAN.md`; lees daarvan alleen de algemene regels en de huidige fase.
 
 ## Stand
-- **Huidige fase: 1**, klaar op branch `phase-1`, wacht op "akkoord".
-- **Volgende stap:** repo op GitHub, `main` en `phase-1` pushen, PR openen, Vercel koppelen, iPhone-controle. Pas na akkoord: fase 2 op branch `phase-2`.
+- Repo: https://github.com/Bonoon1/deckmate (openbaar). De GitHub CLI staat niet op de pc; pushen gaat met gewone git.
+- **Huidige fase: 1**, gebouwd en getest op branch `phase-1`. Nog geen "akkoord" gekregen.
+- **Volgende stap, samen met de eigenaar (weinig ervaring met GitHub, dus korte stappen):**
+  1. PR openen: https://github.com/Bonoon1/deckmate/compare/main...phase-1 en kijken of de CI slaagt.
+  2. Vercel Hobby koppelen aan de repo (neutrale accountnaam) en de preview-link openen.
+  3. iPhone-controle: installeren, notch, toetsenbord, decklink, export en import.
+  4. Pas na "akkoord": PR mergen en fase 2 starten op branch `phase-2`.
 
 ## Stack
 Next.js 16 (App Router), React 19, TypeScript 6 strict, gewone CSS, Vitest, Playwright. Geen database. Node 22.18+ (scripts draaien TypeScript direct).
