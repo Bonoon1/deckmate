@@ -110,6 +110,8 @@ export async function askAi(app: App, message: string, chat: Chat, post: Post, o
         const what = idea === best ? `Shown to the player as "${t.aiTitle}"` : "Also tested, not shown";
         extra.push(`${what}: ${compare(lang, base, idea.built).join(" ")}`);
       });
+      if (best && base.metrics.exactGames && !best.built.metrics.exactGames)
+        extra.push("The comparison is not quite even: the old deck's figures include its own results in the collected battles, and a new deck has no results yet.");
       if (best) {
         const known = reply.blocks.some((b) => b.type === "deck" && b.deck.cards.toSorted().join() === best.built.deck.cards.toSorted().join());
         if (!known) {
