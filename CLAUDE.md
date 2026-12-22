@@ -5,11 +5,11 @@ Engelstalige web-app die decks maakt, beoordeelt en bespreekt. De volledige opdr
 ## Stand
 - Repo: https://github.com/Bonoon1/deckmate (openbaar). De GitHub CLI staat niet op de pc; pushen gaat met gewone git.
 - **Fase 1 is af**: akkoord van de eigenaar op 22-12-2026, na een geslaagde controle op een echte iPhone. Gemerged via https://github.com/Bonoon1/deckmate/pull/1.
-- App: https://deckmate-bonoon.vercel.app (bouwt vanaf `main`). Elke andere branch krijgt een eigen preview: `deckmate-git-<branch>-bonoon.vercel.app`.
+- App: https://deckmate-phi.vercel.app (openbaar, bouwt vanaf `main`; `deckmate-bonoon` vraagt een Vercel-login). Elke andere branch krijgt een eigen preview: `deckmate-git-<branch>-bonoon.vercel.app`.
 - **Huidige fase: 2**, op branch `phase-2`. Gebouwd en getest met nagebootste antwoorden, nog nooit met een echte key:
   API-koppeling met PIN, `/api/health`, kaartplaatjes, battle log, Meta-scherm, verzamelworkflow.
 - **Nog te doen in fase 2:**
-  1. Eigenaar: Vercel-login voor previews weer aan (Settings, Deployment Protection), dan pas de keys. Nooit om een key in de chat vragen.
+  1. Vercel-login voor previews staat aan (22-12-2026, gecontroleerd). Nooit om een key in de chat vragen.
   2. Eigenaar: `CR_API_KEY` en `APP_PIN` (minstens 8 tekens) in Vercel; `CR_API_KEY` en `SEED_TAG` in GitHub Actions-secrets.
   3. Workflow "Collect battles" twee keer laten slagen (samenvatting: "Stored now" gelijk aan "unique"). Draait op `phase-2` bij een push; het `push`-blok in `collect.yml` weghalen bij het mergen.
   4. Echte tag vergelijken met het spel. Kaarten zonder rol opzoeken (zeker Ronin) en `card-roles.json` aanvullen.
