@@ -26,12 +26,13 @@ export function CardTile({
   unlocked?: readonly Form[];
 }) {
   const { engine } = useApp();
-  const [broken, setBroken] = useState<string | null>(null);
+  const [broken, setBroken] = useState<readonly string[]>([]);
   const card = engine.catalog.get(id);
   const special = form ? [form] : unlocked;
   // A tile has no room for "Champ" next to an unlocked form.
   const forms = card?.rarity === "champion" && !special.length ? (["champion"] as const) : special;
-  const picture = (form && card?.icons[form]) ?? card?.icons.base;
+  // The game can list a picture that does not exist yet, such as that of a new Evolution.
+  const picture = [form && card?.icons[form], card?.icons.base].find((url) => url && !broken.includes(url));
   const label = [
     card?.name ?? "Unknown card",
     card?.elixir != null ? `${card.elixir} elixir` : "",
@@ -50,12 +51,13 @@ export function CardTile({
   );
   const levelLabel = level && <span className="tile-level">Lv {level}</span>;
   return (
-    <li className={picture && picture !== broken ? "tile with-picture" : "tile"} aria-label={label}>
-      {picture && picture !== broken ? (
+    <li className={picture ? "tile with-picture" : "tile"} aria-label={label}>
+      {picture ? (
         <>
           {/* Shown exactly as Supercell made it, so no labels on top and no next/image, which would re-encode it. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
+            key={picture}
             src={picture}
             alt=""
             width={300}
@@ -63,7 +65,7 @@ export function CardTile({
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
-            onError={() => setBroken(picture)}
+            onError={() => setBroken([...broken, picture])}
           />
           <span className="tile-facts" aria-hidden>
             {elixir}

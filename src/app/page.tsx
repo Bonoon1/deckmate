@@ -7,7 +7,7 @@ import { DeckCard } from "@/components/DeckCard";
 import { Page } from "@/components/Shell";
 import { When } from "@/components/When";
 import { DECK_SIZE } from "@/engine";
-import { playedDeck } from "@/lib/app";
+import { currentDeck, playedDeck } from "@/lib/app";
 import { readTime, whole } from "@/lib/format";
 import { LIVE_ERRORS, type LiveErrorCode } from "@/lib/live";
 import type { ApiBattle, ApiBattleSide } from "@/lib/sample";
@@ -18,6 +18,7 @@ const MODES: Record<string, string> = {
   pathOfLegend: "Ranked",
   PvP: "Trophy Road",
   trail: "Event",
+  competitiveDuel: "Duel",
   riverRacePvP: "Clan War",
   riverRaceDuel: "Clan War duel",
   riverRaceDuelColosseum: "Clan War duel",
@@ -220,7 +221,7 @@ function Profile() {
       <section>
         <h2>Current deck</h2>
         {player.currentDeck.length ? (
-          <DeckCard deck={playedDeck(player.currentDeck)} title="In use now" own />
+          <DeckCard deck={currentDeck(app)} title="In use now" own />
         ) : (
           <p className="note">The game gives no current deck for this player.</p>
         )}

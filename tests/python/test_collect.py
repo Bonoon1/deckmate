@@ -138,6 +138,15 @@ class Runs(unittest.TestCase):
         self.assertEqual(len({c.battle_key(b) for b in second}), 6)
         self.assertEqual([b for b in second if b in first], first)
 
+    def test_finds_trophy_road_without_a_useful_seed(self):
+        """Opponents of the top players lead to more players, and theirs again."""
+        first = battle(side("#A", 1, 0), side("#X", 0, 20), 40, "PvP")
+        second = battle(side("#X", 1, 20), side("#Y", 0, 10), 50, "PvP")
+        third = battle(side("#Y", 3, 10), side("#Z", 0, 30), 55, "PvP")
+        logs = {"#A": [self.shared, first], "#B": [], "#SEED": [self.shared], "#X": [flipped(first), second], "#Y": [flipped(second), third], "#Z": []}
+        self.go(logs=logs)
+        self.assertEqual(sum(b["m"] == "ladder" for b in c.load(self.folder / "battles.ndjson.gz")), 3)
+
     def test_old_battles_leave(self):
         self.go()
         later = NOW + timedelta(days=c.KEEP_DAYS + 1)

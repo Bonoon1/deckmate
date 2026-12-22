@@ -223,7 +223,11 @@ write(
     arena: { id: 54000141, name: "Magic Academy", rawName: "Arena_L15" },
     cards: owned,
     supportCards: tower,
-    currentDeck: played(mine.cards, myForms),
+    // Like the real API: in slot order, with every form the player owns.
+    currentDeck: played([...Object.keys(myForms).map(Number), ...mine.cards.filter((id) => !(id in myForms))], {}).map((c) => ({
+      ...c,
+      ...(({ evolutionLevel }) => (evolutionLevel ? { evolutionLevel } : {}))(owned.find((o) => o.id === c.id)!),
+    })),
   },
   1,
 );

@@ -10,9 +10,9 @@ Engelstalige web-app die decks maakt, beoordeelt en bespreekt. De volledige opdr
   API-koppeling met PIN, `/api/health`, kaartplaatjes, battle log, Meta-scherm, verzamelworkflow.
 - **Nog te doen in fase 2:**
   1. Vercel-login voor previews staat aan (22-12-2026, gecontroleerd). Nooit om een key in de chat vragen.
-  2. Keys staan in Vercel en GitHub en `/api/health` meldt dat de spel-API werkt (22-12-2026). Alleen `APP_PIN` was korter dan 8 tekens; de eigenaar past hem aan voor Preview en Production, daarna de preview opnieuw bouwen.
-  3. Workflow "Collect battles" slaagde twee keer zonder dubbele potjes (6515, daarna 6624, allemaal uniek). Nog wel: maar 12 potjes van Trophy Road, want in de log van `SEED_TAG` stond geen `PvP`-pot; na het ontgrendelen in de app nakijken welk type daar staat. Het `push`-blok in `collect.yml` weghalen bij het mergen.
-  4. Echte tag vergelijken met het spel. Kaarten zonder rol opzoeken (zeker Ronin) en `card-roles.json` aanvullen.
+  2. Keys en PIN staan goed; `/api/health` meldt alles werkend (22-12-2026).
+  3. Workflow "Collect battles" slaagde twee keer zonder dubbele potjes (6515, daarna 6624, allemaal uniek). Trophy Road had er maar 12; de zoektocht begint nu ook bij tegenstanders van topspelers. Het `push`-blok in `collect.yml` weghalen bij het mergen.
+  4. Echte tag vergelijken met het spel: loopt. Evo's buiten een slot en het lege plaatje van Archer Queen zijn hersteld; de eigenaar kijkt nog naar de rest.
   5. Gemini-chat: **wacht op besluit van de eigenaar**, zie Gecontroleerde feiten.
 - PR openen: geef de eigenaar een vooraf ingevulde GitHub-link, of gebruik Chrome als de eigenaar dat goedvindt. Mergen met gewone git (`--no-ff`), zodat de auteur neutraal blijft.
 
@@ -55,13 +55,13 @@ Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oud
 - Verzamelen: alleen `pathOfLegend` en gewone `PvP`. `trail` is een evenement met kunstmatig hoge levels. Winnaar volgt uit de kronen; gelijkspel telt niet in win rates.
 - Dubbele potjes herken je aan tijd, decks en kronen, dus zonder tags. Spelercodes wisselen per dag, zodat niemand te volgen is.
 - Levels zitten nog niet in de win rate (`levelWeight: null`), want daar is geen data over. De uitleg zegt "at equal levels".
-- Archer Queen Evolution: alleen in het wild slot, met één andere speciale kaart.
+- Archer Queen Evolution: alleen in het wild slot (plek 3), met één andere speciale kaart op plek 2. Zo stond het in alle 3.753 verzamelde decks met twee speciale kaarten.
 - Stijl: seinvlaggen. Vlag per functie: rood-wit win condition, blauw-wit troep, geel-zwart gebouw, geel-rood spell.
 
 ## Gecontroleerde feiten (22-12-2026)
 - **Gemini-voorwaarden** (https://aistudio.google.com/docs/terms, geldig sinds 23-03-2026): minimaal 18 jaar, en apps voor gebruikers in de EU mogen alleen de betaalde dienst gebruiken. Vraag de eigenaar eerst wat die wil.
 - Proxy-IP 45.79.218.79: bevestigd door twee openbare projecten; docs.royaleapi.com blokkeert automatisch lezen, dus de eigenaar kijkt zelf.
-- API-vorm: https://github.com/jthingelstad/cr-agent-api-docs. GitHub stopt geplande workflows na 60 dagen zonder activiteit.
+- API-vorm: https://github.com/jthingelstad/cr-agent-api-docs. GitHub stopt geplande workflows na 60 dagen zonder activiteit. `currentDeck` geeft de vormen die iemand **bezit**; alleen potjes geven de gespeelde vorm. Het Evo-plaatje van Archer Queen staat in de API maar geeft 404; dan toont de app het gewone plaatje.
 - GitHub Actions is gratis op standaard-runners voor openbare repo's.
 - Vercel Hobby blokkeert in **privé**-repo's commits waarvan de auteur niet de eigenaar is; er zijn meldingen dat ook een co-auteur-regel van Claude dit veroorzaakt. Bij een **openbare** repo is samenwerken gratis. Dus: openbare repo. Getest: een commit met neutrale auteur en co-auteur-regel wordt gewoon gebouwd.
 - `vercel.json` zet het framework op Next.js, omdat het project in Vercel op "Other" staat (`main` was leeg bij het importeren).
@@ -69,8 +69,8 @@ Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oud
 - Slots bij Arena 3, 5 en 10, en de Archer Queen-uitzondering: bevestigd door Supercell (links in `deck-rules.ts`).
 
 ## Open punten
-- Voorbeeldlijst mist 11 nieuwe kaarten; live komen ze uit `/cards`. Hun rollen staan op naam in `card-roles.json`, uit het geheugen, behalve Ronin (rol onbekend).
-- Arenanummer: alleen namen als `Arena7` worden gelezen, bij alle andere staan alle slots open. Nog niet met echte data gecontroleerd.
+- Voorbeeldlijst mist 11 nieuwe kaarten; live komen ze uit `/cards`. Hun rollen staan op naam in `card-roles.json`: Ronin is opgezocht, de andere tien komen uit het geheugen.
+- Arenanummer: alleen namen als `Arena7` worden gelezen. Hoge arena's heten echt `Arena_L18`; dan staan alle slots open, en dat klopt. Lage arena's nog niet met echte data gezien.
 - Alleen op een echte iPhone te testen, dus na elke fase opnieuw: toetsenbord, notch, installeren, decklink, delen van het exportbestand.
 
 ## Later (buiten de opdracht)

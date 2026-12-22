@@ -24,13 +24,16 @@ export const SLOT_RULES: readonly SlotRule[] = [
 
 /**
  * Archer Queen Evolution in the wild slot merges the other special slots into
- * one wild slot, so she leaves room for exactly one other special card.
+ * one wild slot, so she leaves room for exactly one other special card. That
+ * slot is the second position: it held the other card in all 3,753 decks of
+ * this kind among the first 6,515 collected battles (2026-12-22).
  */
 export const MERGE_EXCEPTION = {
   cardId: 26000072,
   form: "evolution",
   slot: "wild",
   otherSpecialCards: 1,
+  otherIndex: 1,
 } as const;
 
 export const RULE_SOURCES = [

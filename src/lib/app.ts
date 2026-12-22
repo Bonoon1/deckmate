@@ -6,6 +6,7 @@ import {
   createEngine,
   createSearch,
   formsFromFlag,
+  formsInSlots,
   hasEstimate,
   metaDecksFrom,
   openSlots,
@@ -80,7 +81,13 @@ export function appFor(live: LiveData | null): App {
   return last.app;
 }
 
-/** A deck exactly as it was played, without rearranging anything. */
+/** The deck someone has ready now. Here the game sends the forms they own, not the ones they play. */
+export function currentDeck({ player, slots }: Pick<App, "player" | "slots">): Deck {
+  const cards = player.currentDeck.map((c) => ({ id: c.id, forms: formsFromFlag(c.evolutionLevel) }));
+  return { cards: cards.map((c) => c.id), forms: formsInSlots(cards, slots) };
+}
+
+/** A deck from a battle, exactly as it was played. Here the game sends the form in play. */
 export function playedDeck(cards: readonly ApiPlayerCard[]): Deck {
   const forms: Record<string, Form> = {};
   for (const c of cards) {

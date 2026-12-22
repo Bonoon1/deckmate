@@ -9,10 +9,12 @@ import {
   createSearch,
   deckLink,
   fitSpecials,
+  formsInSlots,
   formsFromFlag,
   gameLevel,
   openSlots,
   specialsOf,
+  type SlotRule,
   type Deck,
 } from "../src/engine/index.ts";
 import { sampleEngineData } from "../src/lib/sample.ts";
@@ -87,10 +89,23 @@ describe("slots", () => {
     const queen = { id: id("Archer Queen"), kind: "evolution" as const };
     const hero = { id: 1, kind: "hero" as const };
     const evo = { id: 2, kind: "evolution" as const };
-    expect(fitSpecials([queen, hero], SLOT_RULES)?.get(2)).toBe(queen.id);
-    expect(fitSpecials([queen, evo], SLOT_RULES)).not.toBeNull();
+    expect(fitSpecials([queen, hero], SLOT_RULES)).toEqual(new Map([[2, queen.id], [1, hero.id]]));
+    expect(fitSpecials([queen, evo], SLOT_RULES)).toEqual(new Map([[2, queen.id], [1, evo.id]]));
     expect(fitSpecials([queen, hero, evo], SLOT_RULES)).toBeNull();
     expect(fitSpecials([queen], openSlots(5))).toBeNull();
+  });
+
+  it("turns on only the owned forms that are in a slot", () => {
+    const [queen, evo, hero] = [id("Archer Queen"), "evolution" as const, "hero" as const];
+    const forms = (deck: [number, ...("evolution" | "hero")[]][], slots = SLOT_RULES as SlotRule[]) =>
+      formsInSlots(deck.map(([id, ...forms]) => ({ id, forms })), slots);
+    // A real deck: five forms owned, two of them in play.
+    expect(forms([[1, hero], [2, evo], [queen, evo], [4, evo], [5], [6, evo], [7], [8]])).toEqual({ 2: evo, [queen]: evo });
+    expect(forms([[1, evo], [2, hero], [3, evo], [4, evo], [5, hero]])).toEqual({ 1: evo, 2: hero, 3: evo });
+    expect(forms([[1, hero], [2, evo], [3, hero]])).toEqual({ 3: hero });
+    expect(forms([[1, evo], [queen, evo], [3]])).toEqual({ 1: evo });
+    expect(forms([[1, evo], [2, hero], [3, evo]], openSlots(3))).toEqual({ 1: evo });
+    expect(forms([])).toEqual({});
   });
 
   it("orders cards for the slots and keeps all eight", () => {

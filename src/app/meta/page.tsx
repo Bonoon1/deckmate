@@ -150,7 +150,7 @@ export default function MetaPage() {
           <p>
             {stats.sample
               ? "This is what the screen looks like with collected battles. Every number here is made up."
-              : "These are counts of real battles, but only the ones this app collected: top players and their opponents in Ranked, and players around one starting point on Trophy Road."}
+              : "These are counts of real battles, but only the ones this app collected: top players and their opponents in Ranked, and a chain of opponents on Trophy Road."}
           </p>
           <Choice label="Game mode" value={mode} options={MODES} onChange={setMode} />
           <Mode key={mode} stats={stats.modes[mode]} />

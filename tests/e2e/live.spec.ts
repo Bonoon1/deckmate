@@ -120,6 +120,17 @@ test("a failed refresh keeps the last data, and a missing picture falls back to 
   await expect(page.getByRole("heading", { name: "Mock Player" }).first()).toBeVisible();
 });
 
+test("a missing Evolution picture shows the normal picture, still marked Evo", async ({ page }) => {
+  await pictures(page);
+  await page.route("**/*-evo.png", (route) => route.fulfill({ status: 404 }));
+  await open(page);
+  const tile = page.locator(".deck .tile", { hasText: "Evo" }).first();
+  await expect(tile.locator("img")).toHaveAttribute("src", /\/\d+\.png$/);
+  await expect(page.locator(".deck .tile .flag")).toHaveCount(0);
+  // Owned, but outside the special slots, so not in play.
+  await expect(page.locator(".deck").getByRole("listitem", { name: /^Cannon/ })).toHaveAccessibleName("Cannon, 3 elixir, level 15");
+});
+
 test("live data stays closed without the PIN", async ({ request }) => {
   const locked = await request.post("/api/player", { data: { tag: "#2PYLQ" } });
   expect([locked.status(), await locked.json()]).toEqual([401, { error: "locked" }]);

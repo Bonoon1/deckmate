@@ -190,19 +190,28 @@ def merge(old, new, now):
 def collect(api, seed, secret):
     found, failed = [], 0
     visited = set()
+    queue = [seed] if seed else []
+    queued = set(queue)
 
     def visit(tag):
-        """The stored battles of one player, plus the raw log to find opponents."""
+        """Keeps the battles of one player and queues their Trophy Road opponents."""
         nonlocal failed
         visited.add(tag)
         try:
             log = api.battle_log(tag)
         except Skip:
             failed += 1
-            return []
+            return
         log = log if isinstance(log, list) else []
         found.extend(battle for b in log if (battle := read_battle(b, secret)))
-        return log
+        for battle in log:
+            if battle.get("type") != "PvP":
+                continue
+            for side in battle.get("opponent") or []:
+                other = side.get("tag")
+                if other and other not in queued and len(queue) < LADDER_PLAYERS:
+                    queued.add(other)
+                    queue.append(other)
 
     try:
         board = api.get(f"/locations/global/pathoflegend/players?limit={TOP_PLAYERS}")
@@ -212,17 +221,11 @@ def collect(api, seed, secret):
     for tag in top:
         visit(tag)
 
-    if seed:
-        # Outwards from the seed: its opponents, then their opponents.
-        queue, queued = [seed], {seed}
-        for tag in queue:
-            for battle in visit(tag):
-                if battle.get("type") == "PvP" and len(queue) < LADDER_PLAYERS:
-                    for side in battle.get("opponent") or []:
-                        other = side.get("tag")
-                        if other and other not in queued and other not in visited:
-                            queued.add(other)
-                            queue.append(other)
+    # Outwards from the seed and from every Trophy Road opponent of the top
+    # players: a seed that plays only Ranked leads nowhere on its own.
+    for tag in queue:
+        if tag not in visited:
+            visit(tag)
 
     if not found:
         raise Stop("Not one usable battle came back. The stored data stays as it was.")

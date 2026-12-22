@@ -19,7 +19,7 @@ function slotsAreValid(deck: Deck, open = 3): boolean {
     if (!form && !champion) return true;
     specials++;
     if (i >= open) return false;
-    if (queenMerges) return card === id("Archer Queen") ? i === 2 : i < 2 && specials <= 2;
+    if (queenMerges) return card === id("Archer Queen") ? i === 2 : i === 1 && specials <= 2;
     if (i === 0) return form === "evolution";
     if (i === 1) return form === "hero" || (champion && !form);
     return true;
