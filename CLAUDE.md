@@ -9,7 +9,7 @@ Engelstalige web-app die decks maakt, beoordeelt en bespreekt. De volledige opdr
 - **Huidige fase: 2**, op branch `phase-2`. Gebouwd en getest met nagebootste antwoorden; ook getest met de echte key, de tag van de eigenaar en een echte iPhone ("alles ziet er erg goed uit", 22-12-2026):
   API-koppeling met PIN, `/api/health`, kaartplaatjes, battle log, Meta-scherm, verzamelworkflow.
 - **Nog te doen in fase 2, in deze volgorde:**
-  1. **Eerst dit, wens van de eigenaar:** op het Meta-scherm staan de populaire decks (Ranked en Trophy Road) nu ingeklapt. Toon bij elk deck meteen alle 8 kaarten, zonder openklappen. Nu is het een `<details>` in `PopularDeck` in `src/app/meta/page.tsx`. Let op de laadtijd: 12 decks zijn 96 plaatjes (`loading="lazy"` staat al aan). Pas de e2e-tests aan en laat de eigenaar op de iPhone kijken.
+  1. **Eigenaar kijkt op de iPhone** naar het Meta-scherm: elk populair deck toont nu meteen alle 8 kaarten (`DeckCard` met `folded`); cijfers en knoppen openen met een tik. Gemeten met de nagemaakte API: 16 plaatjes bij openen, 51 na helemaal scrollen. Een echt plaatje is ongeveer 160 KB.
   2. Gemini-chat: **wacht op besluit van de eigenaar**, advies is overslaan, zie Gecontroleerde feiten.
   3. PR openen zodat de CI draait. Bij het mergen het `push`-blok in `collect.yml` weghalen. Mergen pas na "akkoord" van de eigenaar.
   - Klaar: keys en PIN staan goed (`/api/health` meldt alles werkend; nooit om een key in de chat vragen), previews vragen een Vercel-login, "Collect battles" slaagde drie keer zonder dubbele potjes (10.607, waarvan 3.726 Trophy Road).

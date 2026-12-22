@@ -104,6 +104,8 @@ export function DeckCard({
   experimental = false,
   own = false,
   inChat = false,
+  facts,
+  folded = false,
 }: {
   deck: Deck;
   title: string;
@@ -111,8 +113,13 @@ export function DeckCard({
   /** The player's own deck: explain what is missing instead of hiding it. */
   own?: boolean;
   inChat?: boolean;
+  /** A line of counted results under the title. */
+  facts?: string;
+  /** For long lists: only the cards show, the rest opens with a tap. */
+  folded?: boolean;
 }) {
   const router = useRouter();
+  const [open, setOpen] = useState(false);
   const state = useAppState();
   const app = useApp();
   const { engine, collection, slots } = app;
@@ -130,17 +137,8 @@ export function DeckCard({
     router.push("/chat");
   };
 
-  return (
-    <article className="deck">
-      <header className="deck-head">
-        <h3>{title}</h3>
-        {experimental && <span className="tag">Experimental</span>}
-      </header>
-      <CardGrid>
-        {deck.cards.map((id) => (
-          <CardTile key={id} id={id} form={deck.forms[id]} level={collection.get(id)?.level} />
-        ))}
-      </CardGrid>
+  const rest = () => (
+    <>
       {issues.length > 0 && (
         <div className="issues">
           <p>{own ? "This deck breaks a rule. It is shown as it is:" : "Check this deck:"}</p>
@@ -174,6 +172,30 @@ export function DeckCard({
           </div>
           <p className="note">Check your Evolution, Hero and Tower Troop in the game.</p>
         </>
+      )}
+    </>
+  );
+
+  return (
+    <article className="deck">
+      <header className="deck-head">
+        <h3>{title}</h3>
+        {experimental && <span className="tag">Experimental</span>}
+      </header>
+      {facts && <p className="deck-facts">{facts}</p>}
+      <CardGrid>
+        {deck.cards.map((id) => (
+          <CardTile key={id} id={id} form={deck.forms[id]} level={collection.get(id)?.level} />
+        ))}
+      </CardGrid>
+      {folded ? (
+        <details className="deck-more" onToggle={(e) => setOpen(e.currentTarget.open)}>
+          <summary>Figures, save and discuss</summary>
+          {/* Worked out only when asked for, so a long list stays fast. */}
+          {open && <div>{rest()}</div>}
+        </details>
+      ) : (
+        rest()
       )}
     </article>
   );

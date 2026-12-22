@@ -69,6 +69,9 @@ for (const width of [375, 430])
     await page.getByRole("link", { name: "Meta" }).click();
     await expect(page.getByText("counts of real battles")).toBeVisible();
     await page.getByRole("button", { name: "Trophy Road" }).click();
+    await expect(page.locator(".deck .tile").first()).toBeVisible();
+    await expect(page.locator(".deck .tile")).toHaveCount(8 * (await page.locator(".deck").count()));
+    await tilesReadable(page);
     await shot(page, `${width}-live-4-meta`);
     await touchTargets(page);
     await noSidewaysScroll(page);

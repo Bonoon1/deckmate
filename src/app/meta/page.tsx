@@ -34,22 +34,11 @@ function Choice<T extends string | number>({ label, value, options, onChange }: 
 
 function PopularDeck({ deck, battles }: { deck: DeckStat; battles: number }) {
   const { engine } = useApp();
-  const [open, setOpen] = useState(false);
   const shape = { cards: deck.cards, forms: deck.forms };
-  const name = deckName(engine, shape);
+  const facts = `${percent(deck.wins, deck.games)} won, ${whole(deck.games)} games, ${percent(deck.games, 2 * battles)} of decks`;
   return (
-    <li className="saved-item">
-      <details onToggle={(e) => setOpen(e.currentTarget.open)}>
-        <summary>
-          <span className="meta-deck">
-            {name}
-            <small>
-              {percent(deck.wins, deck.games)} won, {whole(deck.games)} games, {percent(deck.games, 2 * battles)} of decks
-            </small>
-          </span>
-        </summary>
-        {open && <DeckCard deck={shape} title={name} />}
-      </details>
+    <li>
+      <DeckCard deck={shape} title={deckName(engine, shape)} facts={facts} folded />
     </li>
   );
 }
@@ -111,7 +100,7 @@ function Mode({ stats }: { stats: ModeStats }) {
           {stats.to && <When date={new Date(stats.to)} />}.
         </p>
         {decks.length ? (
-          <ul className="saved-list">
+          <ul className="deck-list">
             {decks.slice(0, 12).map((d) => (
               <PopularDeck key={d.cards.join()} deck={d} battles={stats.battles} />
             ))}

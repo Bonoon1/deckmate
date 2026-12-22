@@ -58,8 +58,13 @@ for (const width of WIDTHS)
     await expect(page.getByText("Every number here is made up")).toBeVisible();
     await page.getByRole("button", { name: "30 days" }).click();
     await page.getByRole("button", { name: "Win rate", exact: true }).click();
-    await page.locator(".saved-item summary").first().click();
-    await expect(page.locator(".deck")).toHaveCount(1);
+    // Every popular deck shows its cards right away; only the figures wait for a tap.
+    const decks = page.locator(".deck");
+    await expect(page.locator(".deck .tile")).toHaveCount(8 * (await decks.count()));
+    await expect(page.locator(".figures")).toHaveCount(0);
+    await decks.first().getByText("Figures, save and discuss").click();
+    await expect(page.locator(".figures")).toHaveCount(1);
+    await tilesReadable(page);
     await shot(page, `${width}-8-meta`);
     await noSidewaysScroll(page);
     await touchTargets(page);
