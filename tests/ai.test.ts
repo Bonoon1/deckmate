@@ -2,7 +2,8 @@ import { NextRequest } from "next/server.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { plainText, problemWith, readChoice } from "../src/chat/ai.ts";
 import { allData, battleLines, deckLine, matchupLines } from "../src/chat/data.ts";
-import { readIdeas, testIdeas } from "../src/chat/ideas.ts";
+import { readIdeas, testIdeas, type Idea } from "../src/chat/ideas.ts";
+import type { Deck } from "../src/engine/index.ts";
 import { EMPTY_CONTEXT, type Reply } from "../src/chat/respond.ts";
 import { appFor, currentDeck } from "../src/lib/app.ts";
 import { askAi, type Post } from "../src/lib/ask.ts";
@@ -18,9 +19,9 @@ const textOf = (r: Reply) => r.blocks.flatMap((b) => (b.type === "text" ? [b.tex
 describe("the AI's choice", () => {
   it("becomes a question for the engine", () => {
     expect(readChoice({ name: "build_deck", arguments: { language: "nl", cards: ["Hog Rider", "tesla"], without: ["The Log"], style: "fast" } }, read))
-      .toEqual({ ownDeck: false, parsed: { lang: "nl", intent: "build", cards: ids("Hog Rider, Tesla"), excluded: ids("The Log"), style: "fast" } });
-    expect(readChoice({ name: "remove_cards", arguments: { language: "en", cards: ["Fireball"], own_deck: true } }, read))
-      .toEqual({ ownDeck: true, parsed: { lang: "en", intent: "without", cards: [], excluded: ids("Fireball"), style: undefined } });
+      .toEqual({ deck: "chat", keep: [], parsed: { lang: "nl", intent: "build", cards: ids("Hog Rider, Tesla"), excluded: ids("The Log"), style: "fast" } });
+    expect(readChoice({ name: "remove_cards", arguments: { language: "en", cards: ["Fireball"], deck: "own", keep: ["Tesla"] } }, read))
+      .toEqual({ deck: "own", keep: ids("Tesla"), parsed: { lang: "en", intent: "without", cards: [], excluded: ids("Fireball"), style: undefined } });
   });
   it.each([
     ["build_deck", { cards: ["Fire Wizard King"] }],
@@ -32,7 +33,7 @@ describe("the AI's choice", () => {
 });
 
 describe("checking an explanation", () => {
-  const facts = 'Deck "Your idea": Hog Rider, Mini P.E.K.K.A, The Log. Win rate 53.2%, average elixir 3.25. Confidence 71 out of 100. \nHard matchup: Golem Beatdown.\nTesla: used in 12.5% of decks, Ranked win rate 51.5%.';
+  const facts = 'Deck "Your idea": Hog Rider, Mini P.E.K.K.A, The Log. Win rate 53.2%, average elixir 3.25. Confidence 71 out of 100. \nHard matchup: Golem Beatdown.\nTesla: used in 12.5% of decks, Ranked win rate 51.5%.\nTesla, The Log, Golem: win rate 61.5% over 20 games, used in 3.5% of decks.';
   const check = (text: string, question = "Hog and Tesla?") => problemWith(text, facts, question, read, app.engine.cardName);
   it.each([
     "Your Hog Rider deck wins 53.2% of its games. It costs 3.25 elixir.",
@@ -40,6 +41,7 @@ describe("checking an explanation", () => {
     "Tesla is not in it. I would watch out for Golem Beatdown.",
     "Watch the Golem's push, says Mini P.E.K.K.A's fan. The Hog Rider/Tesla pair is fine.",
     "Tesla zit in 12,5% van de decks en wint 51,5%.",
+    "The deck with Golem and Tesla wins 61.5%.",
     "A deck has 8 cards, and the win rate is 53.2.",
   ])("accepts: %s", (text) => expect(check(text)).toBeNull());
   it.each([
@@ -49,6 +51,7 @@ describe("checking an explanation", () => {
     ["Hog Rider is in 12.5% of decks.", "belongs to something else"],
     ["Tesla wint 12,5% van de potjes.", "how often a card is used"],
     ["Tesla has a win rate of 12.5%.", "how often a card is used"],
+    ["Hog Rider with Tesla wins 61.5%.", "belongs to something else"],
     ["Add Fireball to it.", "Fireball"],
     ["You could add Shadow Phoenix to it.", "Phoenix"],
     ["", "empty"],
@@ -119,10 +122,10 @@ describe("ideas of the AI", () => {
   const name = app.engine.cardName;
   const options = { locked: [hog], excluded: [] as number[], cheaper: false };
   const spare = app.search.pool().filter((c) => !base.deck.cards.includes(c));
-  const all = spare.map((c) => ({ remove: [first], add: [c], reason: "" }));
+  const all = spare.map((c) => ({ remove: [first], add: [c], explanation: "" }));
 
   it("are only read when every card exists and the numbers match", () => {
-    expect(readIdeas([{ remove: [name(first)], add: ["Rocket"], reason: "Finishes towers." }], read)).toEqual([{ remove: [first], add: ids("Rocket"), reason: "Finishes towers." }]);
+    expect(readIdeas([{ remove: [name(first)], add: ["Rocket"], explanation: "Finishes towers." }], read)).toEqual([{ remove: [first], add: ids("Rocket"), explanation: "Finishes towers." }]);
     for (const bad of [null, "x", [{ remove: ["Fire King"], add: ["Rocket"] }], [{ remove: [], add: [] }], [{ remove: [name(first)], add: ["Rocket", "Zap"] }], [7]])
       expect(readIdeas(bad, read)).toEqual([]);
   });
@@ -150,7 +153,6 @@ describe("ideas of the AI", () => {
 describe("asking the AI", () => {
   const choose = (name: string, args: object = {}) => ({ choice: { name, arguments: { language: "en", ...args } } });
   const build = choose("build_deck", { cards: ["Hog Rider", "Tesla"] });
-  const none = { ideas: [] };
   /** A server that gives these answers, one per request. */
   const server = (...answers: unknown[]) => {
     const sent: Record<string, unknown>[] = [];
@@ -163,70 +165,96 @@ describe("asking the AI", () => {
   };
   const ask = (post: Post, message = "something with hog and tesla", chat = EMPTY) => askAi(app, message, chat, post);
   const simple = respond("something with hog and tesla");
-  const decksOf = (r: Reply) => r.blocks.filter((b) => b.type === "deck");
-  /** An idea that the rules allow and that the fixed rules did not find. */
-  const base = app.search.measure(simple.context.deck!);
-  const swap = base.deck.cards
-    .filter((c) => !simple.context.locked.includes(c))
-    .flatMap((out) => app.search.pool().map((into) => ({ remove: [out], add: [into], reason: "" })))
-    .filter((i) => testIdeas(app, base, [i], { locked: simple.context.locked, excluded: [], cheaper: false }).length)[0]!;
-  const idea = { remove: swap.remove.map(app.engine.cardName), add: swap.add.map(app.engine.cardName), reason: "It defends better." };
+  const decksOf = (r: Reply) => r.blocks.flatMap((b) => (b.type === "deck" ? [b] : []));
+  const name = app.engine.cardName;
+  /** Ideas that the rules allow and that the fixed rules did not find. */
+  const swapsFor = (deck: Deck, locked: number[]) => {
+    const base = app.search.measure(deck);
+    return base.deck.cards
+      .filter((c) => !locked.includes(c))
+      .flatMap((out) => app.search.pool().map((into) => ({ remove: [out], add: [into], explanation: "" })))
+      .filter((i) => testIdeas(app, base, [i], { locked, excluded: [], cheaper: false }).length);
+  };
+  const said = (i: { remove: number[]; add: number[] }, explanation = "It defends better.") => ({ remove: i.remove.map(name), add: i.add.map(name), explanation });
+  const [swap, other] = swapsFor(simple.context.deck!, simple.context.locked) as [Idea, Idea];
+  const invention = { analysis: "Hog Rider attacks and Tesla defends.", ideas: [said(swap), said(other)] };
 
-  it("shows the AI's words, the decks of the engine and the AI's own idea", async () => {
-    const { post, sent } = server(build, { ideas: [idea] }, { text: "**Hog Rider** and Tesla work well here." });
+  it("shows the AI's words and idea, with every figure from the engine", async () => {
+    const { post, sent } = server(build, invention);
     const steps: string[] = [];
     const { reply, note } = await askAi(app, "something with hog and tesla", EMPTY, post, (s) => steps.push(s));
     expect(note).toBe("");
-    expect(reply.blocks[0]).toEqual({ type: "text", text: "Hog Rider and Tesla work well here." });
-    expect(decksOf(reply).slice(0, -1)).toEqual(decksOf(simple));
-    expect(decksOf(reply).at(-1)).toMatchObject({ title: "Gemini's idea", deck: { cards: expect.arrayContaining(swap.add) } });
-    expect(sent.map((s) => s.step)).toEqual(["choose", "invent", "explain"]);
-    expect(sent[1]).toMatchObject({ locked: ["Hog Rider", "Tesla"], data: expect.stringContaining("POPULAR DECKS IN RANKED") });
-    expect(sent[2]).toMatchObject({ reason: "It defends better.", facts: expect.stringMatching(/Shown to the player as "Gemini's idea": Score [+−]\d/) });
-    expect(steps).toEqual(["Thinking…", "Thinking of changes, this can take half a minute…", "Working them out…", "Writing…"]);
+    expect(reply.blocks[0]).toEqual({ type: "text", text: "Hog Rider attacks and Tesla defends." });
+    expect(reply.blocks.slice(1, 1 + simple.blocks.length)).toEqual(simple.blocks);
+    const idea = decksOf(reply).at(-1)!;
+    expect(idea).toMatchObject({ title: "Gemini's idea", deck: { cards: expect.arrayContaining(swap.add) } });
+    const [from, to] = [simple.context.deck!, idea.deck].map((d) => app.search.measure(d).metrics);
+    const text = textOf(reply);
+    expect(text).toContain(`It defends better.\n\n• ${name(swap.remove[0]!)} → ${name(swap.add[0]!)}\n\nWorked out by the app: predicted win rate ${to!.winRate.toFixed(1)}%, against ${from!.winRate.toFixed(1)}% for "Your idea".`);
+    expect(text).toMatch(new RegExp(`other ideas, also worked out:\\n• ${name(other.remove[0]!)} → ${name(other.add[0]!)}: \\d+\\.\\d%$`));
+    expect(sent.map((s) => s.step)).toEqual(["choose", "invent"]);
+    expect(sent[1]).toMatchObject({ language: "en", locked: ["Hog Rider", "Tesla"], data: expect.stringContaining("POPULAR DECKS IN RANKED") });
+    expect(steps).toEqual(["Thinking…", "Thinking of changes, this can take half a minute…"]);
     expect(JSON.stringify(sent)).not.toContain(app.player.name);
   });
-  it("shows the calculated idea when the words are refused twice", async () => {
-    const { post, sent } = server(build, { ideas: [idea] }, { text: "It wins 99.9%." }, { text: "It wins 98.7%." });
-    const answer = await ask(post);
-    expect(sent[3]).toMatchObject({ step: "explain", problem: "The figure 99.9% is not in the facts." });
-    expect(answer.note).toContain("did not match the calculation");
-    expect(answer.reply.blocks.slice(0, simple.blocks.length)).toEqual(simple.blocks);
-    expect(textOf(answer.reply)).toMatch(/Gemini thought of this change, and the app worked it out\. Score [+−]\d/);
-  });
-  it("does without ideas when they fail or break a rule", async () => {
-    for (const ideas of ["busy", { ideas: [{ ...idea, add: ["Fire King"] }] }, { ideas: "x" }]) {
-      const { reply, note } = await ask(server(build, ideas, { text: "Hog Rider is your win condition." }).post);
-      expect([note, decksOf(reply)]).toEqual(["", decksOf(simple)]);
-    }
+  it("leaves out words that do not match the data, and keeps the worked out idea", async () => {
+    const { reply, note } = await ask(server(build, { analysis: "It wins 99.9%.", ideas: [said(swap, "Try the Shadow Dancer too.")] }).post);
+    expect(note).toContain("left out");
+    expect(textOf(reply)).not.toMatch(/99\.9|Shadow Dancer/);
+    expect(textOf(reply)).toContain("Worked out by the app");
+    expect(reply.blocks.slice(0, simple.blocks.length)).toEqual(simple.blocks);
   });
   it.each([
     ["the free limit", ["busy"], "free limit"],
     ["no connection", ["offline"], "no connection"],
     ["a strange choice", [{ choice: { name: "launch_rocket" } }], "usable answer"],
-    ["the limit halfway", [build, none, "busy"], "free limit"],
+    ["the limit halfway", [build, "busy"], "free limit"],
+    ["an overloaded model", [build, "unavailable"], "overloaded"],
+    ["ideas that break a rule", [build, { analysis: "", ideas: [{ ...said(swap), add: ["Fire King"] }] }], "deck rule"],
+    ["no usable ideas", [build, { ideas: "x" }], "deck rule"],
   ])("still answers after %s", async (_name, answers, note) => {
     const answer = await ask(server(...answers).post);
     expect(answer.reply.blocks).toEqual(simple.blocks);
     expect(answer.note).toContain(note);
   });
-  it("answers a question with all statistics", async () => {
-    const { post, sent } = server(choose("answer_question", { language: "nl" }), { text: "Probeer Mini P.E.K.K.A tegen tanks." });
+  it("answers a question with all statistics, and tries once more after a wrong figure", async () => {
+    const { post, sent } = server(choose("answer_question", { language: "nl" }), { text: "Het wint 99,9%." }, { text: "Probeer **Mini P.E.K.K.A** tegen tanks." });
     const { reply } = await ask(post, "wat helpt tegen tanks?");
     expect(reply.blocks).toEqual([{ type: "text", text: "Probeer Mini P.E.K.K.A tegen tanks." }]);
-    expect(sent[1]).toMatchObject({ question: true, facts: expect.stringMatching(/Mini P\.E\.K\.K\.A: .*tank killer/) });
+    expect(sent[1]).toMatchObject({ language: "nl", facts: expect.stringMatching(/Mini P\.E\.K\.K\.A: .*tank killer/) });
     expect(sent[1]!.facts).toContain("THE PLAYER'S LAST BATTLES");
+    expect(sent[2]!.problem).toBe("The figure 99,9% is not in the facts.");
   });
-  it("knows the deck the player uses in the game", async () => {
-    const { post, sent } = server(choose("improve_deck"), none, { text: "I tried it." });
-    const { reply } = await ask(post, "make my deck better");
-    const mine = currentDeck(app).cards;
-    expect(sent[0]!.ownDeck).toEqual(mine.map(app.engine.cardName));
-    expect(sent[1]!.data).toContain(deckLine(app, "Current deck", currentDeck(app)));
-    expect(reply.context.deck!.cards.filter((c) => mine.includes(c)).length).toBeGreaterThanOrEqual(5);
+  it("gives the calculated answer when the words stay wrong", async () => {
+    const wrong = { text: "It wins 99.9%." };
     const chat = { messages: [], context: simple.context };
-    const other = server(choose("rate_deck", { own_deck: true }), { text: "Fine." });
-    expect((await ask(other.post, "and my own deck?", chat)).reply.context.deck!.cards).toEqual(mine);
+    const rated = await ask(server(choose("rate_deck"), wrong, wrong).post, "what do you think?", chat);
+    expect(textOf(rated.reply)).toContain("Predicted win rate");
+    expect(rated.note).toContain("left out");
+    expect((await ask(server(choose("answer_question"), wrong, wrong).post, "hmm?")).note).toContain("could not be checked");
+  });
+  it("improves the deck the player uses in the game, and keeps what has to stay", async () => {
+    const mine = currentDeck(app);
+    const [keep] = mine.cards as [number];
+    const idea = swapsFor(mine, [keep])[0]!;
+    const { post, sent } = server(choose("improve_deck", { keep: [name(keep)] }), { analysis: "", ideas: [said(idea)] });
+    const { reply } = await ask(post, "make my deck better");
+    expect(sent[0]!.ownDeck).toEqual(mine.cards.map(name));
+    expect(sent[1]).toMatchObject({ locked: [name(keep)], data: expect.stringContaining(deckLine(app, "Current deck", mine)) });
+    // The AI's idea comes first, then what the figures alone say.
+    expect(decksOf(reply)[0]!.title).toBe("Gemini's idea");
+    for (const { deck } of decksOf(reply)) expect(deck.cards).toContain(keep);
+    const rated = await ask(server(choose("rate_deck", { deck: "own" }), { text: "Fine." }).post, "and my own deck?", { messages: [], context: simple.context });
+    expect(decksOf(rated.reply)[0]!.deck.cards).toEqual(mine.cards);
+  });
+  it("goes on with the AI's own idea when the player likes it", async () => {
+    const first = await ask(server(build, invention).post);
+    const idea = decksOf(first.reply).at(-1)!.deck;
+    const chat = { messages: [{ from: "app" as const, blocks: first.reply.blocks }], context: first.reply.context };
+    const { post, sent } = server(choose("rate_deck", { deck: "idea" }), { text: "Fine." });
+    const { reply } = await ask(post, "tell me more about your idea", chat);
+    expect(sent[0]!.ideaDeck).toEqual(idea.cards.map(name));
+    expect(reply.context.deck).toEqual(idea);
   });
   it("explains why cards are there, with their statistics", async () => {
     const { post, sent } = server(choose("explain_cards", { cards: ["Hog Rider"] }), { text: "Hog Rider attacks towers." });
@@ -288,36 +316,37 @@ describe("the chat route", () => {
     expect(sent).toMatchObject({ model: "gemini-3.5-flash-lite", store: false, generation_config: { tool_choice: { allowed_tools: { mode: "any" } } } });
     expect(sent.tools.map((t: { name: string }) => t.name)).toEqual(sent.generation_config.tool_choice.allowed_tools.tools);
   });
-  it("thinks of changes with the smart model, and with the quick one at its limit", async () => {
-    const ideas = [{ remove: ["Fireball"], add: ["Rocket"], reason: "x" }];
-    const calls = gemini(() => json({}, 429), () => json({ steps: [{ type: "function_call", id: "1", name: "test_ideas", arguments: { ideas } }] }));
-    const response = await (await route()).POST(request({ step: "invent", message: "better", locked: [], excluded: [], data: "Fireball" }));
-    expect(await response.json()).toEqual({ ideas });
-    expect(calls.mock.calls.map(([, init]) => JSON.parse(init.body as string).model)).toEqual(["gemini-helium", "gemini-3.5-flash-lite"]);
+  const modelsOf = (calls: ReturnType<typeof gemini>) => calls.mock.calls.map(([, init]) => JSON.parse(init.body as string).model as string);
+  const say = (text: string) => json({ steps: [{ type: "model_output", content: [{ type: "text", text }] }] });
+  it("thinks of changes with the smart model, and with a backup at its limit", async () => {
+    const ideas = [{ remove: ["Fireball"], add: ["Rocket"], explanation: "x" }];
+    const calls = gemini(() => json({}, 429), () => json({ steps: [{ type: "function_call", id: "1", name: "test_ideas", arguments: { analysis: "a", ideas } }] }));
+    const response = await (await route()).POST(request({ step: "invent", message: "better", language: "nl", locked: [], excluded: [], data: "Fireball" }));
+    expect(await response.json()).toEqual({ analysis: "a", ideas });
+    expect(modelsOf(calls)).toEqual(["gemini-helium", "gemini-3-flash-preview"]);
+    expect(JSON.parse(calls.mock.calls[0]![1].body as string).system_instruction).toContain("Dutch");
     vi.stubEnv("GEMINI_MODEL", "gemini-other");
     await (await route()).POST(request({ step: "invent", message: "better", data: "Fireball" }));
-    expect(JSON.parse(calls.mock.calls[2]![1].body as string).model).toBe("gemini-other");
+    expect(modelsOf(calls)[2]).toBe("gemini-other");
   });
-  const modelsOf = (calls: ReturnType<typeof gemini>) => calls.mock.calls.map(([, init]) => JSON.parse(init.body as string).model as string);
-  it("tries again when a model is overloaded, and then takes the spare one", async () => {
-    const calls = gemini(() => json({}, 503), () => json(called));
+  it("tries the next model when one is overloaded, but not with a refused key", async () => {
+    const calls = gemini(() => json({}, 503), () => json({}, 429), () => json(called));
     expect((await (await route()).POST(request(question))).status).toBe(200);
-    expect(modelsOf(calls)).toEqual(["gemini-3.5-flash-lite", "gemini-3.5-flash-lite"]);
-    const more = gemini(() => json({}, 429), () => json(called));
-    expect((await (await route()).POST(request(question))).status).toBe(200);
-    expect(modelsOf(more)).toEqual(["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]);
+    expect(modelsOf(calls)).toEqual(["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3-flash-preview"]);
+    const refused = gemini(() => json({}, 403));
+    await (await route()).POST(request(question));
+    expect(refused).toHaveBeenCalledTimes(1);
   });
-  it("starts the quick model when the smart one is slow, but still prefers the smart one", async () => {
+  it("starts a backup when the smart model is slow, but still prefers the smart one", async () => {
     vi.useFakeTimers();
     try {
-      const say = (text: string) => json({ steps: [{ type: "model_output", content: [{ type: "text", text }] }] });
-      const calls = gemini(() => new Promise((done) => setTimeout(() => done(say("smart")), 45_000)), () => say("quick"));
+      const calls = gemini(() => new Promise((done) => setTimeout(() => done(say("smart")), 30_000)), () => say("quick"));
       const answer = (await route()).POST(request({ step: "explain", message: "x", language: "nl", facts: "y" }));
-      await vi.advanceTimersByTimeAsync(34_000);
+      await vi.advanceTimersByTimeAsync(13_000);
       expect(modelsOf(calls)).toEqual(["gemini-helium"]);
-      await vi.advanceTimersByTimeAsync(12_000);
+      await vi.advanceTimersByTimeAsync(18_000);
       expect(await (await answer).json()).toEqual({ text: "smart" });
-      expect(modelsOf(calls)).toEqual(["gemini-helium", "gemini-3.5-flash-lite"]);
+      expect(modelsOf(calls)).toEqual(["gemini-helium", "gemini-3-flash-preview"]);
     } finally {
       vi.useRealTimers();
     }

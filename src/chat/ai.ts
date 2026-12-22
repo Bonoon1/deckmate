@@ -18,6 +18,7 @@ export const ACTIONS = {
   answer_question: "question",
 } as const satisfies Record<string, Intent>;
 export type Action = keyof typeof ACTIONS;
+export const DECKS = ["chat", "own", "idea"] as const;
 
 export interface Choice {
   name: Action;
@@ -38,8 +39,10 @@ export function cardsIn(x: unknown, read: Read): { cards: CardId[]; unknown: boo
 
 export interface ReadChoice {
   parsed: ParsedMessage;
-  /** The player means the deck they have ready in the game. */
-  ownDeck: boolean;
+  /** The deck of this chat, the one the player has ready in the game, or the AI's last idea. */
+  deck: (typeof DECKS)[number];
+  /** Cards that must stay. */
+  keep: CardId[];
 }
 
 /** Turns the AI's choice into the same shape the simple chat works with. null means it makes no sense. */
@@ -52,7 +55,8 @@ export function readChoice({ name, arguments: args }: Choice, read: Read): ReadC
   if ((cards.unknown && !cards.cards.length) || (without.unknown && !without.cards.length)) return null;
   if ((intent === "add" || removing) && !cards.cards.length) return null;
   return {
-    ownDeck: args.own_deck === true,
+    deck: DECKS.find((d) => d === args.deck) ?? "chat",
+    keep: cardsIn(args.keep, read).cards,
     parsed: {
       lang: args.language === "nl" ? "nl" : "en",
       intent,
@@ -100,6 +104,8 @@ export function problemWith(text: string, facts: string, question: string, read:
   const lines = source.split("\n").map((line) => ({
     numbers: numbersIn(line),
     cards: cards(line),
+    // A popular deck in the collected battles: a figure about it says nothing about another deck.
+    whole: /: win rate [\d.]+% over /.test(line),
     used: new Set([...line.matchAll(/used in (\d+(?:\.\d+)?)%/g)].map((m) => `${Number(m[1])}%`)),
   }));
   for (const sentence of text.split(/[.!?]+(?:\s+|$)|\n/)) {
@@ -110,7 +116,8 @@ export function problemWith(text: string, facts: string, question: string, read:
       // Leaving out the percent sign of a right figure is fine; adding one is not.
       const found = lines.filter((l) => l.numbers.has(key) || l.numbers.has(`${key}%`));
       if (!found.length) return `The figure ${raw} is not in the facts.`;
-      if (named.size && !found.some((l) => !l.cards.size || [...named].some((id) => l.cards.has(id))))
+      const fits = (l: (typeof lines)[number]) => !l.cards.size || (l.whole ? [...named].every((id) => l.cards.has(id)) : [...named].some((id) => l.cards.has(id)));
+      if (named.size && !found.some(fits))
         return `The figure ${raw} belongs to something else than ${[...named].map(cardName).join(" and ")}.`;
       const about = named.size ? found.filter((l) => [...named].some((id) => l.cards.has(id))) : found;
       if (about.length && about.every((l) => l.used.has(key)) && WINNING.test(sentence) && !USING.test(sentence))

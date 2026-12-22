@@ -42,7 +42,7 @@ export function createRuleChat(engine: Engine, search: Search) {
     winFrom: from.metrics.winRate,
     winTo: to.metrics.winRate,
   });
-  function swapLines(lang: Lang, from: BuiltDeck, to: BuiltDeck, otherwise = TEXT[lang].overall): string[] {
+  function swapLines(lang: Lang, from: BuiltDeck, to: BuiltDeck): string[] {
     const t = TEXT[lang];
     const changed = engine.explainSwaps(from.deck, to.deck);
     if (!changed.length) return [t.formsOnly];
@@ -52,14 +52,11 @@ export function createRuleChat(engine: Engine, search: Search) {
           ...(s.addsRole ? [t.adds(s.addsRole)] : []),
           ...(s.bestAgainst ? [t.helps(s.bestAgainst, s.bestAgainstGain!)] : []),
         ];
-        return t.swap(engine.cardName(s.out), engine.cardName(s.in), reasons.join(", ") || otherwise);
+        return t.swap(engine.cardName(s.out), engine.cardName(s.in), reasons.join(", ") || t.overall);
       }),
     );
     return [t.swapped, ...lines];
   }
-  /** What changes between two decks, in figures and in cards. Makes no claim that it is an improvement. */
-  const compare = (lang: Lang, from: BuiltDeck, to: BuiltDeck) => [TEXT[lang].change(change(from, to)), ...swapLines(lang, from, to, "")];
-
   const respond = (message: string, context: ChatContext = EMPTY_CONTEXT): Reply =>
     answer(parseMessage(message, read, { lang: context.lang, hasDeck: !!context.deck }), context);
 
@@ -229,5 +226,5 @@ export function createRuleChat(engine: Engine, search: Search) {
     }
   }
 
-  return { respond, answer, compare, read };
+  return { respond, answer, read };
 }

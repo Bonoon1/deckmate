@@ -1,9 +1,9 @@
 import { ACTIONS, plainText, problemWith, readChoice, type Action } from "../chat/ai.ts";
-import { allData, cardLines, deckLine, matchupLines, sourceNote } from "../chat/data.ts";
-import { pickIdea, readIdeas, testIdeas } from "../chat/ideas.ts";
+import { allData } from "../chat/data.ts";
+import { readIdeas, testIdeas, type TestedIdea } from "../chat/ideas.ts";
 import { EMPTY_CONTEXT, type Block, type ChatContext, type Reply } from "../chat/respond.ts";
 import { TEXT } from "../chat/text.ts";
-import { DECK_SIZE, type BuiltDeck } from "../engine/index.ts";
+import { DECK_SIZE, type BuiltDeck, type CardId, type Deck } from "../engine/index.ts";
 import { currentDeck, type App } from "./app.ts";
 import type { LiveErrorCode } from "./live.ts";
 import type { Chat, Message } from "./store.ts";
@@ -26,7 +26,10 @@ const NOTES: Partial<Record<LiveErrorCode, string>> = {
   unavailable: `Gemini is overloaded right now, ${SIMPLE}`,
 };
 const noteFor = (code: LiveErrorCode) => NOTES[code] ?? `Gemini did not give a usable answer, ${SIMPLE}`;
-const REFUSED = "Gemini's explanation did not match the calculation, so you see only the calculated result.";
+const CALCULATED = "so you see only the calculated result.";
+const REFUSED = "Part of Gemini's explanation did not match the figures, so it was left out.";
+const NO_IDEAS = `Gemini's own ideas broke a deck rule, ${CALCULATED}`;
+const MAX_OTHERS = 3;
 
 const field = (x: unknown, key: string): unknown => (typeof x === "object" && x !== null ? (x as Record<string, unknown>)[key] : undefined);
 
@@ -35,7 +38,15 @@ const recentText = (m: Message): string =>
   (m.from === "me"
     ? `player: ${m.text}`
     : `app: ${m.blocks.map((b) => (b.type === "text" ? b.text : `[deck: ${b.title}]`)).join(" ")}`
-  ).slice(0, 400);
+  ).slice(0, 700);
+
+/** The deck Gemini proposed last, so that "yes, that one" works. */
+function lastIdea(chat: Chat): Deck | null {
+  const titles = Object.values(TEXT).map((t) => t.aiTitle);
+  for (const m of chat.messages.toReversed())
+    if (m.from === "app") for (const b of m.blocks) if (b.type === "deck" && titles.includes(b.title)) return b.deck;
+  return null;
+}
 
 /** The deck a change starts from: the result so far, or the deck that was there before. */
 function baseFor(app: App, reply: Reply, before: ChatContext): BuiltDeck | null {
@@ -49,25 +60,28 @@ function baseFor(app: App, reply: Reply, before: ChatContext): BuiltDeck | null 
 }
 
 /**
- * The AI picks a calculation and thinks of changes, the engine works them out,
- * and the AI explains the result. Whatever goes wrong, the fixed rules answer.
+ * The AI picks a calculation, the engine works it out, and the AI adds its own
+ * changes and advice. The app writes every figure about a changed deck itself.
+ * Whatever goes wrong, the fixed rules answer.
  */
 export async function askAi(app: App, message: string, chat: Chat, post: Post, onStep: (step: string) => void = () => {}): Promise<Answer> {
   const { engine } = app;
-  const { respond, answer, compare, read } = app.chat;
+  const { respond, answer, read } = app.chat;
   const simple = (note: string): Answer => ({ reply: respond(message, chat.context), note });
-  const send = async (step: string, body: object) => post("/api/chat", { step, message, ...body });
+  const recent = chat.messages.slice(-4).map(recentText);
+  const send = async (step: string, body: object) => post("/api/chat", { step, message, recent, ...body });
 
   const mine = currentDeck(app);
   const own: ChatContext | null = mine.cards.length === DECK_SIZE ? { ...EMPTY_CONTEXT, deck: mine } : null;
-  const names = (context: ChatContext | null) => context?.deck?.cards.map(engine.cardName) ?? null;
+  const idea = lastIdea(chat);
+  const names = (deck: Deck | null | undefined) => deck?.cards.map(engine.cardName) ?? null;
 
   onStep("Thinking…");
   const chosen = await send("choose", {
     cards: [...engine.catalog.values()].map((c) => c.name),
-    deck: names(chat.context),
-    ownDeck: names(own),
-    recent: chat.messages.slice(-4).map(recentText),
+    deck: names(chat.context.deck),
+    ownDeck: names(own?.deck),
+    ideaDeck: names(idea),
   });
   if ("error" in chosen) return simple(noteFor(chosen.error));
   const choice = field(chosen.data, "choice");
@@ -78,83 +92,94 @@ export async function askAi(app: App, message: string, chat: Chat, post: Post, o
       : null;
   if (!found) return simple(noteFor("unexpected"));
 
-  const { parsed, ownDeck } = found;
+  const { parsed } = found;
   const { lang, intent } = parsed;
   const t = TEXT[lang];
-  const before = own && (ownDeck || !chat.context.deck) && intent !== "build" ? own : chat.context;
-  let reply = answer(parsed, before);
-  const question = intent === "question";
-  // One ready-made sentence, such as "you do not own this card", needs no explanation.
-  const ready = reply.blocks.length === 1 && reply.context.deck === before.deck && !(intent === "why" && before.deck);
-  if (!question && ready && !baseFor(app, reply, before)) return { reply, note: "" };
+  const start =
+    intent !== "build" && own && (found.deck === "own" || !chat.context.deck)
+      ? own
+      : found.deck === "idea" && idea
+        ? { ...chat.context, deck: idea, locked: chat.context.locked.filter((id) => idea.cards.includes(id)) }
+        : chat.context;
+  const keep = found.keep.filter((id) => start.deck?.cards.includes(id) && !parsed.excluded.includes(id));
+  const before = { ...start, locked: [...new Set([...start.locked, ...keep])] };
+  const reply = answer(parsed, before);
 
-  let facts: string;
-  let reason = "";
-  if (question) facts = `What this chat can do: ${t.help}\n${allData(app, before.deck, t.currentTitle)}`;
-  else {
-    const base = baseFor(app, reply, before);
-    const extra: string[] = [];
-    if (base) {
-      onStep("Thinking of changes, this can take half a minute…");
-      const { locked, excluded } = reply.context;
-      const invented = await send("invent", {
-        locked: locked.map(engine.cardName),
-        excluded: excluded.map(engine.cardName),
-        data: allData(app, base.deck, "Current deck"),
-      });
-      onStep("Working them out…");
-      // Without ideas the calculated answer is still complete, so a failure here is not a problem.
-      const ideas = "data" in invented ? readIdeas(field(invented.data, "ideas"), read) : [];
-      const tested = testIdeas(app, base, ideas, { locked, excluded, cheaper: intent === "cheaper" });
-      const best = pickIdea(tested);
-      tested.forEach((idea) => {
-        const what = idea === best ? `Shown to the player as "${t.aiTitle}"` : "Also tested, not shown";
-        extra.push(`${what}: ${compare(lang, base, idea.built).join(" ")}`);
-      });
-      if (best && base.metrics.exactGames && !best.built.metrics.exactGames)
-        extra.push(
-          `A fairer comparison, because the old deck has its own results in the collected battles and a new deck has none yet: by its cards alone the old deck is predicted to win ${base.metrics.cardsWinRate.toFixed(1)}%, and "${t.aiTitle}" ${best.built.metrics.cardsWinRate.toFixed(1)}%.`,
-        );
-      if (best) {
-        const known = reply.blocks.some((b) => b.type === "deck" && b.deck.cards.toSorted().join() === best.built.deck.cards.toSorted().join());
-        if (!known) {
-          const [change, ...swaps] = compare(lang, base, best.built);
-          const blocks: Block[] = [
-            { type: "text", text: [t.aiIdea(change!), ...swaps].join("\n") },
-            { type: "deck", title: t.aiTitle, deck: best.built.deck },
-          ];
-          // Follow-up questions go on with the best deck, not with one that scores lower.
-          const shown = reply.context.deck && app.search.measure(reply.context.deck).metrics.score;
-          const next = intent === "improve" && best.better && best.built.metrics.score > (shown ?? -Infinity) ? best.built.deck : reply.context.deck;
-          reply = { ...reply, blocks: [...reply.blocks, ...blocks], context: { ...reply.context, deck: next } };
-        }
-        reason = best.reason;
-      }
-    }
-    const shownDecks = reply.blocks.filter((b) => b.type === "deck");
-    const decks = shownDecks.length || !before.deck ? shownDecks : [{ title: t.currentTitle, deck: before.deck }];
-    facts = [
-      ...reply.blocks.flatMap((b) => (b.type === "text" ? [b.text] : [])),
-      ...decks.flatMap((b) => [deckLine(app, b.title, b.deck), ...matchupLines(app, b.title, b.deck)]),
-      ...extra,
-      ...cardLines(app, new Set([...decks.flatMap((b) => b.deck.cards), ...(base?.deck.cards ?? [])])),
-      sourceNote(app),
+  if (intent === "question" || intent === "rate" || intent === "why") {
+    if (intent !== "question" && !before.deck) return { reply, note: "" };
+    const facts = [
+      `What this chat can do: ${t.help}`,
+      ...reply.blocks.flatMap((b) => (b.type === "text" && intent !== "question" ? [b.text] : [])),
+      allData(app, before.deck, t.currentTitle),
     ].join("\n");
+    onStep("Looking at your figures…");
+    let problem: string | null = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const explained = await send("explain", { language: lang, facts, problem });
+      if ("error" in explained)
+        return intent === "question" ? simple(noteFor(explained.error)) : { reply, note: noteFor(explained.error).replace(SIMPLE, CALCULATED) };
+      const raw = field(explained.data, "text");
+      const text = plainText(typeof raw === "string" ? raw : "");
+      problem = problemWith(text, facts, message, read, engine.cardName);
+      if (!problem) return { reply: { ...reply, blocks: [{ type: "text", text }, ...(intent === "rate" ? reply.blocks.filter((b) => b.type === "deck") : [])] }, note: "" };
+    }
+    return intent === "question" ? simple(`Gemini's answer could not be checked, ${SIMPLE}`) : { reply, note: REFUSED };
   }
 
-  onStep("Writing…");
-  let problem: string | null = null;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const explained = await send("explain", { language: lang, facts, reason, question, problem });
-    if ("error" in explained)
-      return question ? simple(noteFor(explained.error)) : { reply, note: noteFor(explained.error).replace(SIMPLE, "so you see only the calculated result.") };
-    const raw = field(explained.data, "text");
-    const text = plainText(typeof raw === "string" ? raw : "");
-    problem = problemWith(text, facts, message, read, engine.cardName);
-    if (!problem) {
-      const decks = question ? [] : reply.blocks.filter((b) => b.type === "deck");
-      return { reply: { ...reply, blocks: [{ type: "text", text }, ...decks] }, note: "" };
-    }
-  }
-  return question ? simple(`Gemini's answer could not be checked, ${SIMPLE}`) : { reply, note: REFUSED };
+  const base = baseFor(app, reply, before);
+  // A ready-made sentence, such as "you do not own this card", needs no ideas.
+  if (!base) return { reply, note: "" };
+
+  onStep("Thinking of changes, this can take half a minute…");
+  const { locked, excluded } = reply.context;
+  const data = allData(app, base.deck, "Current deck");
+  const invented = await send("invent", {
+    language: lang,
+    locked: locked.map(engine.cardName),
+    excluded: excluded.map(engine.cardName),
+    data,
+  });
+  if ("error" in invented) return { reply, note: noteFor(invented.error).replace(SIMPLE, CALCULATED) };
+
+  let refused = false;
+  /** The AI's own words, or nothing when they do not match the data. */
+  const words = (x: unknown): string[] => {
+    const text = plainText(typeof x === "string" ? x.slice(0, 900) : "");
+    if (!text) return [];
+    if (!problemWith(text, data, message, read, engine.cardName)) return [text];
+    refused = true;
+    return [];
+  };
+  const analysis = words(field(invented.data, "analysis")).map((text): Block => ({ type: "text", text }));
+  const sameCards = (deck: Deck) => deck.cards.toSorted((a, b) => a - b).join();
+  const shown = new Set(reply.blocks.flatMap((b) => (b.type === "deck" ? [sameCards(b.deck)] : [])));
+  const tested = testIdeas(app, base, readIdeas(field(invented.data, "ideas"), read), { locked, excluded, cheaper: intent === "cheaper" });
+  // The AI puts its favourite first. An idea the app also found is on screen already.
+  const [best, ...others] = tested.filter((i) => !shown.has(sameCards(i.built.deck)));
+  if (!best) return { reply: { ...reply, blocks: [...analysis, ...reply.blocks] }, note: tested.length ? "" : NO_IDEAS };
+
+  const baseTitle = intent === "improve" || intent === "cheaper" ? t.currentTitle : intent === "without" ? t.changedTitle : t.ideaTitle;
+  const swaps = ({ remove, add }: { remove: CardId[]; add: CardId[] }) => remove.map((id, i) => `${engine.cardName(id)} → ${engine.cardName(add[i]!)}`);
+  const list = (lines: string[]) => lines.map((l) => `• ${l}`).join("\n");
+  const ideaText = [...words(best.explanation), list(swaps(best)), t.figures(baseTitle, base.metrics, best.built.metrics)].join("\n\n");
+  const otherLines = others.slice(0, MAX_OTHERS).map((i: TestedIdea) => t.tested(swaps(i).join(", "), i.built.metrics.winRate));
+  const ideaBlocks: Block[] = [
+    { type: "text", text: ideaText },
+    { type: "deck", title: t.aiTitle, deck: best.built.deck },
+    ...(otherLines.length ? [{ type: "text" as const, text: `${t.alsoTested}\n${list(otherLines)}` }] : []),
+  ];
+
+  const improving = intent === "improve";
+  const calculated: Block[] = improving && !shown.size ? [{ type: "text", text: t.byFigures }] : reply.blocks;
+  // Follow-up questions go on with the best deck, not with one that scores lower.
+  const score = reply.context.deck ? app.search.measure(reply.context.deck).metrics.score : -Infinity;
+  const deck = improving && best.better && best.built.metrics.score > score ? best.built.deck : reply.context.deck;
+  return {
+    reply: {
+      ...reply,
+      blocks: improving ? [...analysis, ...ideaBlocks, ...calculated] : [...analysis, ...calculated, ...ideaBlocks],
+      context: { ...reply.context, deck, locked: reply.context.locked.filter((id) => !deck || deck.cards.includes(id)) },
+    },
+    note: refused ? REFUSED : "",
+  };
 }

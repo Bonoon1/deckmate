@@ -1,4 +1,4 @@
-import type { Style, Weakness } from "../engine/index.ts";
+import type { DeckMetrics, Style, Weakness } from "../engine/index.ts";
 import type { Lang } from "./parse.ts";
 
 const num = (x: number, digits = 1) => x.toFixed(digits);
@@ -24,6 +24,8 @@ const STYLE: Record<Lang, Record<Style, string>> = {
   nl: { defensive: "verdedigend", aggressive: "aanvallend", fast: "snel en goedkoop", heavy: "zwaar", air: "lucht", bait: "bait", siege: "siege", control: "control", f2p: "haalbaar zonder te betalen" },
 };
 
+/** The part of the deck figures that a comparison names. */
+type Figures = Pick<DeckMetrics, "winRate" | "cardsWinRate" | "exactGames" | "averageElixir">;
 interface Change {
   score: number;
   winFrom: number;
@@ -38,7 +40,15 @@ const en = {
   changedTitle: "Updated deck",
   currentTitle: "Your deck",
   aiTitle: "Gemini's idea",
-  aiIdea: (change: string) => `Gemini thought of this change, and the app worked it out. ${change}`,
+  figures: (from: string, a: Figures, b: Figures) =>
+    `Worked out by the app: predicted win rate ${num(b.winRate)}%, against ${num(a.winRate)}% for "${from}".${
+      a.exactGames && !b.exactGames
+        ? ` That is not quite even, because ${a.exactGames} real games with "${from}" are already in the figures and none with this one. By the cards alone it is ${num(b.cardsWinRate)}% against ${num(a.cardsWinRate)}%.`
+        : ""
+    } Average elixir goes from ${num(a.averageElixir, 2)} to ${num(b.averageElixir, 2)}.`,
+  alsoTested: "Gemini's other ideas, also worked out:",
+  tested: (swaps: string, win: number) => `${swaps}: ${num(win)}%`,
+  byFigures: "By the figures alone, the app found no better variant within three swaps.",
   worked: (cards: string, based: string | null) =>
     `Here is your idea worked out.${cards ? ` I kept ${cards} in the deck.` : ""}${based ? ` It starts from the known deck ${based}.` : ""}`,
   style: (style: Style) => `I looked for a ${STYLE.en[style]} deck.`,
@@ -109,7 +119,15 @@ const nl: typeof en = {
   changedTitle: "Aangepast deck",
   currentTitle: "Jouw deck",
   aiTitle: "Idee van Gemini",
-  aiIdea: (change) => `Gemini bedacht deze wijziging en de app rekende die na. ${change}`,
+  figures: (from, a, b) =>
+    `Nagerekend door de app: voorspelde win rate ${num(b.winRate)}%, tegen ${num(a.winRate)}% voor "${from}".${
+      a.exactGames && !b.exactGames
+        ? ` Dat is niet helemaal eerlijk, want in "${from}" tellen ${a.exactGames} echte potjes mee en van dit deck zijn er nog geen. Alleen op de kaarten gerekend is het ${num(b.cardsWinRate)}% tegen ${num(a.cardsWinRate)}%.`
+        : ""
+    } Het gemiddelde elixir gaat van ${num(a.averageElixir, 2)} naar ${num(b.averageElixir, 2)}.`,
+  alsoTested: "Andere ideeën van Gemini, ook nagerekend:",
+  tested: (swaps, win) => `${swaps}: ${num(win)}%`,
+  byFigures: "Puur op de cijfers vond de app binnen drie wissels geen betere variant.",
   worked: (cards, based) =>
     `Hier is je idee uitgewerkt.${cards ? ` ${cards} ${cards.includes(" en ") ? "staan" : "staat"} vast in het deck.` : ""}${based ? ` Het begint bij het bekende deck ${based}.` : ""}`,
   style: (style) => `Ik zocht een deck met de stijl: ${STYLE.nl[style]}.`,
