@@ -5,7 +5,7 @@ import type { Block } from "@/chat/respond";
 import { DeckCard } from "@/components/DeckCard";
 import { NeedPlayer } from "@/components/Shell";
 import { askAi } from "@/lib/ask";
-import { EMPTY_CHAT, getState, post, saveChat, saveIdea, update, useApp, useAppState, type Message } from "@/lib/store";
+import { EMPTY_CHAT, freshApp, getState, post, saveChat, saveIdea, update, useApp, useAppState, type Message } from "@/lib/store";
 
 const STARTERS = ["Build something around Hog and Tesla", "I like to play defensive", "Fast deck without The Log"];
 const FOLLOW_UPS = ["Cheaper", "Better", "What is weak about it?", "Why these cards?"];
@@ -104,7 +104,7 @@ export default function ChatPage() {
     update(() => ({ chat: { ...before, messages: [...before.messages, { from: "me", text: clean }] } }));
     const asked = getState().chat;
     const { reply, note } = ai
-      ? await askAi(app, clean, before, post, setStep)
+      ? await askAi(await freshApp(() => setStep("Getting your latest battles…")), clean, before, post, setStep)
       : { reply: app.chat.respond(clean, before.context), note: "" };
     setStep("");
     // Someone started a new chat, or opened another one, in the meantime.

@@ -81,6 +81,9 @@ const CAPITALS = new Set(
 );
 const SPELLED_OUT = /(?<![\d.,]\s?)\b(?:percent|procent)\b/i;
 
+const WINNING = /\b(?:win|wins|won|winning|wint|winnen|gewonnen|winst)/i;
+const USING = /\b(?:us(?:e|ed|age)|play(?:ed|s)?|popular|decks|gebruik|gebruikt|gespeeld|speelt|populair)/i;
+
 /**
  * Checks an explanation against the facts. Returns what is wrong with it, or null.
  * A figure must come from a line about a card in the same sentence, or from a
@@ -94,7 +97,11 @@ export function problemWith(text: string, facts: string, question: string, read:
   const known = cards(source);
   for (const id of cards(text)) if (!known.has(id)) return `The card ${cardName(id)} is not in the facts.`;
 
-  const lines = source.split("\n").map((line) => ({ numbers: numbersIn(line), cards: cards(line) }));
+  const lines = source.split("\n").map((line) => ({
+    numbers: numbersIn(line),
+    cards: cards(line),
+    used: new Set([...line.matchAll(/used in (\d+(?:\.\d+)?)%/g)].map((m) => `${Number(m[1])}%`)),
+  }));
   for (const sentence of text.split(/[.!?]+(?:\s+|$)|\n/)) {
     const named = cards(sentence);
     for (const [key, raw] of numbersIn(sentence)) {
@@ -105,6 +112,9 @@ export function problemWith(text: string, facts: string, question: string, read:
       if (!found.length) return `The figure ${raw} is not in the facts.`;
       if (named.size && !found.some((l) => !l.cards.size || [...named].some((id) => l.cards.has(id))))
         return `The figure ${raw} belongs to something else than ${[...named].map(cardName).join(" and ")}.`;
+      const about = named.size ? found.filter((l) => [...named].some((id) => l.cards.has(id))) : found;
+      if (about.length && about.every((l) => l.used.has(key)) && WINNING.test(sentence) && !USING.test(sentence))
+        return `The figure ${raw} says how often a card is used, not how often it wins.`;
     }
   }
 

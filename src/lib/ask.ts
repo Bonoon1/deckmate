@@ -23,6 +23,7 @@ const NOTES: Partial<Record<LiveErrorCode, string>> = {
   offline: `There is no connection, ${SIMPLE}`,
   locked: `Gemini is locked on this device, ${SIMPLE}`,
   refused: `Gemini refused the key, ${SIMPLE}`,
+  unavailable: `Gemini is overloaded right now, ${SIMPLE}`,
 };
 const noteFor = (code: LiveErrorCode) => NOTES[code] ?? `Gemini did not give a usable answer, ${SIMPLE}`;
 const REFUSED = "Gemini's explanation did not match the calculation, so you see only the calculated result.";
@@ -94,7 +95,7 @@ export async function askAi(app: App, message: string, chat: Chat, post: Post, o
     const base = baseFor(app, reply, before);
     const extra: string[] = [];
     if (base) {
-      onStep("Thinking of changes…");
+      onStep("Thinking of changes, this can take half a minute…");
       const { locked, excluded } = reply.context;
       const invented = await send("invent", {
         locked: locked.map(engine.cardName),
@@ -111,7 +112,9 @@ export async function askAi(app: App, message: string, chat: Chat, post: Post, o
         extra.push(`${what}: ${compare(lang, base, idea.built).join(" ")}`);
       });
       if (best && base.metrics.exactGames && !best.built.metrics.exactGames)
-        extra.push("The comparison is not quite even: the old deck's figures include its own results in the collected battles, and a new deck has no results yet.");
+        extra.push(
+          `A fairer comparison, because the old deck has its own results in the collected battles and a new deck has none yet: by its cards alone the old deck is predicted to win ${base.metrics.cardsWinRate.toFixed(1)}%, and "${t.aiTitle}" ${best.built.metrics.cardsWinRate.toFixed(1)}%.`,
+        );
       if (best) {
         const known = reply.blocks.some((b) => b.type === "deck" && b.deck.cards.toSorted().join() === best.built.deck.cards.toSorted().join());
         if (!known) {

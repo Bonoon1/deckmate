@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { plainText, problemWith, readChoice } from "../src/chat/ai.ts";
-import { allData, deckLine } from "../src/chat/data.ts";
+import { allData, battleLines, deckLine, matchupLines } from "../src/chat/data.ts";
 import { readIdeas, testIdeas } from "../src/chat/ideas.ts";
 import { EMPTY_CONTEXT, type Reply } from "../src/chat/respond.ts";
 import { appFor, currentDeck } from "../src/lib/app.ts";
@@ -32,13 +32,14 @@ describe("the AI's choice", () => {
 });
 
 describe("checking an explanation", () => {
-  const facts = 'Deck "Your idea": Hog Rider, Mini P.E.K.K.A, The Log. Win rate 53.2%, average elixir 3.25. Confidence 71 out of 100. \nHard matchup: Golem Beatdown.\nTesla: in 12.5% of decks.';
+  const facts = 'Deck "Your idea": Hog Rider, Mini P.E.K.K.A, The Log. Win rate 53.2%, average elixir 3.25. Confidence 71 out of 100. \nHard matchup: Golem Beatdown.\nTesla: used in 12.5% of decks, Ranked win rate 51.5%.';
   const check = (text: string, question = "Hog and Tesla?") => problemWith(text, facts, question, read, app.engine.cardName);
   it.each([
     "Your Hog Rider deck wins 53.2% of its games. It costs 3.25 elixir.",
     "Je Hog Rider-deck wint 53,2 procent. Mini P.E.K.K.A houdt tanks tegen. The Log helpt ook.",
     "Tesla is not in it. I would watch out for Golem Beatdown.",
     "Watch the Golem's push, says Mini P.E.K.K.A's fan. The Hog Rider/Tesla pair is fine.",
+    "Tesla zit in 12,5% van de decks en wint 51,5%.",
     "A deck has 8 cards, and the win rate is 53.2.",
   ])("accepts: %s", (text) => expect(check(text)).toBeNull());
   it.each([
@@ -46,6 +47,8 @@ describe("checking an explanation", () => {
     ["It wins 71% of its games.", "71%"],
     ["It wins about fifty percent.", "digits"],
     ["Hog Rider is in 12.5% of decks.", "belongs to something else"],
+    ["Tesla wint 12,5% van de potjes.", "how often a card is used"],
+    ["Tesla has a win rate of 12.5%.", "how often a card is used"],
     ["Add Fireball to it.", "Fireball"],
     ["You could add Shadow Phoenix to it.", "Phoenix"],
     ["", "empty"],
@@ -64,8 +67,8 @@ describe("what the AI gets to see", () => {
   const data = allData(app, currentDeck(app), "Current deck");
   it("holds every kind of statistic, but no names or tags", () => {
     for (const part of [
-      /^Deck "Current deck": .*Predicted win rate \d+\.\d%, score/m, /^"Current deck" against .+: predicted win rate/m, /^Weak spot: /m,
-      /^POPULAR DECKS IN RANKED, from [\d,]+ battles$/m, /^POPULAR DECKS IN TROPHY ROAD/m, /^(?:Won|Lost|Draw) \d-\d with .+ against .+\.$/m,
+      /^Deck "Current deck": .*Predicted win rate \d+\.\d%(?: \(by its cards alone \d+\.\d%\))?, score/m, /^Hard matchup for "Current deck": .+ \(.+\), predicted win rate/m, /^Weak spot: /m,
+      /^POPULAR DECKS IN RANKED, from [\d,]+ battles$/m, /^POPULAR DECKS IN TROPHY ROAD/m, /^(?:Won|Lost|Draw) \d-\d, .+ ago, with Played deck \d+ against .+\.$/m, /^All \d+ together: \d+ won, \d+ lost/m,
       /^Hog Rider: 4 elixir; win condition.*; player has it at level \d+; Ranked: used in \d+\.\d% of decks, Ranked win rate \d+\.\d%; Trophy Road: /m,
     ]) expect(data).toMatch(part);
     for (const card of app.engine.catalog.values()) expect(data).toContain(`\n${card.name}: `);
@@ -73,6 +76,41 @@ describe("what the AI gets to see", () => {
     for (const person of people) expect(data).not.toContain(person);
   });
   it("fits in one request, also with every card of the game", () => expect(data.length).toBeLessThan(45_000));
+});
+
+describe("the counted battles", () => {
+  const card = (id: number) => ({ id, name: "", level: 1, maxLevel: 1 });
+  const [mine, other] = [currentDeck(app).cards, ids("Golem, Witch, Bats, Zap, Tornado, Lumberjack, Guards, Arrows")];
+  const battle = (crowns: [number, number], hoursAgo: number, extra: object = {}, cards = mine) => ({
+    type: "pathOfLegend",
+    battleTime: new Date(Date.UTC(2026, 11, 22, 12) - hoursAgo * 3_600_000).toISOString().replace(/[-:]/g, ""),
+    team: [{ name: "Me", crowns: crowns[0], cards: cards.map(card) }],
+    opponent: [{ name: "Them", crowns: crowns[1], cards: other.map(card) }],
+    ...extra,
+  });
+  const lines = (battles: ReturnType<typeof battle>[]) => battleLines({ ...app, battles }, Date.UTC(2026, 11, 22, 12));
+  it("counts per deck, per opposing card and in total", () => {
+    const text = lines([battle([1, 0], 0), battle([0, 1], 5), battle([1, 3], 30), battle([1, 1], 80, { type: "x" }), battle([0, 1], 90, {}, other)]).join("\n");
+    expect(text).toContain("All 5 together: 1 won, 3 lost, 1 drawn.");
+    expect(text).toMatch(/^Played deck 1: .+ In these battles: 1 won, 2 lost, 1 drawn\.$/m);
+    expect(text).toMatch(/^Played deck 2: .+ In these battles: 0 won, 1 lost\.$/m);
+    expect(text).toContain("The opponent had Golem in 3 lost and 1 won battles.");
+    expect(text).toMatch(/^Won 1-0, Ranked, less than an hour ago, with Played deck 1 against Golem/m);
+    expect(text).toMatch(/^Lost 1-3, Ranked, 30 hours ago/m);
+    expect(text).toMatch(/^Draw 1-1, Other mode, 3 days ago/m);
+    expect(text).not.toMatch(/Them|Me\b/);
+  });
+  it("leaves out duels and says nothing without battles", () => {
+    expect(lines([battle([2, 0], 1, {}, [...mine, ...other])])).toEqual([]);
+    expect(lines([])).toEqual([]);
+  });
+  it("names every matchup once, hardest first", () => {
+    const found = matchupLines(app, "X", currentDeck(app));
+    const names = found.map((l) => /": (.+?) \(/.exec(l)![1]);
+    expect(new Set(names).size).toBe(names.length);
+    const rates = found.filter((l) => l.startsWith("Hard")).map((l) => Number(/([\d.]+)%/.exec(l)![1]));
+    expect(rates).toEqual(rates.toSorted((a, b) => a - b));
+  });
 });
 
 describe("ideas of the AI", () => {
@@ -145,7 +183,7 @@ describe("asking the AI", () => {
     expect(sent.map((s) => s.step)).toEqual(["choose", "invent", "explain"]);
     expect(sent[1]).toMatchObject({ locked: ["Hog Rider", "Tesla"], data: expect.stringContaining("POPULAR DECKS IN RANKED") });
     expect(sent[2]).toMatchObject({ reason: "It defends better.", facts: expect.stringMatching(/Shown to the player as "Gemini's idea": Score [+−]\d/) });
-    expect(steps).toEqual(["Thinking…", "Thinking of changes…", "Working them out…", "Writing…"]);
+    expect(steps).toEqual(["Thinking…", "Thinking of changes, this can take half a minute…", "Working them out…", "Writing…"]);
     expect(JSON.stringify(sent)).not.toContain(app.player.name);
   });
   it("shows the calculated idea when the words are refused twice", async () => {
@@ -259,6 +297,30 @@ describe("the chat route", () => {
     vi.stubEnv("GEMINI_MODEL", "gemini-other");
     await (await route()).POST(request({ step: "invent", message: "better", data: "Fireball" }));
     expect(JSON.parse(calls.mock.calls[2]![1].body as string).model).toBe("gemini-other");
+  });
+  const modelsOf = (calls: ReturnType<typeof gemini>) => calls.mock.calls.map(([, init]) => JSON.parse(init.body as string).model as string);
+  it("tries again when a model is overloaded, and then takes the spare one", async () => {
+    const calls = gemini(() => json({}, 503), () => json(called));
+    expect((await (await route()).POST(request(question))).status).toBe(200);
+    expect(modelsOf(calls)).toEqual(["gemini-3.5-flash-lite", "gemini-3.5-flash-lite"]);
+    const more = gemini(() => json({}, 429), () => json(called));
+    expect((await (await route()).POST(request(question))).status).toBe(200);
+    expect(modelsOf(more)).toEqual(["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]);
+  });
+  it("starts the quick model when the smart one is slow, but still prefers the smart one", async () => {
+    vi.useFakeTimers();
+    try {
+      const say = (text: string) => json({ steps: [{ type: "model_output", content: [{ type: "text", text }] }] });
+      const calls = gemini(() => new Promise((done) => setTimeout(() => done(say("smart")), 45_000)), () => say("quick"));
+      const answer = (await route()).POST(request({ step: "explain", message: "x", language: "nl", facts: "y" }));
+      await vi.advanceTimersByTimeAsync(34_000);
+      expect(modelsOf(calls)).toEqual(["gemini-helium"]);
+      await vi.advanceTimersByTimeAsync(12_000);
+      expect(await (await answer).json()).toEqual({ text: "smart" });
+      expect(modelsOf(calls)).toEqual(["gemini-helium", "gemini-3.5-flash-lite"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("reads the explanation and skips thoughts", async () => {
     gemini(() => json({ status: "completed", steps: [{ type: "thought", summary: [{ type: "text", text: "hmm" }] }, { type: "model_output", content: [{ type: "text", text: "Good " }, { type: "text", text: "deck." }] }] }));

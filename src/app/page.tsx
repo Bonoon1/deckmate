@@ -8,27 +8,11 @@ import { Page } from "@/components/Shell";
 import { When } from "@/components/When";
 import { DECK_SIZE } from "@/engine";
 import { currentDeck, playedDeck } from "@/lib/app";
-import { readTime, whole } from "@/lib/format";
+import { MODES, readTime, whole } from "@/lib/format";
 import { LIVE_ERRORS, type LiveErrorCode } from "@/lib/live";
 import type { ApiBattle, ApiBattleSide } from "@/lib/sample";
-import { choosePlayer, lookUp, unlock, useApp, useAppState } from "@/lib/store";
+import { choosePlayer, isStale, lookUp, unlock, useApp, useAppState } from "@/lib/store";
 import { parseTag } from "@/lib/tag";
-
-const MODES: Record<string, string> = {
-  pathOfLegend: "Ranked",
-  PvP: "Trophy Road",
-  trail: "Event",
-  competitiveDuel: "Duel",
-  riverRacePvP: "Clan War",
-  riverRaceDuel: "Clan War duel",
-  riverRaceDuelColosseum: "Clan War duel",
-  clanMate: "Clanmate",
-  clanMate2v2: "Clanmate 2v2",
-  friendly: "Friendly",
-  tournament: "Tournament",
-};
-/** After this long, opening the Player screen fetches the player again. */
-const STALE_MS = 15 * 60_000;
 
 function TagForm() {
   const [tag, setTag] = useState("");
@@ -167,7 +151,7 @@ function Refresh({ tag, fetchedAt }: { tag: string; fetchedAt: string }) {
     setBusy(false);
   };
   useEffect(() => {
-    if (Date.now() - Date.parse(fetchedAt) < STALE_MS) return;
+    if (!isStale(fetchedAt)) return;
     const timer = setTimeout(run);
     return () => clearTimeout(timer);
     // Only when the screen opens: a failed refresh must not repeat itself.

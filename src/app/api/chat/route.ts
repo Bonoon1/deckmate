@@ -3,7 +3,8 @@ import { choose, explain, geminiKey, invent } from "../../../server/gemini.ts";
 import { fail, failFrom, reply } from "../../../server/live.ts";
 import { COOKIE, configuredPin, isUnlocked } from "../../../server/pin.ts";
 
-export const maxDuration = 60;
+/** Two tries of the smart model and then the quick one. */
+export const maxDuration = 150;
 
 const isReady = () => !!geminiKey() && !!configuredPin();
 const unlocked = (request: NextRequest) => isUnlocked(request.cookies.get(COOKIE)?.value);

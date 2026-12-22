@@ -1,15 +1,19 @@
 import type { CardId, Deck, GameMode } from "../engine/index.ts";
 import type { App } from "../lib/app.ts";
-import { percent, whole } from "../lib/format.ts";
+import { MODES as BATTLE_MODES, percent, readTime, whole } from "../lib/format.ts";
 import { TEXT } from "./text.ts";
 
 /** The parts of the app the AI gets to see. Names and tags of players are not among them. */
 export type AppData = Pick<App, "engine" | "collection" | "search" | "slots" | "predictions" | "stats" | "battles">;
 
-const MODES: [GameMode, string][] = [["ranked", "Ranked"], ["ladder", "Trophy Road"]];
+const COLLECTED: [GameMode, string][] = [["ranked", "Ranked"], ["ladder", "Trophy Road"]];
 /** Below this a win rate is mostly luck. */
 const MIN_USES = 50;
-const RECENT_BATTLES = 12;
+/** Below this many battles, how often a card is used says nothing. */
+const MIN_BATTLES = 200;
+const RECENT_BATTLES = 20;
+const HARDEST = 6;
+const EASIEST = 3;
 
 /** Says how far the figures can be trusted. */
 export const sourceNote = ({ predictions }: Pick<App, "predictions">) =>
@@ -23,17 +27,63 @@ export function deckLine({ engine, collection }: AppData, title: string, deck: D
     return engine.cardName(id) + (form ? ` (${form === "hero" ? "Hero" : "Evolution"})` : "");
   });
   const m = engine.metrics(deck, collection);
-  return `Deck "${title}": ${cards.join(", ")}. Predicted win rate ${m.winRate.toFixed(1)}%, score ${m.score.toFixed(1)}, confidence ${m.confidence.toFixed(0)} out of 100, average elixir ${m.averageElixir.toFixed(2)}, cycle ${m.cycle}, attack against defence ${m.attackDefence.toFixed(0)} out of 100, played ${whole(m.exactGames)} times in the collected battles${m.exactGames ? ` and won ${percent(m.exactWins, m.exactGames)}` : ""}.`;
+  return `Deck "${title}": ${cards.join(", ")}. Predicted win rate ${m.winRate.toFixed(1)}%${m.exactGames ? ` (by its cards alone ${m.cardsWinRate.toFixed(1)}%)` : ""}, score ${m.score.toFixed(1)}, confidence ${m.confidence.toFixed(0)} out of 100, average elixir ${m.averageElixir.toFixed(2)}, cycle ${m.cycle}, attack against defence ${m.attackDefence.toFixed(0)} out of 100, played ${whole(m.exactGames)} times in the collected battles${m.exactGames ? ` and won ${percent(m.exactWins, m.exactGames)}` : ""}.`;
 }
 
-export const matchupLines = ({ engine }: AppData, title: string, deck: Deck) =>
-  engine.matchups(deck).map((m) => `"${title}" against ${m.name}: predicted win rate ${m.winRate.toFixed(1)}%.`);
+/** The hardest and easiest popular decks. Several decks can have the same name, so each name comes once. */
+export function matchupLines({ engine }: AppData, title: string, deck: Deck): string[] {
+  const seen = new Set<string>();
+  const once = engine.matchups(deck).filter((m) => !seen.has(m.name) && seen.add(m.name));
+  const easiest = once.slice(HARDEST).slice(-EASIEST).reverse();
+  const line = (m: (typeof once)[number], kind: string) =>
+    `${kind} for "${title}": ${m.name} (${m.deck.cards.map(engine.cardName).join(", ")}), predicted win rate ${m.winRate.toFixed(1)}%.`;
+  return [...once.slice(0, HARDEST).map((m) => line(m, "Hard matchup")), ...easiest.map((m) => line(m, "Good matchup"))];
+}
+
+const ago = (time: string, now: number) => {
+  const hours = Math.max(0, Math.round((now - readTime(time).getTime()) / 3_600_000));
+  return Number.isNaN(hours) ? "some time ago" : hours < 1 ? "less than an hour ago" : hours < 48 ? `${hours} hours ago` : `${Math.round(hours / 24)} days ago`;
+};
+
+/** The last battles, already counted, so the AI does not have to. Duels have several decks at once and are left out. */
+export function battleLines({ engine, battles }: AppData, now = Date.now()): string[] {
+  const names = (cards: readonly { id: CardId }[]) => cards.map((c) => engine.cardName(c.id)).join(", ");
+  const recent = battles.filter((b) => b.team.length === 1 && b.team[0]!.cards.length === 8 && b.opponent[0]?.cards.length === 8).slice(0, RECENT_BATTLES);
+  if (!recent.length) return [];
+  const decks = new Map<string, { name: string; cards: string; won: number; lost: number; drawn: number }>();
+  const met = new Map<CardId, { won: number; lost: number }>();
+  const total = { won: 0, lost: 0, drawn: 0 };
+  const rows = recent.map(({ type, battleTime, team, opponent }) => {
+    const [mine, theirs] = [team[0]!, opponent[0]!];
+    const result = mine.crowns > theirs.crowns ? "won" : mine.crowns < theirs.crowns ? "lost" : "drawn";
+    const key = mine.cards.map((c) => c.id).toSorted((a, b) => a - b).join();
+    const deck = decks.get(key) ?? { name: `Played deck ${decks.size + 1}`, cards: names(mine.cards), won: 0, lost: 0, drawn: 0 };
+    decks.set(key, deck);
+    deck[result]++;
+    total[result]++;
+    if (result !== "drawn")
+      for (const { id } of theirs.cards) {
+        const count = met.get(id) ?? { won: 0, lost: 0 };
+        count[result]++;
+        met.set(id, count);
+      }
+    return `${result === "won" ? "Won" : result === "lost" ? "Lost" : "Draw"} ${mine.crowns}-${theirs.crowns}, ${BATTLE_MODES[type] ?? "Other mode"}, ${ago(battleTime, now)}, with ${deck.name} against ${names(theirs.cards)}.`;
+  });
+  const score = (x: { won: number; lost: number; drawn: number }) => `${x.won} won, ${x.lost} lost${x.drawn ? `, ${x.drawn} drawn` : ""}`;
+  const often = [...met].filter(([, n]) => n.lost >= 2 && n.lost > n.won).sort(([, a], [, b]) => b.lost - a.lost || a.won - b.won).slice(0, 8);
+  return [
+    `All ${recent.length} together: ${score(total)}. In events and tournaments the card levels can differ from the player's own.`,
+    ...[...decks.values()].map((d) => `${d.name}: ${d.cards}. In these battles: ${score(d)}.`),
+    ...often.map(([id, n]) => `The opponent had ${engine.cardName(id)} in ${n.lost} lost and ${n.won} won battles.`),
+    ...rows,
+  ];
+}
 
 /** What each card does, whether the player has it, and how it does in the collected battles. */
 export function cardLines({ engine, collection, stats }: AppData, ids: Iterable<CardId>): string[] {
-  const seen = MODES.flatMap(([mode, name]) => {
+  const seen = COLLECTED.flatMap(([mode, name]) => {
     const longest = stats?.modes[mode].periods.reduce((a, b) => (b.days > a.days ? b : a));
-    return longest ? [{ name, longest, cards: new Map(longest.cards.map(([id, uses, wins]) => [id, { uses, wins }])) }] : [];
+    return longest && longest.battles >= MIN_BATTLES ? [{ name, longest, cards: new Map(longest.cards.map(([id, uses, wins]) => [id, { uses, wins }])) }] : [];
   });
   return [...ids].flatMap((id) => {
     const card = engine.catalog.get(id);
@@ -58,15 +108,15 @@ export function cardLines({ engine, collection, stats }: AppData, ids: Iterable<
 
 /** Everything the app knows, as text. Every figure is counted or predicted by the app. */
 export function allData(app: AppData, deck: Deck | null, title: string): string {
-  const { engine, stats, battles } = app;
+  const { engine, stats } = app;
   const lines = [sourceNote(app)];
   if (deck) {
     lines.push("", "THE DECK BEING DISCUSSED", deckLine(app, title, deck));
     lines.push(...engine.weaknesses(deck).map((w) => `Weak spot: ${TEXT.en.weak(w)}`), ...matchupLines(app, title, deck));
   }
-  for (const [mode, name] of MODES) {
+  for (const [mode, name] of COLLECTED) {
     const found = stats?.modes[mode];
-    if (!found?.decks.length) continue;
+    if (!found?.decks.length || found.battles < MIN_BATTLES) continue;
     lines.push("", `POPULAR DECKS IN ${name.toUpperCase()}, from ${whole(found.battles)} battles`);
     lines.push(
       ...found.decks.slice(0, 12).map(
@@ -74,15 +124,8 @@ export function allData(app: AppData, deck: Deck | null, title: string): string 
       ),
     );
   }
-  if (battles.length) {
-    lines.push("", "THE PLAYER'S LAST BATTLES, newest first");
-    for (const { team, opponent } of battles.slice(0, RECENT_BATTLES)) {
-      const [mine, theirs] = [team[0]!, opponent[0]!];
-      const result = mine.crowns > theirs.crowns ? "Won" : mine.crowns < theirs.crowns ? "Lost" : "Draw";
-      const names = (cards: typeof mine.cards) => cards.map((c) => engine.cardName(c.id)).join(", ");
-      lines.push(`${result} ${mine.crowns}-${theirs.crowns} with ${names(mine.cards)} against ${names(theirs.cards)}.`);
-    }
-  }
+  const played = battleLines(app);
+  if (played.length) lines.push("", "THE PLAYER'S LAST BATTLES, newest first", ...played);
   lines.push("", "ALL CARDS", ...cardLines(app, engine.catalog.keys()));
   return lines.join("\n");
 }

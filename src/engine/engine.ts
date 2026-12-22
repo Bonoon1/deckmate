@@ -154,6 +154,7 @@ export function createEngine(data: EngineData) {
     const winRate = prior ? (100 * (result.mean * prior + wins)) / (prior + exact) : result.mean * 100;
     return {
       winRate,
+      cardsWinRate: result.mean * 100,
       levelsIncluded: false,
       exactGames: exact,
       exactWins: wins,

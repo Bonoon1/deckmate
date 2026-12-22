@@ -140,6 +140,8 @@ export interface DeckIssue {
 export interface DeckMetrics {
   /** 0-100, at equal levels unless levelsIncluded is true. */
   winRate: number;
+  /** The same prediction without the results of exactly this deck, so a new deck can be compared fairly. */
+  cardsWinRate: number;
   levelsIncluded: boolean;
   exactGames: number;
   /** Games won with exactly this deck. */

@@ -178,6 +178,18 @@ export async function lookUp(tag: string): Promise<LiveErrorCode | null> {
   showLive(data);
   return null;
 }
+/** After this long, a screen that needs recent battles fetches the player again. */
+const STALE_MS = 15 * 60_000;
+export const isStale = (fetchedAt: string) => !(Date.now() - Date.parse(fetchedAt) < STALE_MS);
+/** The app with recent battles. When fetching fails, what is already here still works. */
+export async function freshApp(onFetch: () => void = () => {}): Promise<App> {
+  const shown = getLive();
+  if (shown && isStale(shown.fetchedAt)) {
+    onFetch();
+    await lookUp(shown.player.tag);
+  }
+  return appFor(getLive());
+}
 export async function unlock(pin: string): Promise<LiveErrorCode | null> {
   const result = await post("/api/unlock", { pin });
   return "error" in result ? result.error : null;
