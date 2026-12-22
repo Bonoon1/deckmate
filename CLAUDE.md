@@ -55,7 +55,7 @@ Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oud
 - Dubbele potjes herken je aan tijd, decks en kronen, dus zonder tags. Spelercodes wisselen per dag, zodat niemand te volgen is.
 - Levels zitten nog niet in de win rate (`levelWeight: null`), want daar is geen data over. De uitleg zegt "at equal levels".
 - Archer Queen Evolution: alleen in het wild slot (plek 3), met één andere speciale kaart op plek 2. Zo stond het in alle 3.753 verzamelde decks met twee speciale kaarten.
-- Gemini: snel model kiest en schrijft, slim model (`gemini-3.8-flash`) bedenkt wissels en beantwoordt vragen. Het idee van Gemini staat er ook als het lager scoort, met dat verschil erbij: de schatting weet niets van samenspel of counters. Cijfers in een antwoord moeten bij een kaart uit dezelfde zin horen, anders één nieuwe poging en dan alleen de berekening.
+- Gemini: snel model (`gemini-3.5-flash-lite`) kiest wat er moet gebeuren, slim model (`gemini-helium`) bedenkt wissels en schrijft; lukt dat niet, dan neemt het snelle het over (te zien in het Vercel-log). `gemini-3.8-flash` was gratis onbruikbaar: drie keer te laat of niet bereikbaar. Het idee van Gemini staat er ook als het lager scoort, met dat verschil erbij: de schatting weet niets van samenspel of counters. Cijfers in een antwoord moeten bij een kaart uit dezelfde zin horen, anders één nieuwe poging en dan alleen de berekening.
 - Stijl: seinvlaggen. Vlag per functie: rood-wit win condition, blauw-wit troep, geel-zwart gebouw, geel-rood spell.
 
 ## Gecontroleerde feiten (22-12-2026)

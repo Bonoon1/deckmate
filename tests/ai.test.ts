@@ -66,7 +66,7 @@ describe("what the AI gets to see", () => {
     for (const part of [
       /^Deck "Current deck": .*Predicted win rate \d+\.\d%, score/m, /^"Current deck" against .+: predicted win rate/m, /^Weak spot: /m,
       /^POPULAR DECKS IN RANKED, from [\d,]+ battles$/m, /^POPULAR DECKS IN TROPHY ROAD/m, /^(?:Won|Lost|Draw) \d-\d with .+ against .+\.$/m,
-      /^Hog Rider: 4 elixir; win condition.*; player has it at level \d+; Ranked: in \d+\.\d% of decks, won \d+\.\d%; Trophy Road: /m,
+      /^Hog Rider: 4 elixir; win condition.*; player has it at level \d+; Ranked: used in \d+\.\d% of decks, Ranked win rate \d+\.\d%; Trophy Road: /m,
     ]) expect(data).toMatch(part);
     for (const card of app.engine.catalog.values()) expect(data).toContain(`\n${card.name}: `);
     const people = [app.player.name, app.player.tag, ...app.battles.flatMap((b) => [...b.team, ...b.opponent].map((s) => s.name))];
@@ -193,7 +193,7 @@ describe("asking the AI", () => {
   it("explains why cards are there, with their statistics", async () => {
     const { post, sent } = server(choose("explain_cards", { cards: ["Hog Rider"] }), { text: "Hog Rider attacks towers." });
     await ask(post, "why hog?", { messages: [], context: simple.context });
-    expect(sent[1]!.facts).toMatch(/^Hog Rider: 4 elixir; .*Ranked: in/m);
+    expect(sent[1]!.facts).toMatch(/^Hog Rider: 4 elixir; .*Ranked: used in/m);
   });
   it("passes on a clear sentence without asking the AI to rewrite it", async () => {
     const { post, sent } = server(choose("build_deck", { cards: ["Hog Rider"], without: ["Hog Rider"] }));
@@ -255,7 +255,7 @@ describe("the chat route", () => {
     const calls = gemini(() => json({}, 429), () => json({ steps: [{ type: "function_call", id: "1", name: "test_ideas", arguments: { ideas } }] }));
     const response = await (await route()).POST(request({ step: "invent", message: "better", locked: [], excluded: [], data: "Fireball" }));
     expect(await response.json()).toEqual({ ideas });
-    expect(calls.mock.calls.map(([, init]) => JSON.parse(init.body as string).model)).toEqual(["gemini-3.8-flash", "gemini-3.5-flash-lite"]);
+    expect(calls.mock.calls.map(([, init]) => JSON.parse(init.body as string).model)).toEqual(["gemini-helium", "gemini-3.5-flash-lite"]);
     vi.stubEnv("GEMINI_MODEL", "gemini-other");
     await (await route()).POST(request({ step: "invent", message: "better", data: "Fireball" }));
     expect(JSON.parse(calls.mock.calls[2]![1].body as string).model).toBe("gemini-other");

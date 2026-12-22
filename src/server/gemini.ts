@@ -4,9 +4,9 @@ import { LiveError } from "./clash.ts";
 
 /** https://aistudio.google.com/docs/function-calling and /docs/api-errors, read on 22 December 2026. */
 const BASE = "https://generativelanguage.googleapis.com/v1beta";
-/** Both have a free tier. The quick one understands and writes, the smart one thinks about decks. */
+/** Both have a free tier. The quick one understands the message, the smart one thinks about decks and writes. */
 const QUICK_MODEL = "gemini-3.5-flash-lite";
-const SMART_MODEL = "gemini-3.8-flash";
+const SMART_MODEL = "gemini-helium";
 const QUICK_MS = 15_000;
 const SMART_MS = 30_000;
 
@@ -41,6 +41,8 @@ async function call(path: string, body?: Json, timeoutMs = QUICK_MS): Promise<un
       cache: "no-store",
     });
     if (response.ok) return await response.json();
+    // The status shows a wrong model name or a full free limit. The key and the question stay out of the log.
+    console.warn(`Gemini answered ${response.status} for ${body?.model ?? path}`);
   } catch (e) {
     throw new LiveError(e instanceof Error && e.name === "TimeoutError" ? "timeout" : "unavailable");
   }
@@ -192,8 +194,8 @@ export async function invent(input: Invention): Promise<unknown> {
     system_instruction: INVENT,
     input: JSON.stringify(input),
     tools: [IDEAS_TOOL],
-    // With more thinking the smart model took over 25 seconds.
-    generation_config: { max_output_tokens: 8000, thinking_level: "low", tool_choice: force([IDEAS_TOOL.name]) },
+    // The limit covers thinking as well.
+    generation_config: { max_output_tokens: 16_000, thinking_level: "medium", tool_choice: force([IDEAS_TOOL.name]) },
   });
   return functionCall(found, [IDEAS_TOOL.name]).arguments.ideas ?? [];
 }
@@ -213,7 +215,8 @@ export interface Explanation {
 const EXPLAIN = `You are the voice of Deckmate, an app for Clash Royale decks. You know the game well and talk like a friendly, honest coach.
 The input is JSON with the player's "message", the "facts" from the app, and sometimes the "reason" behind Gemini's idea. You are Gemini, so call that "my idea".
 Rules for figures and names:
-- Every figure must come from "facts". Never calculate, estimate, round or combine figures. Copy them exactly, in digits, and name the card or deck a figure belongs to in the same sentence. Fewer figures is better.
+- Every figure must come from "facts". Never calculate, estimate, round or combine figures. Copy them exactly, in digits, and name the card or deck a figure belongs to in the same sentence. Use at most 4 figures, only those that matter for the advice.
+- "used in" says how popular a card is, and "win rate" how often it wins. Never mix them up.
 - Only name cards and decks that are in "facts" or "message", with their full official name.
 - You may use your own knowledge about how cards are played, work together and counter each other, but never give damage, hitpoints or other values.
 - A win rate over few games means little; say so when you lean on one.
@@ -236,10 +239,9 @@ export async function explain({ message, language, facts, reason, question, prob
       ...(problem ? [`Your previous answer was refused: ${problem} Write a new one that follows the rules.`] : []),
     ].join("\n"),
     input: JSON.stringify({ message, facts, reason }),
-    generation_config: { max_output_tokens: 6000, thinking_level: "low" },
+    generation_config: { max_output_tokens: 8000, thinking_level: "low" },
   };
-  // A question needs insight; a result has already been thought through.
-  const found = await (question ? smartSteps(body) : steps(body));
+  const found = await smartSteps(body);
   return found
     .filter((s) => s.type === "model_output")
     .flatMap((s) => list(s.content))

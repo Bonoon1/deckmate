@@ -42,8 +42,8 @@ export function cardLines({ engine, collection, stats }: AppData, ids: Iterable<
     const results = seen.flatMap(({ name, longest, cards }) => {
       const found = cards.get(id);
       if (!found?.uses) return [];
-      const won = found.uses >= MIN_USES ? `, won ${percent(found.wins, found.uses)}` : "";
-      return [`${name}: in ${percent(found.uses, 2 * longest.battles)} of decks${won}`];
+      const won = found.uses >= MIN_USES ? `, ${name} win rate ${percent(found.wins, found.uses)}` : "";
+      return [`${name}: used in ${percent(found.uses, 2 * longest.battles)} of decks${won}`];
     });
     return [
       [
@@ -70,7 +70,7 @@ export function allData(app: AppData, deck: Deck | null, title: string): string 
     lines.push("", `POPULAR DECKS IN ${name.toUpperCase()}, from ${whole(found.battles)} battles`);
     lines.push(
       ...found.decks.slice(0, 12).map(
-        (d) => `${d.cards.map(engine.cardName).join(", ")}: won ${percent(d.wins, d.games)} of ${whole(d.games)} games, ${percent(d.games, 2 * found.battles)} of decks.`,
+        (d) => `${d.cards.map(engine.cardName).join(", ")}: win rate ${percent(d.wins, d.games)} over ${whole(d.games)} games, used in ${percent(d.games, 2 * found.battles)} of decks.`,
       ),
     );
   }
