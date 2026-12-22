@@ -25,6 +25,8 @@ Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oud
 ## Afspraken
 - App, code en commits Engels; uitleg aan de eigenaar, dit bestand en PLAN.md Nederlands. Kaartnamen nooit vertalen.
 - Schermen en chat rekenen nooit zelf. Deckblokken in de chat bewaren alleen kaarten; de app rekent de cijfers opnieuw uit.
+- **De repo wordt openbaar: nooit persoonlijke gegevens** in bestanden, commits, PR's of screenshots. Dus geen naam, school, e-mailadres, lokale map of player tag. Commits krijgen een neutrale auteur via `git config --local`, niet de globale instelling.
+- `docs/PLAN.md` is letterlijk de opdracht, op één zin met persoonlijke gegevens na.
 - Geen keys in code, logs of chat. Geen `NEXT_PUBLIC_`.
 - Tests: alleen relevante tijdens het bouwen, de hele set één keer per fase.
 
