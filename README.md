@@ -39,7 +39,7 @@ The workflow **Collect battles** runs twice a day in GitHub Actions. It needs th
 - See a player's cards, levels, evolutions and recent battles with their real results
 - See popular decks, and how often each card is played and wins over 1, 7 and 30 days
 - Get up to 5 decks, each with 8 figures that explain themselves when tapped
-- Talk about decks in English or Dutch, with fixed rules or with Gemini. Gemini sees all statistics and thinks of its own swaps; the app works out every figure and refuses an answer with figures or cards it does not know
+- Talk about decks in English or Dutch, with fixed rules or with Gemini. Gemini sees all statistics and thinks of its own swaps; the app works out every figure and leaves out sentences with figures or cards it does not know
 - Save decks, ideas and chats on your device, with export and import
 
 ## What it will not do

@@ -145,11 +145,11 @@ const WHICH = {
 const KEEP = { keep: names("Cards that must stay in the deck. Only cards the player says they want to keep.") };
 const PARAMETERS: Record<Action, { description: string; properties?: Json; required?: string[] }> = {
   build_deck: {
-    description: "Build a new deck around cards, a play style, or both. Use this for a new idea.",
+    description: "Build a new deck around cards the player names, a play style the player names, or both. Not for the best or a good deck in general: that is answer_question.",
     properties: {
       cards: names("Cards that must be in the deck. Only cards the player named."),
       without: names("Cards that must stay out of the deck."),
-      style: { type: "string", enum: STYLES, description: "The play style, only if the player asks for one. f2p means without paying." },
+      style: { type: "string", enum: STYLES, description: "The play style, only if the player uses words for it. Leave it out otherwise; never pick one yourself. f2p means without paying." },
     },
   },
   add_cards: {
@@ -170,7 +170,7 @@ const PARAMETERS: Record<Action, { description: string; properties?: Json; requi
   },
   answer_question: {
     description:
-      "Any question that needs no new deck: why they lose or win, their battles, how to play or counter something, whether a card is good, which card to upgrade, popular decks, a greeting, or anything not about decks.",
+      "Any question that needs no new deck: why they lose or win, their battles, how to play or counter something, whether a card is good, which card to upgrade, the best or a good deck for Ranked or Trophy Road, a greeting, or anything not about decks.",
     properties: {
       about: {
         type: "string",
@@ -316,7 +316,8 @@ Every sentence must help answer this question. Leave out whatever is true but be
 - Why they lose: the app shows the counts of won and lost battles below your answer, so leave those out. If they won more than they lost, start by saying that it is going better than they think. Use "What the opponents had in the lost" battles and the weak spots of that deck to find the pattern, and say which card of theirs should answer it. Also say it when there are too few battles to tell, or when they switch decks a lot.
 - How to counter or play a card: say what to place, where and when, using the cards of the player's own deck. Be honest if the deck has no good answer. No figures.
 - What they think of a deck: how it wins, what is good, what is weak, and what to change first.
-- Best deck or card: weigh the win rate and the number of games, and whether the player owns the cards at a good level.
+- Best or good deck: pick one from the popular decks of the game mode they mean, and name all 8 cards. Weigh the win rate and the number of games, and whether the player owns the cards at a good level.
+- Whether a card is good: judge it by its win rate, where 50% is average, and by what it does. Popular is not the same as good. Say whether it fits the deck they use, and instead of which card.
 - Upgrades: first the cards in the deck they use. Level 16 is the highest, so a card at 16 needs nothing. If that whole deck is done, say so and take the most useful card from "Often used in Ranked, but not at the highest level yet".
 Rules for figures and names:
 - Use at most 3 figures. Copy them exactly from "facts", in digits, and name the card or deck they belong to in the same sentence. Never calculate, estimate, round, count or combine figures yourself.

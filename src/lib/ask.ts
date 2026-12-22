@@ -129,7 +129,9 @@ export async function askAi(app: App, message: string, chat: Chat, post: Post, o
       const check = (part: string) =>
         problemWith(part, facts, message, read, engine.cardName) ??
         // How often a deck wins proves nothing about how to play one card.
-        (intent === "question" && found.about === "playing" && /\d\s?(?:%|procent|percent)/i.test(part) ? "Leave out win rates and other percentages: the question is how to play." : null);
+        (intent === "question" && found.about === "playing" && /\d\s?(?:%|procent|percent)/i.test(part) ? "Leave out win rates and other percentages: the question is how to play." : null) ??
+        // The app shows these counts itself, in the right language.
+        (counted.length && /\d+ (?:won|lost)\b/i.test(part) ? "Leave out the counts of won and lost battles: the app shows them." : null);
       problem = check(whole);
       const text = soundPart(whole, check, "answer");
       if (text) return { reply: { ...reply, blocks: [{ type: "text", text }, ...(intent === "rate" ? reply.blocks.filter((b) => b.type === "deck") : []), ...counted] }, note: "" };
