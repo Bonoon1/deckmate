@@ -53,11 +53,16 @@ export interface Upgrade {
   card: CardId;
   /** The level it has now. */
   level: number;
+  /** How many of the decks hold it. */
+  used: number;
   /** Points of win rate for each deck, in the same order; 0 where the card is not in it. */
   each: number[];
   /** The average of those. */
   mean: number;
 }
+
+/** An upgrade that adds fewer points than this would show as 0.0. */
+export const CLEAR_GAIN = 0.05;
 
 /** Cards more than this many levels under the average of the player's best 8 are too weak to suggest. */
 const LEVEL_GAP = 3;
@@ -512,19 +517,18 @@ export function createSearch(engine: Engine, player: Player) {
 
   /**
    * What one level more on one card does for the given decks, most useful first.
-   * The model gives a level the same worth on every card, so between equals the
-   * lowest card goes first: that upgrade usually costs least. null when nobody
-   * knows what a level is worth.
+   * Between equals the lowest card goes first: that upgrade usually costs least.
+   * null when nobody knows what a level is worth.
    */
   function upgrades(decks: readonly Deck[]): Upgrade[] | null {
-    const gains = decks.map((deck) => engine.levelGain(deck, 1));
     if (engine.model.levelWeight === null) return null;
     return [...new Set(decks.flatMap((d) => d.cards))]
       .flatMap((card): Upgrade[] => {
         const level = collection.get(card)?.level;
         if (!level || level >= MAX_GAME_LEVEL) return [];
-        const each = decks.map((d, i) => (d.cards.includes(card) ? gains[i]! : 0));
-        return [{ card, level, each, mean: each.reduce((a, b) => a + b, 0) / decks.length }];
+        const holds = (d: Deck) => d.cards.includes(card);
+        const each = decks.map((d) => (holds(d) ? engine.levelGain(d, card)! : 0));
+        return [{ card, level, used: decks.filter(holds).length, each, mean: each.reduce((a, b) => a + b, 0) / decks.length }];
       })
       // Hundredths of a point are no reason to prefer one card.
       .sort((a, b) => Math.round(b.mean * 10) - Math.round(a.mean * 10) || a.level - b.level || a.card - b.card);

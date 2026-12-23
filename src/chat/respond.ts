@@ -253,8 +253,8 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
           const asked = found.filter((u) => cards.includes(u.card));
           say(
             t.upgrades(decks.length),
-            ...bullets((asked.length ? asked : found).slice(0, LIST).map((u) => t.upgrade(engine.cardName(u.card), u.level, u.each.filter(Boolean).length, decks.length, u.mean))),
-            t.upgradesNote,
+            ...bullets((asked.length ? asked : found).slice(0, LIST).map((u) => t.upgrade(engine.cardName(u.card), u.level, u.used, decks.length, u.mean))),
+            t.upgradesNote(!!engine.model.cardLevels),
           );
         }
         break;

@@ -1,3 +1,5 @@
+import { DECK_SIZE } from "../config/deck-rules.ts";
+import type { GameMode } from "./baseline.ts";
 import type { CardId, Deck, Form, MetaDeck, ModelFile, ModelMember, Team, Weights } from "./types.ts";
 
 export const pairKey = (a: CardId, b: CardId) => (a < b ? `${a}-${b}` : `${b}-${a}`);
@@ -43,6 +45,56 @@ function strangeness(model: ModelFile, cards: readonly CardId[], uses: (a: CardI
   return (1 - known / ((cards.length * (cards.length - 1)) / 2)) ** 2;
 }
 
+const scaled = (scale: number, weights: Weights = {}, extra: Weights = {}): Weights =>
+  Object.fromEntries([...new Set([...Object.keys(weights), ...Object.keys(extra)])].map((key) => [key, scale * ((weights[key] ?? 0) + (extra[key] ?? 0))]));
+
+/**
+ * The model as it counts in one mode. The same cards do differently in Ranked and
+ * on Trophy Road, so everything below expects a model that went through here.
+ */
+export function forMode(model: ModelFile, mode: GameMode): ModelFile {
+  const { modes, ...rest } = model;
+  const scale = modes?.[mode].scale ?? 1;
+  if (scale === 1 && !model.members.some((m) => m.ranked)) return rest;
+  return {
+    ...rest,
+    members: model.members.map(({ ranked, ...member }) => {
+      const extra = mode === "ranked" ? ranked : undefined;
+      return {
+        ...member,
+        cards: scaled(scale, member.cards, extra?.cards),
+        forms: scaled(scale, member.forms, extra?.forms),
+        pairs: scaled(scale, member.pairs),
+        matchups: scaled(scale, member.matchups),
+        unusual: scale * ((member.unusual ?? 0) + (extra?.unusual ?? 0)),
+      };
+    }),
+  };
+}
+
+/** The level of each card in a deck. */
+export type Levels = ReadonlyMap<CardId, number>;
+
+/** Log-odds that one level more on a card adds, or null when nobody knows what a level is worth. */
+export const levelWorth = (model: ModelFile, card: CardId): number | null =>
+  model.levelWeight === null ? null : (model.cardLevels?.[card] ?? model.levelWeight / DECK_SIZE);
+
+/**
+ * Log-odds that the levels of deck A add against deck B; 0 when the model does not
+ * know what a level is worth. Takes the model as it came, not from `forMode`.
+ */
+export function levelLead(model: ModelFile, a: Levels, b: Levels, mode: GameMode): number {
+  const extra = (model.modes?.[mode].level ?? 0) / DECK_SIZE;
+  const all = [...a.values(), ...b.values()];
+  const middle = all.reduce((n, level) => n + level, 0) / all.length;
+  const side = (levels: Levels) => {
+    let sum = 0;
+    for (const [card, level] of levels) sum += (level - middle) * ((levelWorth(model, card) ?? 0) + extra);
+    return sum;
+  };
+  return model.levelWeight === null ? 0 : side(a) - side(b);
+}
+
 function logOdds(model: ModelFile, a: Deck, b: Deck): number {
   const uses = (i: CardId, j: CardId) => model.support.pairs[pairKey(i, j)] ?? 0;
   const strange = strangeness(model, a.cards, uses) - strangeness(model, b.cards, uses);
@@ -52,10 +104,11 @@ function logOdds(model: ModelFile, a: Deck, b: Deck): number {
 }
 
 /**
- * Chance (0-1) that deck A beats deck B with equal levels and equally rated
- * players. Built from differences only, so predict(A, B) + predict(B, A) = 1.
+ * Chance (0-1) that deck A beats deck B between equally rated players, with equal
+ * levels unless there is a `lead`. Built from differences only, so
+ * predict(A, B) + predict(B, A) = 1.
  */
-export const predict = (model: ModelFile, a: Deck, b: Deck): number => sigmoid(logOdds(model, a, b));
+export const predict = (model: ModelFile, a: Deck, b: Deck, lead = 0): number => sigmoid(logOdds(model, a, b) + lead);
 
 /** What a deck does better in 2v2 than in 1v1, in log-odds for its team. */
 export const duoEdge = (model: ModelFile, { cards }: Deck): number => cards.reduce((n, id) => n + (model.duo?.cards[id] ?? 0), 0);

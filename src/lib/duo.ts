@@ -56,7 +56,9 @@ function duoEngine({ source, stats, predictions, engine: { model } }: App) {
     const engine = createEngine({
       cards,
       roles,
-      model,
+      // As it came, because the engine of the app has made it fit the mode someone plays. In 2v2
+      // the weights without those of Ranked did as well as with them.
+      model: source.model ?? model,
       metaDecks: withNames(addDecks([duo.decks, ...GAME_MODES.map((mode) => stats.modes[mode].decks)]), catalog),
       field: withNames(duo.teams.flat().map((deck) => ({ cards: [...deck.cards], forms: deck.forms, games: 1, wins: 0 })), catalog),
     });

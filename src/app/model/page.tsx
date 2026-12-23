@@ -2,7 +2,7 @@
 
 import { NeedPlayer, Page } from "@/components/Shell";
 import { When } from "@/components/When";
-import { rangeName, type DuoCheck, type Evaluation, type LevelCheck, type TrainingReport } from "@/engine";
+import { rangeName, type DuoCheck, type Engine, type Evaluation, type LevelCheck, type TrainingReport } from "@/engine";
 import { percent, whole } from "@/lib/format";
 import { useApp, useAppState } from "@/lib/store";
 
@@ -17,10 +17,12 @@ const REASONS: Record<NonNullable<TrainingReport["reason"]>, string> = {
   "too-good": "It scored better than this game can be predicted, which points to a mistake in the test.",
 };
 
-function Results({ evaluation: e }: { evaluation: Evaluation }) {
+/** `cardLevels` are the names of the cards on which a level is worth most and least, for the model in use. */
+function Results({ evaluation: e, cardLevels }: { evaluation: Evaluation; cardLevels?: [string[], string[]] }) {
   const luck = 196 * Math.sqrt(0.25 / e.testGames);
   const rows: [string, string, string][] = [
     ["Trained model", share(e.accuracy), whole(e.testGames)],
+    ...(e.withLevels ? [["The same, knowing both players' card levels", share(e.withLevels.accuracy), whole(e.testGames)] as [string, string, string]] : []),
     ["Average of card win rates", share(e.baselineAccuracy), whole(e.testGames)],
     ["Guessing", "50.0%", whole(e.testGames)],
   ];
@@ -74,7 +76,7 @@ function Results({ evaluation: e }: { evaluation: Evaluation }) {
           <p className="note">A height that is missing here had too few test battles to say anything.</p>
         </section>
       )}
-      {e.levels && <Levels check={e.levels} />}
+      {e.levels && <Levels check={e.levels} cardLevels={cardLevels} />}
       <section>
         <h2>Do the chances come true?</h2>
         <p className="note">When the model gives the favourite this chance, how often does that deck really win?</p>
@@ -104,7 +106,7 @@ function Results({ evaluation: e }: { evaluation: Evaluation }) {
 /** How often the deck wins that is this much ahead, for two decks that are otherwise equal. */
 const ahead = (weight: number) => 1 / (1 + Math.exp(-weight));
 
-function Levels({ check }: { check: LevelCheck }) {
+function Levels({ check, cardLevels }: { check: LevelCheck; cardLevels?: [string[], string[]] }) {
   const { reliable, games, needed, trained, trainedError, tested, testedError } = check;
   const row = (name: string, weight: number | null, error: number | null) =>
     weight === null || error === null ? null : (
@@ -140,11 +142,26 @@ function Levels({ check }: { check: LevelCheck }) {
         </tbody>
       </table>
       <p className="note">
-        A rough guide: the game looks for opponents with equal trophies, so a player with lower cards is often the better one.
-        Every card counts the same, because there are too few battles to tell cards apart.
+        A rough guide: the game looks for opponents with equal trophies, so a player with lower cards is often the better one.{" "}
+        {check.cards?.used
+          ? "A level counts more on some cards than on others, and newer battles confirmed that."
+          : "Every card counts the same, because there are too few battles to tell cards apart."}
+        {cardLevels && ` It counts most on ${cardLevels[0].join(", ")}, and least on ${cardLevels[1].join(", ")}.`}
       </p>
     </section>
   );
+}
+
+/** Where a level is worth most and least, among cards that are played often enough to say so. */
+function extremes({ model, cardName }: Engine): [string[], string[]] | undefined {
+  if (!model.cardLevels) return undefined;
+  const uses = model.support.cards;
+  const often = Object.values(uses).reduce((a, b) => a + b, 0) / Object.keys(uses).length / 4;
+  const order = Object.entries(model.cardLevels)
+    .filter(([id]) => (uses[id] ?? 0) >= often)
+    .sort(([a, x], [b, y]) => y - x || Number(a) - Number(b))
+    .map(([id]) => cardName(Number(id)));
+  return [order.slice(0, 4), order.slice(-4).reverse()];
 }
 
 const RULES: Record<string, string> = {
@@ -224,7 +241,7 @@ function State() {
             </p>
           )}
         </section>
-        {model.evaluation && <Results evaluation={model.evaluation} />}
+        {model.evaluation && <Results evaluation={model.evaluation} cardLevels={extremes(engine)} />}
       </>
     );
   return (
@@ -235,7 +252,7 @@ function State() {
           <>
             <p>
               A model may only be used from {whole(training.needed)} battles. There are {whole(training.battles)} now, and
-              more come in twice a day.
+              more come in several times a day.
             </p>
             <progress className="progress" max={training.needed} value={training.battles} aria-label="Battles collected" />
           </>
@@ -273,7 +290,7 @@ function Limits() {
         <li>How well you or your opponent plays. Every prediction assumes two equal players.</li>
         <li>
           Your card levels. Win rates assume equal levels on both sides.
-          {engine.model.levelWeight ? " Only the upgrade advice looks at them." : ""}
+          {engine.model.levelWeight ? " Only the upgrade advice and your battle log look at them." : ""}
         </li>
         <li>Players at heights with few collected battles. The top is covered best.</li>
       </ul>

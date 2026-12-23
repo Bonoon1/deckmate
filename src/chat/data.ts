@@ -1,4 +1,4 @@
-import { autoName, MAX_GAME_LEVEL, type CardId, type Deck, type GameMode, type Role } from "../engine/index.ts";
+import { autoName, CLEAR_GAIN, MAX_GAME_LEVEL, type CardId, type Deck, type GameMode, type Role } from "../engine/index.ts";
 import type { App } from "../lib/app.ts";
 import { MODES as BATTLE_MODES, percent, readTime, whole } from "../lib/format.ts";
 import { TEXT } from "./text.ts";
@@ -174,8 +174,8 @@ function upgradeLine({ engine, search }: AppData, deck: Deck | null): string {
   if (!found) return "The app cannot tell yet how much a card level is worth, so it gives no advice on which card to upgrade.";
   if (!deck) return "Without a deck there is nothing to advise.";
   if (!found.length) return `Every card in this deck is at level ${MAX_GAME_LEVEL}, the highest.`;
-  const [{ mean }] = found as [(typeof found)[0]];
-  return `One level more on any card adds about ${mean.toFixed(1)} points to the win rate of this deck, a rough figure. Lowest levels in it: ${found.slice(0, TO_UPGRADE).map((u) => `${engine.cardName(u.card)} (level ${u.level})`).join(", ")}.`;
+  const gain = (points: number) => (points < CLEAR_GAIN ? "no clear gain" : `+${points.toFixed(1)}`);
+  return `What one level more adds to the win rate of this deck, in points and as a rough figure, most useful first: ${found.slice(0, TO_UPGRADE).map((u) => `${engine.cardName(u.card)} (level ${u.level}, ${gain(u.mean)})`).join(", ")}.`;
 }
 
 /** Everything the app knows, as text. Every figure is counted or predicted by the app. */

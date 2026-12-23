@@ -192,19 +192,22 @@ export function readStats(x: unknown): StatsFile | null {
 const isWeights = (x: unknown) => isObject(x) && Object.values(x).every(isNumber);
 const isTime = (x: unknown) => typeof x === "string" && !Number.isNaN(Date.parse(x));
 const isPart = (x: unknown) => isObject(x) && isNumber(x.games) && (x.accuracy === null || isNumber(x.accuracy));
+const perMode = (x: unknown, is: (part: unknown) => boolean) => isObject(x) && GAME_MODES.every((m) => is(x[m]));
 const isLevelCheck = (x: unknown) =>
   isObject(x) &&
   typeof x.reliable === "boolean" &&
   [x.games, x.needed, x.trained, x.tested].every(isNumber) &&
-  [x.trainedError, x.testedError].every((e) => e === null || isNumber(e));
+  [x.trainedError, x.testedError].every((e) => e === null || isNumber(e)) &&
+  (x.cards === undefined || (isObject(x.cards) && typeof x.cards.used === "boolean" && isNumber(x.cards.returned) && (x.cards.error === null || isNumber(x.cards.error))));
 const isEvaluation = (x: unknown): x is Evaluation => {
-  if (!isObject(x) || !isObject(x.modes)) return false;
-  const { modes } = x;
+  if (!isObject(x)) return false;
+  const { withLevels } = x;
   return (
     [x.accuracy, x.baselineAccuracy, x.logLoss, x.baselineLogLoss, x.trainGames, x.testGames].every(isNumber) &&
     [x.testFrom, x.testTo].every(isTime) &&
     isPart(x.unseenDecks) &&
-    GAME_MODES.every((m) => isPart(modes[m])) &&
+    perMode(x.modes, isPart) &&
+    (withLevels === undefined || (isObject(withLevels) && isNumber(withLevels.accuracy) && isNumber(withLevels.logLoss) && perMode(withLevels.modes, isPart))) &&
     (x.heights === undefined || (Array.isArray(x.heights) && x.heights.every((h) => isHeight(h) && isPart(h) && GAME_MODES.some((m) => m === (h as Json).mode)))) &&
     (x.levels === undefined || isLevelCheck(x.levels)) &&
     Array.isArray(x.calibration) &&
@@ -224,8 +227,12 @@ export function readModel(x: unknown): ModelFile | null {
         isObject(m) &&
         isNumber(m.share) &&
         isWeights(m.cards) &&
-        [m.forms, m.pairs, m.matchups].every((w) => w === undefined || isWeights(w)),
+        [m.forms, m.pairs, m.matchups].every((w) => w === undefined || isWeights(w)) &&
+        (m.ranked === undefined ||
+          (isObject(m.ranked) && isWeights(m.ranked.cards) && (m.ranked.forms === undefined || isWeights(m.ranked.forms)) && (m.ranked.unusual === undefined || isNumber(m.ranked.unusual)))),
     ) &&
+    (x.modes === undefined || perMode(x.modes, (mode) => isObject(mode) && isNumber(mode.scale) && mode.scale >= 0 && isNumber(mode.level))) &&
+    (x.cardLevels === undefined || isWeights(x.cardLevels)) &&
     // A level can only help, so anything else is a damaged file.
     (x.levelWeight === null || (isNumber(x.levelWeight) && x.levelWeight > 0)) &&
     [x.pairGames, ...members.map((m) => (m as Json).unusual)].every((n) => n === undefined || isNumber(n)) &&
