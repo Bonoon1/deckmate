@@ -132,7 +132,8 @@ export function createSearch(engine: Engine, player: Player) {
   const slots = player.slots ?? SLOT_RULES;
   const never = new Set(player.excluded);
   /** What decks are ordered by: the score, shifted towards what the player finds important. */
-  const worth = ({ metrics }: BuiltDeck) => metrics.score + preference(metrics, player.priorities);
+  const wish = (metrics: DeckMetrics) => preference(metrics, player.priorities);
+  const worth = ({ metrics }: BuiltDeck) => metrics.score + wish(metrics);
   const unwanted = (cards: readonly CardId[], locked?: ReadonlySet<CardId>) =>
     cards.reduce((n, id) => n + (never.has(id) && !locked?.has(id) ? 1 : 0), 0);
 
@@ -486,6 +487,23 @@ export function createSearch(engine: Engine, player: Player) {
     return { decks: (decks ?? []).map(suggestion) };
   }
 
+  /** Decks to begin a 2v2 team with, each good by itself: known ones and a few new ones. Empty when no deck is possible. */
+  function starts(): BuiltDeck[] {
+    const known = engine.metaDecks.flatMap(({ meta }) => (valid(meta.cards) && !unwanted(meta.cards) && build(meta.cards, meta.forms)) || []);
+    const from = pool(undefined, deckFloor);
+    const random = seededRandom(from.reduce((n, id) => (Math.imul(n, 31) + id) | 0, 17));
+    const own = Array.from({ length: 4 }, () => {
+      const cards = randomDeck(from, [], random);
+      return (cards && climb(cards, { pool: from, value: worthPlaying })) || [];
+    }).flat();
+    return [...pickDifferent(known, worthPlaying, MAX_SHARED_CARDS, 6), ...own];
+  }
+  /** Keeps making the best swap in a deck, by whatever `value` says. Forms that are there may change. */
+  const refine = (built: BuiltDeck, value: (built: BuiltDeck) => number): BuiltDeck | null => {
+    const better = climb(built.deck.cards, { pool: pool(undefined, deckFloor), maxSwaps: 8, value });
+    return better && value(better) > value(built) ? better : null;
+  };
+
   /**
    * What one level more on one card does for the given decks, most useful first.
    * The model gives a level the same worth on every card, so between equals the
@@ -588,7 +606,7 @@ export function createSearch(engine: Engine, player: Player) {
     return best && { card: best.card, scoreChange: best.built.metrics.score - base.metrics.score };
   }
 
-  return { owns: (id: CardId) => collection.has(id), build, measure, pool, tooLow: (id: CardId) => tooLow(id), recommend, buildAround, improve, cheaper, without, bestReplacement, finish, swaps, counter, war, upgrades };
+  return { owns: (id: CardId) => collection.has(id), build, measure, pool, tooLow: (id: CardId) => tooLow(id), recommend, buildAround, improve, cheaper, without, bestReplacement, finish, swaps, counter, war, starts, refine, wish, upgrades };
 }
 
 export type Search = ReturnType<typeof createSearch>;

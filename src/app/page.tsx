@@ -1,112 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { CardGrid, CardTile } from "@/components/CardTile";
 import { DeckCard } from "@/components/DeckCard";
 import { League } from "@/components/League";
+import { Refresh } from "@/components/Refresh";
 import { Page } from "@/components/Shell";
+import { TagForm } from "@/components/TagForm";
 import { When } from "@/components/When";
 import { DECK_SIZE } from "@/engine";
 import { currentDeck, foresee, playedDeck, type Foresight } from "@/lib/app";
 import { MODES, percent, readTime, whole } from "@/lib/format";
-import { LIVE_ERRORS, type LiveErrorCode } from "@/lib/live";
 import type { ApiBattle, ApiBattleSide } from "@/lib/sample";
-import { isStale, lookUp, unlock, useApp, useAppState } from "@/lib/store";
-import { parseTag } from "@/lib/tag";
-
-function TagForm({
-  intro = "Enter your player tag to see your cards and get decks you can play. You find it under your name in the game.",
-  locked,
-  onDone,
-}: {
-  intro?: string;
-  /** The tag of a player whose refresh needs the PIN again. */
-  locked?: string;
-  /** Closes the form; without it there is no player to go back to. */
-  onDone?: () => void;
-}) {
-  const [tag, setTag] = useState(locked ?? "");
-  const [pin, setPin] = useState("");
-  const [askPin, setAskPin] = useState(!!locked);
-  const [error, setError] = useState<LiveErrorCode | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const go = async (parsed: string) => {
-    if (askPin) {
-      const problem = await unlock(pin);
-      if (problem) return setError(problem);
-    }
-    const problem = await lookUp(parsed);
-    if (problem === "locked" && !askPin) return setAskPin(true);
-    setError(problem);
-    if (!problem) onDone?.();
-  };
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (busy) return;
-    setError(null);
-    const parsed = parseTag(tag);
-    if (!parsed) return setError("bad-tag");
-    setBusy(true);
-    await go(parsed);
-    setBusy(false);
-  };
-
-  return (
-    <form className="tag-form" onSubmit={submit}>
-      <p>{intro}</p>
-      <label htmlFor="tag">Player tag</label>
-      <input
-        id="tag"
-        value={tag}
-        onChange={(e) => {
-          setTag(e.target.value);
-          setError(null);
-        }}
-        placeholder="#2PYLQ0GR"
-        autoCapitalize="characters"
-        autoComplete="off"
-        autoCorrect="off"
-        spellCheck={false}
-        aria-invalid={error === "bad-tag"}
-        aria-describedby="tag-error"
-      />
-      {askPin && (
-        <>
-          <label htmlFor="pin">App PIN</label>
-          <input
-            id="pin"
-            type="password"
-            value={pin}
-            autoFocus
-            autoComplete="current-password"
-            onChange={(e) => {
-              setPin(e.target.value);
-              setError(null);
-            }}
-            aria-invalid={error === "wrong-pin"}
-            aria-describedby="pin-note tag-error"
-          />
-          <p id="pin-note" className="note">
-            Live data is locked, because this address is public. This device stays unlocked after one time.
-          </p>
-        </>
-      )}
-      <p id="tag-error" className="error" role="alert">
-        {error && LIVE_ERRORS[error]}
-      </p>
-      <button className="button primary" type="submit" disabled={busy || (askPin && !pin)}>
-        {busy ? "Looking up…" : "Look up player"}
-      </button>
-      {onDone && (
-        <button className="button" type="button" onClick={onDone}>
-          Cancel
-        </button>
-      )}
-    </form>
-  );
-}
+import { useApp, useAppState } from "@/lib/store";
 
 const crowns = (side: ApiBattleSide[]) => side[0]!.crowns;
 const names = (side: ApiBattleSide[]) => side.map((s) => s.name).join(" and ");
@@ -171,38 +78,6 @@ function Tally({ foresights }: { foresights: (Foresight | null)[] }) {
         : "All battles here may have been used to make the predictions, so they do not test them. "}
       Predictions count both players and all card levels as equal. <Link href="/model">How good are they?</Link>
     </p>
-  );
-}
-
-/** Fetches a live player again when asked, or when what is shown is old. */
-function Refresh({ tag, fetchedAt, onLocked }: { tag: string; fetchedAt: string; onLocked: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<LiveErrorCode | null>(null);
-  const run = async () => {
-    setBusy(true);
-    const problem = await lookUp(tag);
-    setError(problem);
-    setBusy(false);
-    if (problem === "locked") onLocked();
-  };
-  useEffect(() => {
-    if (!isStale(fetchedAt)) return;
-    const timer = setTimeout(run);
-    return () => clearTimeout(timer);
-    // Only when the screen opens: a failed refresh must not repeat itself.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return (
-    <div className="refresh">
-      <p className="note" role="status">
-        {error ? `${LIVE_ERRORS[error]} You still see the data from ` : "Updated "}
-        <When date={new Date(fetchedAt)} />
-        {error && "."}
-      </p>
-      <button className="button small" type="button" disabled={busy} onClick={run}>
-        {busy ? "Refreshing…" : "Refresh"}
-      </button>
-    </div>
   );
 }
 

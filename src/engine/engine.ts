@@ -6,7 +6,7 @@ import {
   type SlotRule,
 } from "../config/deck-rules.ts";
 import { buildCatalog } from "./levels.ts";
-import { compileField, formKey, pairTable, predict } from "./model.ts";
+import { compileField, duoEdge, formKey, pairTable, predict } from "./model.ts";
 import { arrangeDeck, formsInSlots } from "./slots.ts";
 import { checkDeck, countRole } from "./validate.ts";
 import type {
@@ -22,11 +22,12 @@ import type {
   Role,
   RoleTable,
   Swap,
+  Team,
   Weakness,
 } from "./types.ts";
 
 /** Points taken off the score when nothing is known about a deck. */
-const UNCERTAINTY_PENALTY = 12;
+export const UNCERTAINTY_PENALTY = 12;
 /** From this many games a card pair counts as known, unless the model says otherwise. */
 const KNOWN_PAIR_GAMES = 100;
 /** Data counts as complete from about this many games. */
@@ -58,6 +59,7 @@ export interface EngineData {
 }
 
 export type Engine = ReturnType<typeof createEngine>;
+export type TeamScore = ReturnType<Engine["teams"]>;
 
 export function createEngine(data: EngineData) {
   const { model } = data;
@@ -218,6 +220,30 @@ export function createEngine(data: EngineData) {
     };
   }
 
+  /**
+   * Scores teams of two against these teams, each counting the same. What a deck
+   * adds does not depend on its partner, so a search has to score each deck only once.
+   */
+  function teams(rivals: readonly Team[]) {
+    const score = compileField(model, rivals.flat().map((deck) => ({ deck, meta: { name: "", cards: [], games: 1, wins: 0 } })));
+    const edges = rivals.map(([a, b]) => duoEdge(model, a) + duoEdge(model, b));
+    const logit = (p: number) => Math.log(p / (1 - p));
+    return {
+      /** Log-odds of one deck against each team. The average of two decks is what they do together. */
+      lead(deck: Deck): Float64Array {
+        const { each } = score(deck);
+        const own = 2 * duoEdge(model, deck);
+        return Float64Array.from(edges, (edge, i) => (logit(each[2 * i]!) + logit(each[2 * i + 1]!)) / 2 + own - edge);
+      },
+      /** 0-100, for two decks together. */
+      chance(a: Float64Array, b: Float64Array): number {
+        let sum = 0;
+        for (let i = 0; i < a.length; i++) sum += 1 / (1 + Math.exp(-(a[i]! + b[i]!) / 2));
+        return (100 * sum) / a.length;
+      },
+    };
+  }
+
   function weaknesses(deck: Deck): Weakness[] {
     const { cards } = deck;
     const count = (role: Role) => countRole(cards, role, catalog);
@@ -299,6 +325,7 @@ export function createEngine(data: EngineData) {
     levelGain,
     matchups,
     against,
+    teams,
     weaknesses,
     explainSwaps,
     similarity,

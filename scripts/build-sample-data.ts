@@ -272,6 +272,17 @@ function sampleMode(battles: number, places: [league: number | null, from: numbe
     heights,
   };
 }
+/** 2v2: every known deck next to the one three places on, each in its own forms. */
+const duoDecks = engine.metaDecks.map(({ deck }) => ({ cards: deck.cards, forms: deck.forms }));
+const duo = {
+  battles: 3000,
+  days: 7,
+  recent: 2400,
+  level: 11,
+  teams: duoDecks.map((deck, i) => [deck, duoDecks[(i + 3) % duoDecks.length]]),
+  decks: duoDecks.map((deck, i) => ({ ...deck, games: 90 - i, wins: Math.round((90 - i) * 0.52) })),
+};
+
 write("stats.json", {
   formatVersion: 1,
   sample: true,
@@ -282,6 +293,7 @@ write("stats.json", {
     // The sample player has 7,630 trophies, where too little was collected.
     ladder: sampleMode(9000, [[null, 7000, 8000, 300], [null, 8000, 9000, 1400], [null, 13000, null, 12000]]),
   },
+  duo,
 });
 
 const rates = engine.metaDecks.map(({ deck, meta }) => ({ name: meta.name, ...engine.metrics(deck) }));

@@ -3,6 +3,8 @@ import {
   TRAINING_REASONS,
   type ApiCard,
   type ApiPlayerCard,
+  type DuoCheck,
+  type DuoStats,
   type Evaluation,
   type Height,
   type ModelFile,
@@ -46,6 +48,7 @@ export const LIVE_ERRORS = {
   timeout: "The game's API took too long to answer. Try again.",
   unavailable: "The game's API cannot be reached right now. Try again later.",
   unexpected: "The game's API sent something this app does not understand.",
+  "own-tag": "That is your own tag. Enter the tag of the person you play with.",
   offline: "No connection. Check your internet, then try again.",
 } as const;
 export type LiveErrorCode = keyof typeof LIVE_ERRORS;
@@ -56,6 +59,7 @@ const isObject = (x: unknown): x is Json => typeof x === "object" && x !== null 
 const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
 const text = (x: unknown, fallback = ""): string => (typeof x === "string" ? x.slice(0, 200) : fallback);
 const number = (x: unknown): number => (typeof x === "number" && Number.isFinite(x) ? x : 0);
+const isNumber = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 const isId = (x: unknown): x is number => Number.isInteger(x) && (x as number) > 0;
 
 function readPlayerCard(x: unknown): ApiPlayerCard[] {
@@ -167,15 +171,24 @@ const isMode = (x: unknown): x is ModeStats =>
   isDecks(x.decks) &&
   (x.heights === undefined || (Array.isArray(x.heights) && x.heights.every((h) => isHeight(h) && typeof h.games === "number" && isDecks(h.decks))));
 
+const isDuo = (x: unknown): x is DuoStats =>
+  isObject(x) &&
+  [x.battles, x.days, x.recent].every(isNumber) &&
+  (x.level === null || isId(x.level)) &&
+  Array.isArray(x.teams) &&
+  // Nothing was counted for these decks, so only the cards and forms have to be right.
+  x.teams.every((team) => Array.isArray(team) && team.length === 2 && isDecks(team.map((d) => (isObject(d) ? { ...d, games: 1, wins: 0 } : d)))) &&
+  isDecks(x.decks);
+
 export function readStats(x: unknown): StatsFile | null {
   if (!isObject(x) || x.formatVersion !== 1 || typeof x.updatedAt !== "string" || typeof x.collectingSince !== "string")
     return null;
   const modes = x.modes;
   if (!isObject(modes) || !GAME_MODES.every((m) => isMode(modes[m]))) return null;
+  if (x.duo !== undefined && !isDuo(x.duo)) return null;
   return x as unknown as StatsFile;
 }
 
-const isNumber = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 const isWeights = (x: unknown) => isObject(x) && Object.values(x).every(isNumber);
 const isTime = (x: unknown) => typeof x === "string" && !Number.isNaN(Date.parse(x));
 const isPart = (x: unknown) => isObject(x) && isNumber(x.games) && (x.accuracy === null || isNumber(x.accuracy));
@@ -219,9 +232,20 @@ export function readModel(x: unknown): ModelFile | null {
     isObject(support) &&
     isWeights(support.cards) &&
     isWeights(support.pairs) &&
+    (x.duo === undefined || (isObject(x.duo) && isWeights(x.duo.cards))) &&
     isEvaluation(x.evaluation);
   return complete ? (x as unknown as ModelFile) : null;
 }
+
+const isDuoCheck = (x: unknown): x is DuoCheck =>
+  isObject(x) &&
+  [x.battles, x.accuracy, x.needed].every(isNumber) &&
+  isObject(x.correction) &&
+  typeof x.correction.used === "boolean" &&
+  isNumber(x.correction.games) &&
+  [x.correction.gain, x.correction.error].every((n) => n === null || isNumber(n)) &&
+  Array.isArray(x.rules) &&
+  x.rules.every((r) => isObject(r) && typeof r.rule === "string" && isNumber(r.effect) && (r.error === null || isNumber(r.error)) && typeof r.confirmed === "boolean");
 
 export function readTraining(x: unknown): TrainingReport | null {
   const complete =
@@ -232,7 +256,8 @@ export function readTraining(x: unknown): TrainingReport | null {
     isNumber(x.needed) &&
     typeof x.live === "boolean" &&
     (x.reason === null || TRAINING_REASONS.some((r) => r === x.reason)) &&
-    (x.evaluation === null || isEvaluation(x.evaluation));
+    (x.evaluation === null || isEvaluation(x.evaluation)) &&
+    (x.duo === undefined || x.duo === null || isDuoCheck(x.duo));
   return complete ? (x as unknown as TrainingReport) : null;
 }
 

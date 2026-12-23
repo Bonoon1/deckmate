@@ -10,5 +10,6 @@ export * from "./heights.ts";
 export * from "./preferences.ts";
 export * from "./search.ts";
 export * from "./war.ts";
+export * from "./duo.ts";
 export * from "./link.ts";
 export * from "../config/deck-rules.ts";

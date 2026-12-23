@@ -49,9 +49,11 @@ No service here has payment details, so none of them can send a bill.
 
 ## The data and the model
 
-**Collect battles** reads the logs of top players, of players around the seed, and of clan members at every trophy height and Ranked league. It keeps the battles of the last 30 days and the stats made from them. Battles from 2v2 go to a file of their own and are not used yet.
+**Collect battles** reads the logs of top players, of players around the seed, and of clan members at every trophy height and Ranked league. It keeps the battles of the last 30 days and the stats made from them. Battles from 2v2 go to a file of their own. They are what 2v2 teams are scored against, and the 1v1 figures never use them.
 
 After collecting, the same workflow trains a model (`scripts/train/train.py`) and tests it on the newest days, which it never trains on. The model learns which cards win, which work together, which beat each other, and that decks full of unusual card pairs do worse. It gives a chance for deck A against deck B; both chances always add up to 100%.
+
+The model learns from 1v1 only. For 2v2 the app averages its predictions over the four pairs of decks. After every run the trainer checks how often that is right in 2v2, and whether some cards do better or worse there. That correction only goes live once newer 2v2 battles confirm it.
 
 A model only goes live (`model.json` in the release) from 20,000 battles, and only when it beats guessing, the simple average of card win rates, and the model already in use. `training.json` tells how the last run went. The app shows all of this under Meta, "How good are the predictions?". Until a model is live the app shows early estimates, labelled "Not enough data".
 
@@ -66,10 +68,11 @@ A model only goes live (`model.json` in the release) from 20,000 battles, and on
 - Tools for one deck: load it from a link, let the app finish it from 1 to 7 cards, see the best swap for each card, and compare it with up to 6 other decks or find counters to them
 - Leave out cards you never want, and set priorities for elixir, cycle, consistency, confidence, balance and F2P
 - Get four Clan War decks without a shared card, or read exactly what your collection is missing for that
+- Build two decks for 2v2: one from your cards and one from those of your partner, chosen together. They share at most one card and never a win condition, and one of the two can be a deck you already have. The app says that these rules are not proven yet
 - See which card to upgrade first for your current and saved decks. Only when the collected battles show clearly what a level is worth; otherwise the app says that it cannot tell
 - Use every tool from the chat as well: best decks, finishing a deck, swaps, matchups, counters, upgrades, Clan War, excluding cards and priorities
 - Talk about decks in English or Dutch, with fixed rules or with Gemini. Gemini sees all statistics and thinks of its own swaps; the app works out every figure and leaves out sentences with figures or cards it does not know
-- Save decks, ideas and chats on your device, with export and import. After a new model, a saved idea is worked out again when you open it
+- Save decks, 2v2 teams, ideas and chats on your device, with export and import. After a new model, a saved idea is worked out again when you open it
 - Open the app without a connection: decks, tools, the simple chat and everything you saved work with the data on the device
 - Read a warning when your cards, the collected battles or the model are old
 
@@ -99,6 +102,8 @@ There are no accounts, no cookies for tracking and no analytics. Everything you 
 
 A player tag is sent to this app's own server, which passes it to the game API through the proxy and does not store it. Card pictures come straight from Supercell's server.
 
+The tag of a 2v2 partner is looked up the same way. The tag, the name and the cards stay on your device until you remove them, and are never part of an export.
+
 Collected battles are public, as this repository is. They hold no names or tags: players are replaced by a one-way code that changes every day.
 
 With a Gemini key, your chat messages, card levels, decks and the decks of your last battles go to Google, without names or tags. The app asks Google not to store them. Under [Google's terms](https://aistudio.google.com/docs/terms), what you send on a free key may be used to improve its products and read by reviewers, except in the EEA, Switzerland and the United Kingdom, where the rules for paid use apply. So leave personal things out. Gemini only works behind the PIN.
@@ -110,6 +115,7 @@ With a Gemini key, your chat messages, card levels, decks and the decks of your 
 | The app warns that collected battles are old | Look at **Collect battles** in the Actions tab. GitHub pauses scheduled workflows after 60 days without activity in the repository; press Enable workflow, or start it by hand |
 | "The game's API refused our key" | Make a new key for the proxy address. Replace `CR_API_KEY` in Vercel (then redeploy) and in the repository secrets |
 | A new card comes out | It shows up by itself, but is not suggested until its role is in `data/card-roles.json` |
+| 2v2 leaves the game or changes | Without 2v2 battles in the last 7 days the 2v2 tab says so by itself. If cards no longer play at level 11, the tab says that too; then change `DUO_LEVEL` in `src/config/deck-rules.ts` |
 | Deck rules or slots change | Change `src/config/deck-rules.ts`, which holds each rule with its source and date |
 | A new model does badly | Download `model-previous.json` from the release `data`, and upload it as `model.json` |
 | Gemini models disappear | Change the list in `src/server/gemini.ts`, or set `GEMINI_MODEL` |

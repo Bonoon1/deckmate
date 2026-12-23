@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { deckLine, sourceNote } from "../src/chat/data.ts";
-import { compileField, formsFromFlag, predict, type Deck, type Form, type ModelFile, type TrainingReport } from "../src/engine/index.ts";
+import { compileField, createEngine, formsFromFlag, predict, predictTeams, type Deck, type Form, type ModelFile, type TrainingReport } from "../src/engine/index.ts";
 import { appFor, foresee } from "../src/lib/app.ts";
 import { readLive, readModel, readTraining, type LiveData } from "../src/lib/live.ts";
 import { sampleBattles, sampleEngineData, samplePlayer, sampleStats } from "../src/lib/sample.ts";
@@ -31,6 +31,23 @@ describe("trained model", () => {
       expect(Math.abs(predict(file, deck(a), deck(b)) - chance)).toBeLessThan(0.001);
       expect(predict(file, deck(a), deck(b)) + predict(file, deck(b), deck(a))).toBeCloseTo(1, 12);
     }
+  });
+
+  it("does the same for teams, one by one and all at once", () => {
+    const file = parity.model as unknown as ModelFile;
+    const deck = (cards: number[][]): Deck => ({ cards: cards.map(([id]) => id!), forms: Object.fromEntries(cards.flatMap(([id, flag]) => formsFromFlag(flag).map((form) => [id, form]))) });
+    const teams = parity.teams.map(({ a, b, chance }) => ({ a: [deck(a[0]!), deck(a[1]!)] as const, b: [deck(b[0]!), deck(b[1]!)] as const, chance }));
+    const engine = createEngine({ ...sampleEngineData, model: file });
+    for (const { a, b, chance } of teams) {
+      expect(Math.abs(predictTeams(file, a, b) - chance)).toBeLessThan(1e-9);
+      expect(predictTeams(file, a, b) + predictTeams(file, b, a)).toBeCloseTo(1, 12);
+      const score = engine.teams([b]);
+      expect(score.chance(score.lead(a[0]), score.lead(a[1]))).toBeCloseTo(100 * chance, 7);
+    }
+    const all = engine.teams(teams.map((t) => t.b));
+    const [x, y] = teams[0]!.a;
+    const mean = teams.reduce((n, t) => n + predictTeams(file, [x, y], t.b), 0) / teams.length;
+    expect(all.chance(all.lead(x), all.lead(y))).toBeCloseTo(100 * mean, 7);
   });
 
   it("scores the whole field at once exactly like one deck at a time", () => {

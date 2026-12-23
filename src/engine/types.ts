@@ -67,6 +67,9 @@ export interface Deck {
   forms: Readonly<Record<string, Form>>;
 }
 
+/** Two decks that play together in 2v2. */
+export type Team = readonly [Deck, Deck];
+
 export interface MetaDeck {
   name: string;
   cards: CardId[];
@@ -113,6 +116,11 @@ export interface ModelFile {
   pairGames?: number;
   /** How often a card or pair was seen in training. */
   support: { cards: Weights; pairs: Weights };
+  /**
+   * What each card does better or worse in 2v2 than these weights say, in log-odds
+   * for the team. Only there once unseen 2v2 battles have confirmed it.
+   */
+  duo?: { cards: Weights };
   /** No battle from this moment on was used for training. Missing for made-up models. */
   trainedTo?: string;
   /** null for a model that was never tested on unseen games. */
@@ -161,6 +169,26 @@ export interface Evaluation {
   calibration: { predicted: number; actual: number; games: number }[];
 }
 
+/** How the model, which learned from 1v1 only, does in 2v2. Effects are log-odds for the team. */
+export interface DuoCheck {
+  battles: number;
+  /** 0-1: how often the favourite team won. */
+  accuracy: number;
+  correction: {
+    /** Whether the model in use corrects its cards for 2v2. */
+    used: boolean;
+    /** Battles it was tested on. */
+    games: number;
+    /** How much the log loss went down on those, with its standard error; null when there were too few. */
+    gain: number | null;
+    error: number | null;
+  };
+  /** The team rules of the app: what teams that keep them really win more. */
+  rules: { rule: string; effect: number; error: number | null; confirmed: boolean }[];
+  /** 2v2 battles needed before a rule can be confirmed. */
+  needed: number;
+}
+
 /** Why the newest model did not go live. */
 export const TRAINING_REASONS = [
   "not-enough-data",
@@ -181,6 +209,8 @@ export interface TrainingReport {
   /** null when this model went live. */
   reason: (typeof TRAINING_REASONS)[number] | null;
   evaluation: Evaluation | null;
+  /** Missing when there were too few 2v2 battles, and in reports from before 2026-12-24. */
+  duo?: DuoCheck | null;
 }
 
 export type IssueCode =

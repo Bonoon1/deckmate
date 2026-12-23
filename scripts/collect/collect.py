@@ -1,12 +1,14 @@
 """Collects 1v1 battles and turns them into one battle file and one stats file.
 
-2v2 battles go to a file of their own, so they never touch the 1v1 figures.
+2v2 battles go to a file of their own and to a part of the stats of their own,
+so they never touch the 1v1 figures.
 
 Standard library only. The log of the workflow is public, so nothing here may
 print a tag, a name, a key or an address that contains one.
 
 Usage: python scripts/collect/collect.py <folder>
-Reads and writes battles.ndjson.gz, battles-2v2.ndjson.gz and stats.json in that folder.
+Reads and writes battles.ndjson.gz, battles-2v2.ndjson.gz and stats.json in that folder,
+and writes cards.json: the name of every card, which the battles leave out.
 """
 
 import gzip
@@ -44,6 +46,10 @@ MAX_DECKS = 200
 MIN_DECK_GAMES = 5
 HEIGHT_DECKS = 60
 HEIGHT_DECK_GAMES = 2
+DUO_DAYS = 7
+"""2v2 runs as an event with rules that can change, so only recent teams count as opponents."""
+DUO_TEAMS = 150
+DUO_DECKS = 60
 # Where one height ends and the next begins: trophies, and the rating of the
 # highest Ranked league. The six leagues below it have no rating.
 TROPHY_STEPS = (0, 3000, 5000, 6000, 7000, 8000, 9000, 10000, 11000, 12000, 13000)
@@ -434,6 +440,32 @@ def iso(when):
     return datetime.strptime(when, TIME_FORMAT).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def count_decks(sides):
+    """Games, wins and layouts per deck, from (side, whether it won)."""
+    games, won, layouts = Counter(), Counter(), {}
+    for side, win in sides:
+        key = deck_key(side)
+        games[key] += 1
+        won[key] += win
+        layouts.setdefault(key, Counter())[tuple((c[0], c[2]) for c in side["k"])] += 1
+    return games, won, layouts
+
+
+def as_deck(layout):
+    return {"cards": [i for i, _ in layout], "forms": {str(i): "evolution" if form == 1 else "hero" for i, form in layout if form in (1, 2)}}
+
+
+def popular(games, won, layouts, most, fewest):
+    """The most played decks, in the layout they have most often."""
+    decks = []
+    for key, count in sorted(games.items(), key=lambda x: (-x[1], x[0]))[:most]:
+        if count < fewest:
+            break
+        layout = min(layouts[key].items(), key=lambda x: (-x[1], x[0]))[0]
+        decks.append({**as_deck(layout), "games": count, "wins": won[key]})
+    return decks
+
+
 def mode_stats(battles, now, since):
     # The rare draws have no winner, so they say nothing about a win rate.
     battles = [b for b in battles if b["a"]["c"] != b["b"]["c"]]
@@ -455,24 +487,9 @@ def mode_stats(battles, now, since):
                     wins.update(ids)
         periods.append({"days": days, "battles": len(inside), "cards": [[i, uses[i], wins[i]] for i in sorted(uses)]})
 
-    games, won, layouts = Counter(), Counter(), {}
-    for battle in battles:
-        for me, other in ((battle["a"], battle["b"]), (battle["b"], battle["a"])):
-            key = deck_key(me)
-            games[key] += 1
-            won[key] += me["c"] > other["c"]
-            layouts.setdefault(key, Counter())[tuple((c[0], c[2]) for c in me["k"])] += 1
-
-    def popular(games, won, most, fewest):
-        """The most played decks, in the layout they have most often in this mode."""
-        decks = []
-        for key, count in sorted(games.items(), key=lambda x: (-x[1], x[0]))[:most]:
-            if count < fewest:
-                break
-            layout = min(layouts[key].items(), key=lambda x: (-x[1], x[0]))[0]
-            forms = {str(i): "evolution" if form == 1 else "hero" for i, form in layout if form in (1, 2)}
-            decks.append({"cards": [i for i, _ in layout], "forms": forms, "games": count, "wins": won[key]})
-        return decks
+    games, won, layouts = count_decks(
+        (me, me["c"] > other["c"]) for b in battles for me, other in ((b["a"], b["b"]), (b["b"], b["a"]))
+    )
 
     played, beaten = defaultdict(Counter), defaultdict(Counter)
     for battle in battles:
@@ -485,23 +502,50 @@ def mode_stats(battles, now, since):
         "from": iso(battles[0]["t"]) if battles else None,
         "to": iso(battles[-1]["t"]) if battles else None,
         "periods": periods,
-        "decks": popular(games, won, MAX_DECKS, MIN_DECK_GAMES),
+        "decks": popular(games, won, layouts, MAX_DECKS, MIN_DECK_GAMES),
         # What is played differs by height. "games" counts played decks, two per battle.
         "heights": [
-            {**place(where), "games": played[where].total(), "decks": popular(played[where], beaten[where], HEIGHT_DECKS, HEIGHT_DECK_GAMES)}
+            {**place(where), "games": played[where].total(), "decks": popular(played[where], beaten[where], layouts, HEIGHT_DECKS, HEIGHT_DECK_GAMES)}
             for where in HEIGHTS
             if where in played
         ],
     }
 
 
-def build_stats(battles, now, since):
+def duo_stats(duos, now):
+    """What the app needs for 2v2: the teams people play now, and the decks seen most."""
+    duos = [b for b in duos if b["a"][0]["c"] != b["b"][0]["c"]]
+    first = (now - timedelta(days=DUO_DAYS)).strftime(TIME_FORMAT)
+    recent = [b for b in duos if b["t"] >= first]
+    # Each team once: whoever's log was read would otherwise count as an opponent for every game.
+    teams = {tuple(map(deck_key, b[t])): b[t] for b in recent for t in "ab"}
+    kept = list(teams.values())
+    step = max(1, len(kept) / DUO_TEAMS)
+    levels = {card[1] for b in recent for t in "ab" for side in b[t] for card in side["k"]}
+    decks = count_decks((side, b[me][0]["c"] > b[other][0]["c"]) for b in duos for me, other in ("ab", "ba") for side in b[me])
+    return {
+        "battles": len(duos),
+        "days": DUO_DAYS,
+        "recent": len(recent),
+        # The one level every card had, or None when levels differ and therefore matter.
+        "level": levels.pop() if len(levels) == 1 else None,
+        # Spread evenly over those days.
+        "teams": [
+            [as_deck([(card[0], card[2]) for card in side["k"]]) for side in kept[int(i * step)]]
+            for i in range(min(DUO_TEAMS, len(kept)))
+        ],
+        "decks": popular(*decks, DUO_DECKS, MIN_DECK_GAMES),
+    }
+
+
+def build_stats(battles, duos, now, since):
     return {
         "formatVersion": 1,
         "sample": False,
         "updatedAt": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "collectingSince": since.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "modes": {m: mode_stats([b for b in battles if b["m"] == m], now, since) for m in MODES.values()},
+        "duo": duo_stats(duos, now),
     }
 
 
@@ -529,7 +573,13 @@ def run(folder, key, seed, now=None, api=None):
     duos = merge(old_duos, new_duos, now, duo_key)
     save(battle_file, battles)
     save(duo_file, duos)
-    stats_file.write_text(json.dumps(build_stats(battles, now, since), separators=(",", ":")), encoding="utf-8")
+    stats_file.write_text(json.dumps(build_stats(battles, duos, now, since), separators=(",", ":")), encoding="utf-8")
+    # Last, because everything above is worth more than these names.
+    try:
+        names = {str(card["id"]): card["name"] for card in api.get("/cards")["items"]}
+        (folder / "cards.json").write_text(json.dumps(names, separators=(",", ":")), encoding="utf-8")
+    except (Skip, Stop, KeyError, TypeError) as problem:
+        print(f"No card names this time: {type(problem).__name__}")
     heights = Counter(height(b, b[side]) for b in battles for side in "ab")
     unique = len({battle_key(b) for b in battles})
     counts = Counter(b["m"] for b in battles)

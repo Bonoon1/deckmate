@@ -260,6 +260,14 @@ button.tile:active { transform: translateY(1px); }
 .wishes h3 { font-size: 18px; }
 .wishes .choice { margin: 6px 0 0; }
 
+/* 2v2 */
+.partner { display: grid; gap: 10px; }
+.partner h2 { margin: 0; }
+.team-rate strong { font: 700 30px/1 var(--label); font-variant-numeric: tabular-nums; }
+.team-deck { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); padding-top: 14px; border-top: 1px solid var(--line); }
+
+.team-deck h3 { font-size: 18px; }
+
 /* Saved */
 .saved-item summary { font-weight: 600; display: list-item; list-style-position: inside; padding-top: 13px; }
 .saved-item details > :not(summary) { margin: 0 12px 12px; }
