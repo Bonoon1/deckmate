@@ -1,0 +1,343 @@
+"""Collects 1v1 battles and turns them into one battle file and one stats file.
+
+Standard library only. The log of the workflow is public, so nothing here may
+print a tag, a name, a key or an address that contains one.
+
+Usage: python scripts/collect/collect.py <folder>
+Reads and writes battles.ndjson.gz and stats.json in that folder.
+"""
+
+import gzip
+import hashlib
+import hmac
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections import Counter
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+BASE = "https://proxy.royaleapi.dev/v1"
+TOP_PLAYERS = 300
+LADDER_PLAYERS = 200
+REQUESTS_PER_SECOND = 5
+KEEP_DAYS = 30
+PERIODS = (1, 7, 30)
+MAX_DECKS = 200
+MIN_DECK_GAMES = 5
+GAME_LEVELS = 16
+TIME_FORMAT = "%Y%m%dT%H%M%S"
+# A battle counts as Trophy Road only in the normal ladder mode.
+MODES = {"pathOfLegend": "ranked", "PvP": "ladder"}
+LADDER_MODE = 72000006
+
+
+class Stop(Exception):
+    """The run cannot go on. The message is safe to print."""
+
+
+class Skip(Exception):
+    """This one request gave nothing; the run can go on."""
+
+
+def fetch(url, headers):
+    """Returns (status, headers, body) and never raises for an HTTP status."""
+    request = urllib.request.Request(url, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            return response.status, response.headers, response.read()
+    except urllib.error.HTTPError as error:
+        return error.code, error.headers, b""
+    except (OSError, urllib.error.URLError):
+        return 0, {}, b""
+
+
+class Api:
+    def __init__(self, key, get=fetch, sleep=time.sleep, clock=time.monotonic):
+        self.key, self.fetch, self.sleep, self.clock = key, get, sleep, clock
+        self.gap = 1 / REQUESTS_PER_SECOND
+        self.next_at = 0.0
+        self.requests = 0
+
+    def get(self, path):
+        headers = {"Authorization": f"Bearer {self.key}", "Accept": "application/json", "User-Agent": "battle-collector/1.0"}
+        for attempt in range(6):
+            now = self.clock()
+            if now < self.next_at:
+                self.sleep(self.next_at - now)
+            self.next_at = max(now, self.next_at) + self.gap
+            self.requests += 1
+            status, answer_headers, body = self.fetch(BASE + path, headers)
+            if status == 200:
+                try:
+                    return json.loads(body)
+                except ValueError:
+                    raise Skip("unreadable answer") from None
+            if status in (401, 403):
+                raise Stop(f"The API refused the key (HTTP {status}). Check the key and its allowed IP address.")
+            if status == 429:
+                # Slow down for the rest of the run, not only for this request.
+                self.gap = min(self.gap * 2, 5)
+                self.sleep(retry_after(answer_headers, 5 * 2**attempt))
+            elif status == 503:
+                raise Stop("The game is down for maintenance (HTTP 503).")
+            elif status == 0 or status >= 500:
+                if attempt >= 2:
+                    raise Skip(f"HTTP {status}")
+                self.sleep(2 * 2**attempt)
+            else:
+                raise Skip(f"HTTP {status}")
+        raise Stop("The API kept answering that it is too busy (HTTP 429).")
+
+    def battle_log(self, tag):
+        return self.get(f"/players/{urllib.parse.quote(tag, safe='')}/battlelog")
+
+
+def retry_after(headers, fallback):
+    try:
+        return min(max(float(headers.get("Retry-After")), 1), 120)
+    except (TypeError, ValueError):
+        return fallback
+
+
+def hash_player(tag, day, secret):
+    """One-way, and different every day, so nobody can be followed over time."""
+    return hmac.new(secret.encode(), f"{day}:{tag}".encode(), hashlib.sha256).hexdigest()[:12]
+
+
+def read_side(side, day, secret):
+    cards = side.get("cards") or []
+    if len(cards) != 8 or len({c["id"] for c in cards}) != 8:
+        return None
+    tower = (side.get("supportCards") or [{}])[0]
+    return {
+        "p": hash_player(side["tag"], day, secret),
+        "c": side["crowns"],
+        "r": side.get("startingTrophies"),
+        # [card, level in the game, form played: 0 normal, 1 evolution, 2 hero]
+        "k": [[c["id"], c["level"] + GAME_LEVELS - c["maxLevel"], c.get("evolutionLevel", 0)] for c in cards],
+        "s": [tower["id"], tower["level"] + GAME_LEVELS - tower["maxLevel"]] if tower else None,
+    }
+
+
+def read_battle(battle, secret):
+    """One stored battle, or None for anything that is not a normal 1v1."""
+    try:
+        mode = MODES.get(battle.get("type"))
+        team, opponent = battle["team"], battle["opponent"]
+        if (
+            mode is None
+            or battle.get("eventTag")
+            or battle.get("tournamentTag")
+            or battle.get("deckSelection") != "collection"
+            or (mode == "ladder" and battle["gameMode"]["id"] != LADDER_MODE)
+            or len(team) != 1
+            or len(opponent) != 1
+        ):
+            return None
+        when = battle["battleTime"][:15]
+        datetime.strptime(when, TIME_FORMAT)
+        sides = [read_side(side, when[:8], secret) for side in (team[0], opponent[0])]
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None
+    if None in sides:
+        return None
+    # The order may not show whose log this came from, or a model could learn that.
+    a, b = sorted(sides, key=lambda s: (deck_key(s), s["p"]))
+    return {"t": when, "m": mode, "a": a, "b": b}
+
+
+def deck_key(side):
+    return tuple(sorted(card[0] for card in side["k"]))
+
+
+def battle_key(battle):
+    """The same battle is in the logs of both players. No tags needed to see that."""
+    sides = sorted((deck_key(s), s["c"]) for s in (battle["a"], battle["b"]))
+    return battle["t"], battle["m"], *sides
+
+
+def load(path):
+    if not path.exists():
+        return []
+    with gzip.open(path, "rt", encoding="utf-8") as file:
+        return [json.loads(line) for line in file if line.strip()]
+
+
+def save(path, battles):
+    """Writes next to the old file first, so a crash never leaves half a file."""
+    part = path.with_suffix(".part")
+    with gzip.open(part, "wt", encoding="utf-8") as file:
+        for battle in battles:
+            file.write(json.dumps(battle, separators=(",", ":")) + "\n")
+    part.replace(path)
+
+
+def merge(old, new, now):
+    first = (now - timedelta(days=KEEP_DAYS)).strftime(TIME_FORMAT)
+    last = (now + timedelta(hours=1)).strftime(TIME_FORMAT)
+    unique = {}
+    for battle in [*old, *new]:
+        if first <= battle["t"] <= last:
+            unique.setdefault(battle_key(battle), battle)
+    return sorted(unique.values(), key=lambda b: (b["t"], battle_key(b)))
+
+
+def collect(api, seed, secret):
+    found, failed = [], 0
+    visited = set()
+    queue = [seed] if seed else []
+    queued = set(queue)
+
+    def visit(tag):
+        """Keeps the battles of one player and queues their Trophy Road opponents."""
+        nonlocal failed
+        visited.add(tag)
+        try:
+            log = api.battle_log(tag)
+        except Skip:
+            failed += 1
+            return
+        log = log if isinstance(log, list) else []
+        found.extend(battle for b in log if (battle := read_battle(b, secret)))
+        for battle in log:
+            if battle.get("type") != "PvP":
+                continue
+            for side in battle.get("opponent") or []:
+                other = side.get("tag")
+                if other and other not in queued and len(queue) < LADDER_PLAYERS:
+                    queued.add(other)
+                    queue.append(other)
+
+    try:
+        board = api.get(f"/locations/global/pathoflegend/players?limit={TOP_PLAYERS}")
+        top = [p["tag"] for p in board.get("items", [])][:TOP_PLAYERS]
+    except Skip:
+        top = []
+    for tag in top:
+        visit(tag)
+
+    # Outwards from the seed and from every Trophy Road opponent of the top
+    # players: a seed that plays only Ranked leads nowhere on its own.
+    for tag in queue:
+        if tag not in visited:
+            visit(tag)
+
+    if not found:
+        raise Stop("Not one usable battle came back. The stored data stays as it was.")
+    if failed > len(visited) / 4:
+        raise Stop(f"{failed} of {len(visited)} logs failed. The stored data stays as it was.")
+    return found, len(visited), failed
+
+
+def iso(when):
+    return datetime.strptime(when, TIME_FORMAT).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def mode_stats(battles, now, since):
+    # The rare draws have no winner, so they say nothing about a win rate.
+    battles = [b for b in battles if b["a"]["c"] != b["b"]["c"]]
+    periods = []
+    for days in PERIODS:
+        # The first run covers about one day, so 7 days are complete after 6 more.
+        if now - since < timedelta(days=days - 1):
+            continue
+        first = (now - timedelta(days=days)).strftime(TIME_FORMAT)
+        inside = [b for b in battles if b["t"] >= first]
+        if not inside:
+            continue
+        uses, wins = Counter(), Counter()
+        for battle in inside:
+            for me, other in ((battle["a"], battle["b"]), (battle["b"], battle["a"])):
+                ids = deck_key(me)
+                uses.update(ids)
+                if me["c"] > other["c"]:
+                    wins.update(ids)
+        periods.append({"days": days, "battles": len(inside), "cards": [[i, uses[i], wins[i]] for i in sorted(uses)]})
+
+    games, won, layouts = Counter(), Counter(), {}
+    for battle in battles:
+        for me, other in ((battle["a"], battle["b"]), (battle["b"], battle["a"])):
+            key = deck_key(me)
+            games[key] += 1
+            won[key] += me["c"] > other["c"]
+            layouts.setdefault(key, Counter())[tuple((c[0], c[2]) for c in me["k"])] += 1
+    decks = []
+    for key, count in sorted(games.items(), key=lambda x: (-x[1], x[0]))[:MAX_DECKS]:
+        if count < MIN_DECK_GAMES:
+            break
+        layout = min(layouts[key].items(), key=lambda x: (-x[1], x[0]))[0]
+        forms = {str(i): "evolution" if form == 1 else "hero" for i, form in layout if form in (1, 2)}
+        decks.append({"cards": [i for i, _ in layout], "forms": forms, "games": count, "wins": won[key]})
+    return {
+        "battles": len(battles),
+        "from": iso(battles[0]["t"]) if battles else None,
+        "to": iso(battles[-1]["t"]) if battles else None,
+        "periods": periods,
+        "decks": decks,
+    }
+
+
+def build_stats(battles, now, since):
+    return {
+        "formatVersion": 1,
+        "sample": False,
+        "updatedAt": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "collectingSince": since.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "modes": {m: mode_stats([b for b in battles if b["m"] == m], now, since) for m in MODES.values()},
+    }
+
+
+def first_run(path, has_battles, now):
+    """Keeps the start of collecting across runs."""
+    if has_battles and path.exists():
+        try:
+            since = json.loads(path.read_text(encoding="utf-8"))["collectingSince"]
+            return datetime.strptime(since, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        except (ValueError, KeyError, TypeError):
+            pass
+    return now
+
+
+def run(folder, key, seed, now=None, api=None):
+    now = now or datetime.now(timezone.utc)
+    folder.mkdir(parents=True, exist_ok=True)
+    battle_file, stats_file = folder / "battles.ndjson.gz", folder / "stats.json"
+    old = load(battle_file)
+    since = first_run(stats_file, bool(old), now)
+    api = api or Api(key)
+    found, players, failed = collect(api, seed, key)
+    battles = merge(old, found, now)
+    save(battle_file, battles)
+    stats_file.write_text(json.dumps(build_stats(battles, now, since), separators=(",", ":")), encoding="utf-8")
+    unique = len({battle_key(b) for b in battles})
+    counts = Counter(b["m"] for b in battles)
+    lines = [
+        f"Requests: {api.requests}. Player logs read: {players - failed}, failed: {failed}.",
+        f"Battles before: {len(old)}. Found: {len(found)}. Stored now: {len(battles)}, of which unique: {unique}.",
+        f"Ranked: {counts['ranked']}. Trophy Road: {counts['ladder']}.",
+    ]
+    if unique != len(battles):
+        raise Stop("The stored battles contain duplicates.")
+    return lines
+
+
+def main():
+    key = os.environ.get("CR_API_KEY", "").strip()
+    seed = os.environ.get("SEED_TAG", "").strip().upper().replace("O", "0").lstrip("#")
+    if not key:
+        raise Stop("CR_API_KEY is not set.")
+    if not seed:
+        print("SEED_TAG is not set, so only Ranked battles are collected.")
+    print("\n".join(run(Path(sys.argv[1]), key, f"#{seed}" if seed else None)))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Stop as problem:
+        sys.exit(f"Stopped: {problem}")

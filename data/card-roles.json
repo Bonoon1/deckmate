@@ -111,5 +111,16 @@
   "28000015": {"name": "Barbarian Barrel", "roles": ["small-spell"], "lean": 40},
   "28000016": {"name": "Heal Spirit", "roles": ["cycle"], "lean": 55},
   "28000017": {"name": "Giant Snowball", "roles": ["small-spell"], "lean": 45},
-  "28000018": {"name": "Royal Delivery", "roles": ["small-spell"], "lean": 20}
+  "28000018": {"name": "Royal Delivery", "roles": ["small-spell"], "lean": 20},
+  "Little Prince": {"name": "Little Prince", "roles": ["anti-air"], "lean": 45},
+  "Suspicious Bush": {"name": "Suspicious Bush", "roles": ["building-targeter", "cycle"], "lean": 80},
+  "Berserker": {"name": "Berserker", "roles": ["cycle"], "lean": 45},
+  "Spirit Empress": {"name": "Spirit Empress", "roles": ["flying"], "lean": 55},
+  "Furnace": {"name": "Furnace", "roles": ["anti-air", "splash"], "lean": 40},
+  "Void": {"name": "Void", "roles": ["big-spell"], "lean": 60},
+  "Goblin Curse": {"name": "Goblin Curse", "roles": ["support-spell"], "lean": 45},
+  "Vines": {"name": "Vines", "roles": ["support-spell"], "lean": 35},
+  "Ronin": {"name": "Ronin", "roles": ["tank-killer"], "lean": 35},
+  "Minion Giant": {"name": "Minion Giant", "roles": ["win-condition", "building-targeter"], "lean": 80},
+  "Barbarian King": {"name": "Barbarian King", "roles": ["tank"], "lean": 60}
 }

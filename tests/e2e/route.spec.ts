@@ -1,46 +1,15 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { noSidewaysScroll, shot, tilesReadable, touchTargets } from "./checks";
 
 const WIDTHS = [375, 430];
-const shot = (page: Page, name: string, fullPage = true) => page.screenshot({ path: `screenshots/${name}.png`, fullPage });
-
-async function noSidewaysScroll(page: Page) {
-  const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(extra).toBeLessThanOrEqual(0);
-}
-
-/** The labels on a card tile may never cover each other. */
-async function tilesReadable(page: Page) {
-  const bad = await page.locator(".tile").evaluateAll((tiles) =>
-    tiles.flatMap((tile) => {
-      const boxes = [...tile.querySelectorAll(".tile-elixir, .tile-level, .tile-forms span")].map((e) => e.getBoundingClientRect());
-      const overlap = boxes.some((a, i) =>
-        boxes.slice(i + 1).some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom),
-      );
-      const name = tile.querySelector(".tile-name")!;
-      return overlap || name.scrollWidth > name.clientWidth ? [tile.getAttribute("aria-label")] : [];
-    }),
-  );
-  expect(bad).toEqual([]);
-}
-
-async function touchTargets(page: Page) {
-  const small = await page.locator("button:visible, a.button:visible, nav a:visible, summary:visible, input:visible").evaluateAll((all) =>
-    all.flatMap((e) => {
-      const r = e.getBoundingClientRect();
-      return r.height < 44 || r.width < 44 ? [`${e.textContent} ${r.width}x${r.height}`] : [];
-    }),
-  );
-  expect(small).toEqual([]);
-}
-
 for (const width of WIDTHS)
   test(`tag to decks to chat to saved at ${width}px`, async ({ page }) => {
     const errors: string[] = [];
     let workers = 0;
     page.on("worker", () => workers++);
     page.on("pageerror", (e) => errors.push(e.message));
-    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    page.on("console", (m) => m.type() === "error" && !m.location().url.endsWith("/api/player") && errors.push(m.text()));
     await page.setViewportSize({ width, height: 812 });
 
     await page.goto("/");
@@ -51,7 +20,9 @@ for (const width of WIDTHS)
     await shot(page, `${width}-1-tag`);
     await page.getByLabel("Player tag").fill("#2pyoqgr");
     await page.getByRole("button", { name: "Look up player" }).click();
-    await expect(page.getByText("#2PY0QGR looks like a real tag")).toBeVisible();
+    // Without keys a real tag gets a clear answer, never made-up data in its name.
+    await expect(page.getByText("Live data is not connected on this site yet")).toBeVisible();
+    await page.getByRole("button", { name: "Use the sample player" }).click();
     await expect(page.getByRole("heading", { name: "Sample Player" }).first()).toBeVisible();
     await page.locator(".battles summary").first().click();
     await page.getByRole("button", { name: /Show all \d+ cards/ }).click();
@@ -82,6 +53,21 @@ for (const width of WIDTHS)
     await noSidewaysScroll(page);
     await touchTargets(page);
     await tilesReadable(page);
+
+    await page.getByRole("link", { name: "Meta" }).click();
+    await expect(page.getByText("Every number here is made up")).toBeVisible();
+    await page.getByRole("button", { name: "30 days" }).click();
+    await page.getByRole("button", { name: "Win rate", exact: true }).click();
+    // Every popular deck shows its cards right away; only the figures wait for a tap.
+    const decks = page.locator(".deck");
+    await expect(page.locator(".deck .tile")).toHaveCount(8 * (await decks.count()));
+    await expect(page.locator(".figures")).toHaveCount(0);
+    await decks.first().getByText("Figures, save and discuss").click();
+    await expect(page.locator(".figures")).toHaveCount(1);
+    await tilesReadable(page);
+    await shot(page, `${width}-8-meta`);
+    await noSidewaysScroll(page);
+    await touchTargets(page);
 
     await page.getByRole("link", { name: "Chat" }).click();
     await expect(page.getByText("Simple chat: fixed rules, no AI")).toBeVisible();
@@ -169,4 +155,18 @@ test("the app can be installed", async ({ page, request }) => {
   await page.goto("/");
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", /apple-icon/);
   await expect(page.locator('meta[name="viewport"]')).toHaveAttribute("content", /viewport-fit=cover/);
+});
+
+test.describe("far from the server", () => {
+  test.use({ timezoneId: "Asia/Tokyo" });
+  test("dates are local and the page loads without errors", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    for (const path of ["/meta", "/"]) await page.goto(path);
+    await page.goto("/meta");
+    const { from } = JSON.parse(readFileSync("data/sample/stats.json", "utf8")).modes.ranked;
+    const hour = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tokyo" }).format(new Date(from));
+    await expect(page.getByText(/^From [\d,]+ battles/)).toContainText(hour);
+    expect(errors).toEqual([]);
+  });
 });

@@ -49,6 +49,7 @@ export interface Card {
   icons: { base?: string; evolution?: string; hero?: string };
 }
 
+/** Keyed by card id, or by card name when the id has not been confirmed yet. */
 export type RoleTable = Record<string, { name: string; roles: string[]; lean: number }>;
 
 export interface OwnedCard {
@@ -70,6 +71,8 @@ export interface MetaDeck {
   cards: CardId[];
   games: number;
   wins: number;
+  /** The forms these cards were played in most often. */
+  forms?: Readonly<Record<string, Form>>;
 }
 
 export type Weights = Record<string, number>;
@@ -98,6 +101,11 @@ export interface ModelFile {
   levelWeight: number | null;
   /** Used in training only. Always treated as zero when predicting. */
   ratingWeight: number | null;
+  /**
+   * Set for the simple estimate only: a deck's own results count as much as the
+   * estimate from this many games, and more after that.
+   */
+  deckPriorGames?: number;
   /** How often a card or pair was seen in training. */
   support: { cards: Weights; pairs: Weights };
   /** null until the model has been tested on unseen games. */
@@ -132,8 +140,12 @@ export interface DeckIssue {
 export interface DeckMetrics {
   /** 0-100, at equal levels unless levelsIncluded is true. */
   winRate: number;
+  /** The same prediction without the results of exactly this deck, so a new deck can be compared fairly. */
+  cardsWinRate: number;
   levelsIncluded: boolean;
   exactGames: number;
+  /** Games won with exactly this deck. */
+  exactWins: number;
   similarGames: number;
   averageElixir: number;
   cycle: number;

@@ -24,7 +24,7 @@ export type Catalog = ReadonlyMap<number, Card>;
 export function buildCatalog(cards: readonly ApiCard[], roles: RoleTable): Catalog {
   return new Map(
     cards.map((card) => {
-      const role = roles[String(card.id)];
+      const role = roles[String(card.id)] ?? roles[card.name];
       return [
         card.id,
         {

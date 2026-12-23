@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Block } from "@/chat/respond";
 import { DeckCard } from "@/components/DeckCard";
 import { NeedPlayer } from "@/components/Shell";
-import { ruleChat } from "@/lib/app";
-import { EMPTY_CHAT, saveChat, saveIdea, update, useAppState, type Message } from "@/lib/store";
+import { askAi } from "@/lib/ask";
+import { EMPTY_CHAT, freshApp, getState, post, saveChat, saveIdea, update, useApp, useAppState, type Message } from "@/lib/store";
 
 const STARTERS = ["Build something around Hog and Tesla", "I like to play defensive", "Fast deck without The Log"];
 const FOLLOW_UPS = ["Cheaper", "Better", "What is weak about it?", "Why these cards?"];
@@ -30,6 +30,25 @@ function useVisibleHeight() {
       root.removeAttribute("data-keyboard");
     };
   }, []);
+}
+
+/** Whether the AI answers on this device. null until the server has said so; `ask` waits for that. */
+function useAi() {
+  const [ai, setAi] = useState<boolean | null>(null);
+  const answer = useRef<Promise<boolean> | null>(null);
+  const ask = () =>
+    (answer.current ??= fetch("/api/chat", { signal: AbortSignal.timeout(8000) })
+      .then((r) => r.json())
+      .then((x: { ai?: unknown }) => x.ai === true)
+      .catch(() => false));
+  useEffect(() => {
+    let here = true;
+    void ask().then((x) => here && setAi(x));
+    return () => {
+      here = false;
+    };
+  }, []);
+  return { ai, ask };
 }
 
 function Blocks({ blocks }: { blocks: Block[] }) {
@@ -62,6 +81,11 @@ function promptBefore(messages: Message[], index: number): string | null {
 
 export default function ChatPage() {
   const state = useAppState();
+  const app = useApp();
+  const { ai, ask } = useAi();
+  /** What the AI is doing now, or "" when it is not. */
+  const [step, setStep] = useState("");
+  const busy = !!step;
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
   const start = useRef<HTMLLIElement>(null);
@@ -74,20 +98,25 @@ export default function ChatPage() {
     if (total) start.current?.scrollIntoView({ block: "start" });
   }, [total]);
 
-  const send = (message: string) => {
+  const send = async (message: string) => {
     const clean = message.trim();
-    if (!clean) return;
+    if (!clean || busy) return;
     setNote("");
     setText("");
-    update((s) => {
-      const reply = ruleChat(clean, s.chat.context);
-      return {
-        chat: {
-          messages: [...s.chat.messages, { from: "me", text: clean }, { from: "app", blocks: reply.blocks }],
-          context: reply.context,
-        },
-      };
-    });
+    const before = getState().chat;
+    update(() => ({ chat: { ...before, messages: [...before.messages, { from: "me", text: clean }] } }));
+    const asked = getState().chat;
+    if (ai === null) setStep("Connecting…");
+    const { reply, note } = (ai ?? (await ask()))
+      ? await askAi(await freshApp(() => setStep("Getting your latest battles…")), clean, before, post, setStep)
+      : { reply: app.chat.respond(clean, before.context), note: "" };
+    setStep("");
+    // Someone started a new chat, or opened another one, in the meantime.
+    if (getState().chat !== asked) return;
+    update(() => ({
+      chat: { messages: [...asked.messages, { from: "app", blocks: reply.blocks }], context: reply.context },
+    }));
+    setNote(note);
   };
 
   if (state && !state.player)
@@ -103,7 +132,7 @@ export default function ChatPage() {
     <main className="chat">
       <div className="chat-bar">
         <h1>Chat</h1>
-        <p>Simple chat: fixed rules, no AI</p>
+        <p>{ai === null ? "Connecting…" : ai ? "With Gemini AI" : "Simple chat: fixed rules, no AI"}</p>
         {state && total > 0 && (
           <div className="chat-tools">
             <button
@@ -135,6 +164,7 @@ export default function ChatPage() {
             <p className="bubble">
               Name cards or a play style, in English or Dutch. I will work out a deck, tell you what is weak about it, and look
               for a better version.
+              {ai && " Your messages and the calculated decks go to Google Gemini, so leave out anything personal."}
             </p>
           </li>
         )}
@@ -149,6 +179,13 @@ export default function ChatPage() {
             </li>
           );
         })}
+        {busy && (
+          <li className="from-app">
+            <p className="bubble" role="status">
+              {step}
+            </p>
+          </li>
+        )}
       </ol>
       <div className="composer">
         <p className="note" role="status">
@@ -156,7 +193,7 @@ export default function ChatPage() {
         </p>
         <div className="chips">
           {(state?.chat.context.deck ? FOLLOW_UPS : STARTERS).map((s) => (
-            <button key={s} type="button" className="chip" onClick={() => send(s)}>
+            <button key={s} type="button" className="chip" disabled={busy} onClick={() => void send(s)}>
               {s}
             </button>
           ))}
@@ -164,7 +201,7 @@ export default function ChatPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            send(text);
+            void send(text);
           }}
         >
           <label className="visually-hidden" htmlFor="message">
@@ -174,12 +211,12 @@ export default function ChatPage() {
             id="message"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Cards or a play style"
+            placeholder={ai ? "Ask anything about decks" : "Cards or a play style"}
             autoComplete="off"
             enterKeyHint="send"
             maxLength={300}
           />
-          <button className="button primary" type="submit" disabled={!text.trim()}>
+          <button className="button primary" type="submit" disabled={busy || !text.trim()}>
             Send
           </button>
         </form>

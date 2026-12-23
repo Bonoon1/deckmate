@@ -5,12 +5,15 @@ Engelstalige web-app die decks maakt, beoordeelt en bespreekt. De volledige opdr
 ## Stand
 - Repo: https://github.com/Bonoon1/deckmate (openbaar). De GitHub CLI staat niet op de pc; pushen gaat met gewone git.
 - **Fase 1 is af**: akkoord van de eigenaar op 22-12-2026, na een geslaagde controle op een echte iPhone. Gemerged via https://github.com/Bonoon1/deckmate/pull/1.
-- App: https://deckmate-bonoon.vercel.app (bouwt vanaf `main`). Elke andere branch krijgt een eigen preview: `deckmate-git-<branch>-bonoon.vercel.app`.
-- **Huidige fase: 2**, nog niet begonnen. Werk op een nieuwe branch `phase-2` vanaf `main`.
-- **Volgende stap, samen met de eigenaar (weinig ervaring met GitHub, dus korte stappen):**
-  1. Zet eerst de Vercel-login voor previews weer aan (Settings, Deployment Protection). Die staat uit voor de iPhone-controle en moet aan voordat er keys in Vercel komen.
-  2. Help de eigenaar met de keys: `docs/PLAN.md`, "WAT IK ZELF DOE", "Voor fase 2". Nooit om een key in de chat vragen.
-  3. Bouw fase 2 volgens `docs/PLAN.md`, met de kaartplaatjes erbij (zie Open punten).
+- App: https://deckmate-phi.vercel.app (openbaar, bouwt vanaf `main`; `deckmate-bonoon` vraagt een Vercel-login). Elke andere branch krijgt een eigen preview: `deckmate-git-<branch>-bonoon.vercel.app`.
+- **Huidige fase: 2**, op branch `phase-2`. Gebouwd en getest met nagebootste antwoorden; ook getest met de echte key, de tag van de eigenaar en een echte iPhone ("alles ziet er erg goed uit", 22-12-2026):
+  API-koppeling met PIN, `/api/health`, kaartplaatjes, battle log, Meta-scherm, verzamelworkflow.
+- **Nog te doen in fase 2, in deze volgorde:**
+  1. Klaar: de eigenaar bekeek het Meta-scherm en de Gemini-chat op de iPhone ("ziet er al prima en goed uit", 23-12-2026) en wil verder met fase 3.
+  2. Gemini is op 22-12-2026 getest met de echte key en ongeveer 40 Nederlandse vragen; meestal 10 tot 25 s per antwoord. Niet getest: echte Engelse vragen, en deckideeën van Helium met `minimal`.
+  3. PR openen zodat de CI draait, daarna mergen. Het `push`-blok in `collect.yml` is al weg. **Verzamelen op schema draait alleen vanaf `main`**, dus tot de merge komen er geen potjes bij.
+  4. Fase 3 vraagt minstens 20.000 unieke potjes; op 22-12-2026 waren het er 10.607. Begin met een nieuwe sessie: "Lees CLAUDE.md en ga verder met fase 3".
+  - Klaar: keys en PIN staan goed (`/api/health` meldt alles werkend; nooit om een key in de chat vragen), previews vragen een Vercel-login, "Collect battles" slaagde drie keer zonder dubbele potjes (10.607, waarvan 3.726 Trophy Road).
 - PR openen: geef de eigenaar een vooraf ingevulde GitHub-link, of gebruik Chrome als de eigenaar dat goedvindt. Mergen met gewone git (`--no-ff`), zodat de auteur neutraal blijft.
 
 ## Stack
@@ -18,15 +21,18 @@ Next.js 16 (App Router), React 19, TypeScript 6 strict, gewone CSS, Vitest, Play
 TypeScript blijft onder 6.1 en ESLint op 9: `eslint-config-next` ondersteunt nieuwere versies nog niet volledig.
 
 ## Commando's
-`npm run dev`, `build`, `typecheck`, `lint`, `test` (45 s), `test:e2e` (eerst `build`; screenshots in `screenshots/`), `sample-data`.
+`npm run dev`, `build`, `typecheck`, `lint`, `test` (10 s), `test:e2e` (eerst `build`; screenshots in `screenshots/`), `sample-data`.
+`python -m unittest discover -s tests/python` test de verzamelaar.
 Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oude shell.
 
 ## Waar staat wat
-- `src/engine/`: rekenkern, enige bron van cijfers. `engine.ts` cijfers, `search.ts` decks zoeken, `validate.ts` regels, `slots.ts`, `model.ts`
+- `src/engine/`: rekenkern, enige bron van cijfers. `engine.ts` cijfers, `search.ts` decks zoeken, `validate.ts` regels, `slots.ts`, `model.ts`, `baseline.ts` (voorlopige schatting en vorm van `stats.json`)
 - `src/config/deck-rules.ts`: spelregels met bron en datum
-- `src/chat/`: chat op vaste regels. `cards.ts` afkortingen, `parse.ts` bedoeling en taal, `respond.ts` antwoord, `text.ts` alle zinnen EN/NL
-- `src/lib/`: `app.ts` (één engine voor alles), `store.ts` (localStorage), `sample.ts`, `recommend.worker.ts`
-- `src/app/`: schermen Player, Decks, Chat, Saved. `src/components/`: DeckCard, CardTile, Shell
+- `src/chat/`: chat op vaste regels. `cards.ts` afkortingen, `parse.ts` bedoeling en taal, `respond.ts` antwoord, `text.ts` alle zinnen EN/NL. AI: `ai.ts` keuze lezen en antwoord controleren, `data.ts` alles wat Gemini te zien krijgt, `ideas.ts` wissels van Gemini narekenen; `src/lib/ask.ts` is het hele verloop
+- `src/lib/`: `app.ts` (één App per gekozen speler), `store.ts` (localStorage, `useApp`), `live.ts` (API-antwoorden lezen, foutteksten), `sample.ts`, `recommend.worker.ts`
+- `src/server/`: `clash.ts` (API), `pin.ts` (slot), `gemini.ts` (AI en opdrachten), `live.ts` (alles samen). Routes in `src/app/api/`
+- `scripts/collect/collect.py` en `.github/workflows/collect.yml`: verzamelen naar release `data`. `tests/e2e/mock-api.ts`: nagemaakte API
+- `src/app/`: schermen Player, Decks, Meta, Chat, Saved. `src/components/`: DeckCard, CardTile, Shell
 - `data/card-roles.json`: kaartrollen, met de hand bijhouden. `data/sample/`: verzonnen data
 
 ## Afspraken
@@ -45,11 +51,20 @@ Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oud
 - Voorgestelde decks vermijden kaarten die meer dan 3 levels achterlopen op je beste 8 (tenzij er dan minder dan 45 kaarten overblijven).
 - Bekende decks onder 47% voorspelde win rate worden niet voorgesteld.
 - "Goedkoper" betekent minder elixir (minstens 2 in totaal), niet makkelijker te upgraden.
+- Voorlopige schatting tot fase 3 (vanaf 500 Ranked-potjes): gemiddelde win rate van de 8 kaarten, bijgestuurd door echte uitslagen van precies dat deck. Overal "early estimate" genoemd. Daaronder blijven voorspellingen voorbeelddata, met label.
+- Verzamelen: alleen `pathOfLegend` en gewone `PvP`. `trail` is een evenement met kunstmatig hoge levels. Winnaar volgt uit de kronen; gelijkspel telt niet in win rates.
+- Dubbele potjes herken je aan tijd, decks en kronen, dus zonder tags. Spelercodes wisselen per dag, zodat niemand te volgen is.
 - Levels zitten nog niet in de win rate (`levelWeight: null`), want daar is geen data over. De uitleg zegt "at equal levels".
-- Archer Queen Evolution: alleen in het wild slot, met één andere speciale kaart.
+- Archer Queen Evolution: alleen in het wild slot (plek 3), met één andere speciale kaart op plek 2. Zo stond het in alle 3.753 verzamelde decks met twee speciale kaarten.
+- Gemini: een Lite-model kiest wat er moet gebeuren; Helium zonder nadenken bedenkt wissels en schrijft, na 6 s start Gemini 3 Flash als reserve, daarna Lite (te zien in het Vercel-log). Eén slimme stap per vraag, want de beste modellen mogen maar 20 keer per dag. Alle cijfers over een gewijzigd deck en de telling van potjes schrijft de app zelf. Het idee van Gemini staat er ook als het lager scoort: de schatting weet niets van samenspel of counters. Klopt een zin niet met de gegevens, dan valt die zin weg; klopt het antwoord zelf niet, dan één nieuwe poging. De controle kijkt per woord en ziet niet of een bewering zonder cijfer klopt.
+- Een wissel waar de speler zelf om vraagt, wordt altijd nagerekend, ook als er dan minder dan 2 kaarten lucht raken; dan met waarschuwing.
 - Stijl: seinvlaggen. Vlag per functie: rood-wit win condition, blauw-wit troep, geel-zwart gebouw, geel-rood spell.
 
 ## Gecontroleerde feiten (22-12-2026)
+- **Gemini-voorwaarden** (https://aistudio.google.com/docs/terms, geldig sinds 23-03-2026): 18+ (eigenaar bevestigd). Apps voor gebruikers in de EU mogen alleen de betaalde dienst gebruiken; of dat geldt als de eigenaar de enige gebruiker is, staat er niet. De eigenaar weet dit en koos gratis. Zet de AI dus nooit open voor anderen.
+- **Gemini-API**: Interactions API (`/v1beta/interactions`), `store: false`, geen `temperature`. Gratis gemeten: `gemini-helium` en `gemini-3-flash-preview` elk 20 verzoeken per dag, opnieuw vanaf ongeveer 09:00. Helium met `low` denkt 18 tot 55 s, met `minimal` 2 s. `gemini-4-hydrogen`, `gemini-3.6-flash` en `gemini-3.8-flash` waren steeds overbelast.
+- Proxy-IP 45.79.218.79: bevestigd door twee openbare projecten; docs.royaleapi.com blokkeert automatisch lezen, dus de eigenaar kijkt zelf.
+- API-vorm: https://github.com/jthingelstad/cr-agent-api-docs. GitHub stopt geplande workflows na 60 dagen zonder activiteit. `currentDeck` geeft de vormen die iemand **bezit**; alleen potjes geven de gespeelde vorm. Het Evo-plaatje van Archer Queen staat in de API maar geeft 404; dan toont de app het gewone plaatje.
 - GitHub Actions is gratis op standaard-runners voor openbare repo's.
 - Vercel Hobby blokkeert in **privé**-repo's commits waarvan de auteur niet de eigenaar is; er zijn meldingen dat ook een co-auteur-regel van Claude dit veroorzaakt. Bij een **openbare** repo is samenwerken gratis. Dus: openbare repo. Getest: een commit met neutrale auteur en co-auteur-regel wordt gewoon gebouwd.
 - `vercel.json` zet het framework op Next.js, omdat het project in Vercel op "Other" staat (`main` was leeg bij het importeren).
@@ -57,11 +72,8 @@ Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oud
 - Slots bij Arena 3, 5 en 10, en de Archer Queen-uitzondering: bevestigd door Supercell (links in `deck-rules.ts`).
 
 ## Open punten
-- Voorbeeldlijst mist 10 nieuwe of onzekere kaarten, omdat hun id of kosten niet bevestigd zijn: Little Prince, Suspicious Bush, Berserker, Spirit Empress, Furnace, Void, Goblin Curse, Vines, Ronin, Minion Giant. Ook Barbarian King (nieuw in december 2026). In fase 2 komt de lijst uit `/cards`; vul dan de rollen aan.
-- Evolutie- en hero-vlaggen en elixirkosten in `data/sample/cards.json` komen deels uit het geheugen. Fase 2 vervangt ze.
-- Arenanummer uit de API halen (`rawName`) is nog niet uitgezocht; nu staan alle slots open.
-- Wens van de eigenaar: echte kaartplaatjes, want de vlaggen zijn niet duidelijk genoeg. De adressen komen uit `/cards` (`iconUrls`, wordt al gelezen in `engine/levels.ts`). Onbewerkt tonen (fan content policy); de vlagtegel blijft als reserve.
-- Fase 2: Player, Decks en Chat gebruiken nu de vaste voorbeeldspeler uit `lib/app.ts`. Maak die afhankelijk van de gekozen speler.
+- Voorbeeldlijst mist 11 nieuwe kaarten; live komen ze uit `/cards`. Hun rollen staan op naam in `card-roles.json`: Ronin is opgezocht, de andere tien komen uit het geheugen.
+- Arenanummer: alleen namen als `Arena7` worden gelezen. Hoge arena's heten echt `Arena_L18`; dan staan alle slots open, en dat klopt. Lage arena's nog niet met echte data gezien.
 - Alleen op een echte iPhone te testen, dus na elke fase opnieuw: toetsenbord, notch, installeren, decklink, delen van het exportbestand.
 
 ## Later (buiten de opdracht)

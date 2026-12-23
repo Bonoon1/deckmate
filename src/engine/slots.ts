@@ -33,15 +33,9 @@ export function fitSpecials(
   if (merging) {
     const wild = slots.find((s) => s.name === MERGE_EXCEPTION.slot);
     const others = specials.filter((s) => s !== merging);
-    const free = slots.filter((s) => s !== wild);
     if (!wild || others.length > MERGE_EXCEPTION.otherSpecialCards) return null;
     const placed = new Map([[wild.index, merging.id]]);
-    const other = others[0];
-    if (other) {
-      const slot = free.find((s) => s.accepts.includes(other.kind)) ?? free[0];
-      if (!slot) return null;
-      placed.set(slot.index, other.id);
-    }
+    if (others[0]) placed.set(MERGE_EXCEPTION.otherIndex, others[0].id);
     return placed;
   }
   const place = (i: number, used: Map<number, CardId>): Map<number, CardId> | null => {
@@ -55,6 +49,28 @@ export function fitSpecials(
     return null;
   };
   return specials.length > slots.length ? null : place(0, new Map());
+}
+
+/**
+ * The forms in play for a deck in slot order, given the forms its owner has.
+ * The game lists every form someone owns, but only a slot turns it on.
+ */
+export function formsInSlots(
+  cards: readonly { id: CardId; forms: readonly Form[] }[],
+  slots: readonly SlotRule[],
+): Record<string, Form> {
+  const wild = slots.find((s) => s.name === MERGE_EXCEPTION.slot);
+  const third = wild && cards[wild.index];
+  const merging = third?.id === MERGE_EXCEPTION.cardId && third.forms.includes(MERGE_EXCEPTION.form);
+  const forms: Record<string, Form> = {};
+  for (const slot of slots) {
+    if (merging && slot !== wild && slot.index !== MERGE_EXCEPTION.otherIndex) continue;
+    const card = cards[slot.index];
+    // Someone with both forms chooses one in the game, which this list does not say.
+    const form = card?.forms.find((f) => merging || slot.accepts.includes(f));
+    if (card && form) forms[card.id] = form;
+  }
+  return forms;
 }
 
 export function specialsOf(deck: Deck, catalog: Catalog): SpecialCard[] {

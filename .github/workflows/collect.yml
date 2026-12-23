@@ -1,0 +1,68 @@
+name: Collect battles
+on:
+  schedule:
+    - cron: "17 5,17 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  # Two runs at once would overwrite each other's battles.
+  group: collect
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check that the key is set
+        id: key
+        env:
+          CR_API_KEY: ${{ secrets.CR_API_KEY }}
+        run: |
+          if [ -n "$CR_API_KEY" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Nothing was collected: the secret CR_API_KEY is not set."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.ready
+      - name: Get the stored battles
+        if: steps.key.outputs.ready
+        run: |
+          mkdir -p collected
+          if ! gh release view data > /dev/null 2> problem.txt; then
+            # Only a missing release means a first run. Any other problem must stop
+            # the run, or 30 days of battles would be replaced by one day.
+            grep -q "release not found" problem.txt || { cat problem.txt; exit 1; }
+            gh release create data --prerelease --latest=false --title "Collected battles" \
+              --notes "Battles of the last 30 days with hashed players, and the stats made from them. Replaced twice a day."
+            exit 0
+          fi
+          names=$(gh release view data --json assets --jq '.assets[].name')
+          if grep -qx battles.ndjson.gz <<< "$names"; then
+            gh release download data --dir collected --pattern battles.ndjson.gz
+            cp collected/battles.ndjson.gz battles-previous.ndjson.gz
+          elif grep -qx battles-previous.ndjson.gz <<< "$names"; then
+            # The last upload broke off halfway.
+            gh release download data --pattern battles-previous.ndjson.gz
+            cp battles-previous.ndjson.gz collected/battles.ndjson.gz
+          fi
+          if grep -qx stats.json <<< "$names"; then
+            gh release download data --dir collected --pattern stats.json
+          fi
+      - name: Collect
+        if: steps.key.outputs.ready
+        env:
+          CR_API_KEY: ${{ secrets.CR_API_KEY }}
+          SEED_TAG: ${{ secrets.SEED_TAG }}
+        run: python3 scripts/collect/collect.py collected | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - name: Store the battles
+        if: steps.key.outputs.ready
+        run: |
+          if [ -f battles-previous.ndjson.gz ]; then gh release upload data battles-previous.ndjson.gz --clobber; fi
+          gh release upload data collected/battles.ndjson.gz --clobber
+          gh release upload data collected/stats.json --clobber

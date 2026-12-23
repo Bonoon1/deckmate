@@ -1,0 +1,171 @@
+import {
+  GAME_MODES,
+  type ApiCard,
+  type ApiPlayerCard,
+  type ModeStats,
+  type StatsFile,
+} from "../engine/index.ts";
+import type { ApiBattle, ApiBattleSide, ApiPlayer } from "./sample.ts";
+
+/** Everything the app needs for one real player. Stored on the device only. */
+export interface LiveData {
+  fetchedAt: string;
+  player: ApiPlayer;
+  battles: ApiBattle[];
+  cards: ApiCard[];
+  /** null until enough battles have been collected, or when they cannot be read. */
+  stats: StatsFile | null;
+}
+
+/** Every error has one clear text; raw API messages are never shown. */
+export const LIVE_ERRORS = {
+  "not-configured": "Live data is not connected on this site yet. You can still use the sample player.",
+  locked: "Enter the app PIN to use live data.",
+  "wrong-pin": "That PIN is not right.",
+  "too-many-tries": "Too many wrong PINs. Try again in 15 minutes.",
+  "bad-tag": "That is not a player tag. A tag uses only 0, 2, 8, 9 and the letters P Y L Q G R J C U V.",
+  "not-found": "There is no player with this tag. Check it in the game, under your name.",
+  refused: "The game's API refused our key. The key may have expired, or it is not allowed for the proxy address.",
+  busy: "The game's API is busy. Wait a minute, then try again.",
+  maintenance: "The game is down for maintenance. Try again later.",
+  timeout: "The game's API took too long to answer. Try again.",
+  unavailable: "The game's API cannot be reached right now. Try again later.",
+  unexpected: "The game's API sent something this app does not understand.",
+  offline: "No connection. Check your internet, then try again.",
+} as const;
+export type LiveErrorCode = keyof typeof LIVE_ERRORS;
+export const isErrorCode = (x: unknown): x is LiveErrorCode => typeof x === "string" && Object.hasOwn(LIVE_ERRORS, x);
+
+type Json = Record<string, unknown>;
+const isObject = (x: unknown): x is Json => typeof x === "object" && x !== null && !Array.isArray(x);
+const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
+const text = (x: unknown, fallback = ""): string => (typeof x === "string" ? x.slice(0, 200) : fallback);
+const number = (x: unknown): number => (typeof x === "number" && Number.isFinite(x) ? x : 0);
+const isId = (x: unknown): x is number => Number.isInteger(x) && (x as number) > 0;
+
+function readPlayerCard(x: unknown): ApiPlayerCard[] {
+  if (!isObject(x) || !isId(x.id) || !isId(x.level) || !isId(x.maxLevel)) return [];
+  return [
+    {
+      id: x.id,
+      name: text(x.name, `Card ${x.id}`),
+      level: x.level,
+      maxLevel: x.maxLevel,
+      ...(number(x.evolutionLevel) ? { evolutionLevel: number(x.evolutionLevel) } : {}),
+    },
+  ];
+}
+
+/** Keeps only what the app shows. Returns null when this is not a player. */
+export function readPlayer(x: unknown): ApiPlayer | null {
+  if (!isObject(x) || typeof x.tag !== "string" || typeof x.name !== "string" || !Array.isArray(x.cards)) return null;
+  const arena = isObject(x.arena) ? x.arena : {};
+  return {
+    tag: text(x.tag),
+    name: text(x.name),
+    trophies: number(x.trophies),
+    bestTrophies: number(x.bestTrophies),
+    arena: { name: text(arena.name, "Unknown arena"), rawName: text(arena.rawName) },
+    cards: x.cards.flatMap(readPlayerCard),
+    supportCards: list(x.currentDeckSupportCards ?? x.supportCards).flatMap(readPlayerCard),
+    currentDeck: list(x.currentDeck).flatMap(readPlayerCard),
+  };
+}
+
+function readSide(x: unknown): ApiBattleSide[] {
+  if (!isObject(x)) return [];
+  return [
+    {
+      name: text(x.name, "Unknown player"),
+      crowns: number(x.crowns),
+      ...(typeof x.trophyChange === "number" ? { trophyChange: x.trophyChange } : {}),
+      cards: list(x.cards).flatMap(readPlayerCard),
+    },
+  ];
+}
+
+/** Tags of other players are left out; the app has no use for them. */
+export function readBattles(x: unknown): ApiBattle[] {
+  return list(x).flatMap((b): ApiBattle[] => {
+    // Boat battles have no opponent who plays back, so there is no result to compare.
+    if (!isObject(b) || typeof b.battleTime !== "string" || b.type === "boatBattle") return [];
+    const team = list(b.team).flatMap(readSide);
+    const opponent = list(b.opponent).flatMap(readSide);
+    if (!team.length || !opponent.length) return [];
+    return [{ type: text(b.type), battleTime: text(b.battleTime), team, opponent }];
+  });
+}
+
+export function readCards(x: unknown): ApiCard[] | null {
+  const items = isObject(x) ? list(x.items) : [];
+  const cards = items.flatMap((c): ApiCard[] => {
+    if (!isObject(c) || !isId(c.id) || !isId(c.maxLevel) || typeof c.name !== "string") return [];
+    const icons = isObject(c.iconUrls) ? c.iconUrls : {};
+    const icon = (key: string) => {
+      const url = icons[key];
+      return typeof url === "string" && url.startsWith("https://api-assets.clashroyale.com/") ? { [key]: url } : {};
+    };
+    return [
+      {
+        id: c.id,
+        name: text(c.name),
+        rarity: text(c.rarity, "common"),
+        maxLevel: c.maxLevel,
+        ...(typeof c.elixirCost === "number" ? { elixirCost: c.elixirCost } : {}),
+        ...(typeof c.maxEvolutionLevel === "number" ? { maxEvolutionLevel: c.maxEvolutionLevel } : {}),
+        iconUrls: { ...icon("medium"), ...icon("evolutionMedium"), ...icon("heroMedium") },
+      },
+    ];
+  });
+  return cards.length ? cards : null;
+}
+
+const isMode = (x: unknown): x is ModeStats =>
+  isObject(x) &&
+  typeof x.battles === "number" &&
+  Array.isArray(x.periods) &&
+  x.periods.every(
+    (p) =>
+      isObject(p) &&
+      typeof p.days === "number" &&
+      typeof p.battles === "number" &&
+      Array.isArray(p.cards) &&
+      p.cards.every((c) => Array.isArray(c) && c.length === 3 && c.every((n) => typeof n === "number")),
+  ) &&
+  Array.isArray(x.decks) &&
+  x.decks.every(
+    (d) =>
+      isObject(d) &&
+      Array.isArray(d.cards) &&
+      d.cards.length === 8 &&
+      d.cards.every(isId) &&
+      isObject(d.forms) &&
+      Object.values(d.forms).every((f) => f === "evolution" || f === "hero") &&
+      typeof d.games === "number" &&
+      typeof d.wins === "number",
+  );
+
+export function readStats(x: unknown): StatsFile | null {
+  if (!isObject(x) || x.formatVersion !== 1 || typeof x.updatedAt !== "string" || typeof x.collectingSince !== "string")
+    return null;
+  const modes = x.modes;
+  if (!isObject(modes) || !GAME_MODES.every((m) => isMode(modes[m]))) return null;
+  return x as unknown as StatsFile;
+}
+
+export function readLive(x: unknown): LiveData | null {
+  if (!isObject(x) || typeof x.fetchedAt !== "string") return null;
+  const player = readPlayer(x.player);
+  const cards = readCards({ items: x.cards });
+  return player && cards && { fetchedAt: x.fetchedAt, player, battles: readBattles(x.battles), cards, stats: readStats(x.stats) };
+}
+
+/**
+ * Arena number for the special slots. Only names such as "Arena7" carry it; the
+ * later arenas use other names and have every slot open.
+ */
+export function arenaNumber(rawName: string | undefined): number | undefined {
+  if (rawName === "TrainingCamp") return 0;
+  const match = /^Arena(\d+)$/.exec(rawName ?? "");
+  return match ? Number(match[1]) : undefined;
+}

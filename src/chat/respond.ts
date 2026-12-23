@@ -7,7 +7,7 @@ import type {
   Style,
 } from "../engine/index.ts";
 import { createCardReader } from "./cards.ts";
-import { parseMessage, type Intent, type Lang } from "./parse.ts";
+import { parseMessage, type Intent, type Lang, type ParsedMessage } from "./parse.ts";
 import { TEXT } from "./text.ts";
 
 /** Deck blocks hold cards only; the app always recalculates the numbers. */
@@ -36,8 +36,32 @@ export const EMPTY_CONTEXT: ChatContext = { lang: "en", deck: null, locked: [], 
 export function createRuleChat(engine: Engine, search: Search) {
   const read = createCardReader(engine.catalog);
 
-  return function respond(message: string, context: ChatContext = EMPTY_CONTEXT): Reply {
-    const parsed = parseMessage(message, read, { lang: context.lang, hasDeck: !!context.deck });
+  const bullets = (lines: string[]) => lines.map((l) => `• ${l}`);
+  const change = (from: BuiltDeck, to: BuiltDeck) => ({
+    score: to.metrics.score - from.metrics.score,
+    winFrom: from.metrics.winRate,
+    winTo: to.metrics.winRate,
+  });
+  function swapLines(lang: Lang, from: BuiltDeck, to: BuiltDeck): string[] {
+    const t = TEXT[lang];
+    const changed = engine.explainSwaps(from.deck, to.deck);
+    if (!changed.length) return [t.formsOnly];
+    const lines = bullets(
+      changed.map((s) => {
+        const reasons = [
+          ...(s.addsRole ? [t.adds(s.addsRole)] : []),
+          ...(s.bestAgainst ? [t.helps(s.bestAgainst, s.bestAgainstGain!)] : []),
+        ];
+        return t.swap(engine.cardName(s.out), engine.cardName(s.in), reasons.join(", ") || t.overall);
+      }),
+    );
+    return [t.swapped, ...lines];
+  }
+  const respond = (message: string, context: ChatContext = EMPTY_CONTEXT): Reply =>
+    answer(parseMessage(message, read, { lang: context.lang, hasDeck: !!context.deck }), context);
+
+  /** Also used by the AI chat, which only does the understanding itself. */
+  function answer(parsed: ParsedMessage, context: ChatContext): Reply {
     const { lang, intent } = parsed;
     const t = TEXT[lang];
     const blocks: Block[] = [];
@@ -49,26 +73,7 @@ export function createRuleChat(engine: Engine, search: Search) {
       const all = ids.map(engine.cardName);
       return all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} ${t.and} ${all.at(-1)}`;
     };
-    const bullets = (lines: string[]) => lines.map((l) => `• ${l}`);
-    const change = (from: BuiltDeck, to: BuiltDeck) => ({
-      score: to.metrics.score - from.metrics.score,
-      winFrom: from.metrics.winRate,
-      winTo: to.metrics.winRate,
-    });
-    const swaps = (from: BuiltDeck, to: BuiltDeck) => {
-      const changed = engine.explainSwaps(from.deck, to.deck);
-      if (!changed.length) return [t.formsOnly];
-      const lines = bullets(
-        changed.map((s) => {
-          const reasons = [
-            ...(s.addsRole ? [t.adds(s.addsRole)] : []),
-            ...(s.bestAgainst ? [t.helps(s.bestAgainst, s.bestAgainstGain!)] : []),
-          ];
-          return t.swap(engine.cardName(s.out), engine.cardName(s.in), reasons.join(", ") || t.overall);
-        }),
-      );
-      return [t.swapped, ...lines];
-    };
+    const swaps = (from: BuiltDeck, to: BuiltDeck) => swapLines(lang, from, to);
     const weak = (deck: Deck) => {
       const found = engine.weaknesses(deck);
       return found.length ? [t.weakTitle, ...bullets(found.map(t.weak))] : [t.noWeak];
@@ -127,6 +132,10 @@ export function createRuleChat(engine: Engine, search: Search) {
     if (intent === "build") return build(parsed.cards, parsed.excluded, parsed.style);
 
     const base = context.deck && search.measure(context.deck);
+    if (!base && intent === "question") {
+      say(t.unknown);
+      return done();
+    }
     if (!base) {
       say(t.needDeck);
       return done();
@@ -183,6 +192,7 @@ export function createRuleChat(engine: Engine, search: Search) {
           };
         return done();
       }
+      case "question":
       case "rate": {
         const best = engine.matchups(base.deck).at(-1);
         say(
@@ -214,5 +224,7 @@ export function createRuleChat(engine: Engine, search: Search) {
         return done();
       }
     }
-  };
+  }
+
+  return { respond, answer, read };
 }

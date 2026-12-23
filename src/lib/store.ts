@@ -3,6 +3,8 @@
 import { useSyncExternalStore } from "react";
 import { EMPTY_CONTEXT, type Block, type ChatContext } from "../chat/respond.ts";
 import type { Deck } from "../engine/index.ts";
+import { appFor, type App } from "./app.ts";
+import { isErrorCode, readLive, type LiveData, type LiveErrorCode } from "./live.ts";
 
 export type Message = { from: "me"; text: string } | { from: "app"; blocks: Block[] };
 export interface Chat {
@@ -27,25 +29,24 @@ export type SavedKind = keyof Saved;
 
 export interface AppState {
   version: 1;
-  /** Only the sample player exists until live data is connected. */
-  player: "sample" | null;
-  /** A real tag that was typed in; it never leaves the device. */
-  typedTag: string | null;
+  player: "sample" | "live" | null;
   saved: Saved;
   chat: Chat;
 }
 
 const KEY = "deckmate";
+/** Kept apart, because it is large and can always be fetched again. */
+const LIVE_KEY = "deckmate-live";
 export const EMPTY_CHAT: Chat = { messages: [], context: EMPTY_CONTEXT };
 const EMPTY: AppState = {
   version: 1,
   player: null,
-  typedTag: null,
   saved: { decks: [], ideas: [], chats: [] },
   chat: EMPTY_CHAT,
 };
 
 let state: AppState | null = null;
+let live: LiveData | null = null;
 let saveFailed = false;
 const listeners = new Set<() => void>();
 
@@ -93,10 +94,10 @@ function load(): AppState {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null");
     if (!isObject(raw) || raw.version !== 1) return EMPTY;
+    if (raw.player === "live") live = readLive(JSON.parse(localStorage.getItem(LIVE_KEY) ?? "null"));
     return {
       version: 1,
-      player: raw.player === "sample" ? "sample" : null,
-      typedTag: typeof raw.typedTag === "string" ? raw.typedTag : null,
+      player: raw.player === "sample" ? "sample" : live ? "live" : null,
       saved: readSaved(raw.saved) ?? EMPTY.saved,
       chat: isChat(raw.chat) ? raw.chat : EMPTY_CHAT,
     };
@@ -125,6 +126,75 @@ const subscribe = (listener: () => void) => {
 
 /** null while the page is still loading what is stored on the device. */
 export const useAppState = () => useSyncExternalStore<AppState | null>(subscribe, getState, () => null);
+/** The player on screen; the sample player until a real one is loaded. */
+export function useApp(): App {
+  const player = useAppState()?.player;
+  return appFor(player === "live" ? live : null);
+}
+export const getLive = (): LiveData | null => (getState().player === "live" ? live : null);
+
+export function showLive(data: LiveData) {
+  live = data;
+  update(() => ({ player: "live" }));
+  try {
+    localStorage.setItem(LIVE_KEY, JSON.stringify(data));
+  } catch {
+    // The player still shows; after closing the app it has to be looked up again.
+    localStorage.removeItem(LIVE_KEY);
+  }
+}
+/** Leaves nothing of a real player behind on this device. */
+export function choosePlayer(player: "sample" | null) {
+  live = null;
+  localStorage.removeItem(LIVE_KEY);
+  update(() => ({ player }));
+}
+
+export async function post(path: string, body: unknown): Promise<{ data: unknown } | { error: LiveErrorCode }> {
+  try {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data: unknown = await response.json().catch(() => null);
+    if (response.ok) return { data };
+    const code = isObject(data) ? data.error : null;
+    return { error: isErrorCode(code) ? code : "unavailable" };
+  } catch {
+    return { error: "offline" };
+  }
+}
+
+/** Fetches a player and shows it. Returns what went wrong, or null. */
+export async function lookUp(tag: string): Promise<LiveErrorCode | null> {
+  const before = live;
+  const result = await post("/api/player", { tag });
+  if ("error" in result) return result.error;
+  const data = readLive(result.data);
+  if (!data) return "unexpected";
+  // Someone chose another player while this refresh was under way.
+  if (live !== before) return null;
+  showLive(data);
+  return null;
+}
+/** After this long, a screen that needs recent battles fetches the player again. */
+const STALE_MS = 15 * 60_000;
+export const isStale = (fetchedAt: string) => !(Date.now() - Date.parse(fetchedAt) < STALE_MS);
+/** The app with recent battles. When fetching fails, what is already here still works. */
+export async function freshApp(onFetch: () => void = () => {}): Promise<App> {
+  const shown = getLive();
+  if (shown && isStale(shown.fetchedAt)) {
+    onFetch();
+    await lookUp(shown.player.tag);
+  }
+  return appFor(getLive());
+}
+export async function unlock(pin: string): Promise<LiveErrorCode | null> {
+  const result = await post("/api/unlock", { pin });
+  return "error" in result ? result.error : null;
+}
+
 export const useSaveFailed = () => useSyncExternalStore(subscribe, () => saveFailed, () => false);
 
 const newItem = (name: string): Item => ({

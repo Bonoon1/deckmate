@@ -1,3 +1,4 @@
+import { slotsAreValid } from "./collections.ts";
 import { describe, expect, it } from "vitest";
 import {
   ROLES,
@@ -8,15 +9,13 @@ import {
   createSearch,
   deckLink,
   fitSpecials,
+  formsInSlots,
   formsFromFlag,
   gameLevel,
   openSlots,
-  seededRandom,
-  sharedCards,
   specialsOf,
-  type Collection,
+  type SlotRule,
   type Deck,
-  type OwnedCard,
 } from "../src/engine/index.ts";
 import { sampleEngineData } from "../src/lib/sample.ts";
 import { collection, engine, id, ids, search } from "./helpers.ts";
@@ -26,22 +25,6 @@ const HOG = "Hog Rider, Musketeer, Ice Golem, Ice Spirit, Skeletons, Cannon, Fir
 const plain = (cards: number[]): Deck => ({ cards, forms: {} });
 const codes = (deck: Deck, options = {}) => engine.check(deck, options).map((i) => i.code);
 
-/** Independent, position-based slot check, written separately from the engine. */
-function slotsAreValid(deck: Deck, open = 3): boolean {
-  const queenMerges = deck.forms[id("Archer Queen")] === "evolution";
-  let specials = 0;
-  return deck.cards.every((card, i) => {
-    const form = deck.forms[card];
-    const champion = catalog.get(card)!.rarity === "champion";
-    if (!form && !champion) return true;
-    specials++;
-    if (i >= open) return false;
-    if (queenMerges) return card === id("Archer Queen") ? i === 2 : i < 2 && specials <= 2;
-    if (i === 0) return form === "evolution";
-    if (i === 1) return form === "hero" || (champion && !form);
-    return true;
-  });
-}
 
 describe("levels", () => {
   it.each([
@@ -106,10 +89,23 @@ describe("slots", () => {
     const queen = { id: id("Archer Queen"), kind: "evolution" as const };
     const hero = { id: 1, kind: "hero" as const };
     const evo = { id: 2, kind: "evolution" as const };
-    expect(fitSpecials([queen, hero], SLOT_RULES)?.get(2)).toBe(queen.id);
-    expect(fitSpecials([queen, evo], SLOT_RULES)).not.toBeNull();
+    expect(fitSpecials([queen, hero], SLOT_RULES)).toEqual(new Map([[2, queen.id], [1, hero.id]]));
+    expect(fitSpecials([queen, evo], SLOT_RULES)).toEqual(new Map([[2, queen.id], [1, evo.id]]));
     expect(fitSpecials([queen, hero, evo], SLOT_RULES)).toBeNull();
     expect(fitSpecials([queen], openSlots(5))).toBeNull();
+  });
+
+  it("turns on only the owned forms that are in a slot", () => {
+    const [queen, evo, hero] = [id("Archer Queen"), "evolution" as const, "hero" as const];
+    const forms = (deck: [number, ...("evolution" | "hero")[]][], slots = SLOT_RULES as SlotRule[]) =>
+      formsInSlots(deck.map(([id, ...forms]) => ({ id, forms })), slots);
+    // A real deck: five forms owned, two of them in play.
+    expect(forms([[1, hero], [2, evo], [queen, evo], [4, evo], [5], [6, evo], [7], [8]])).toEqual({ 2: evo, [queen]: evo });
+    expect(forms([[1, evo], [2, hero], [3, evo], [4, evo], [5, hero]])).toEqual({ 1: evo, 2: hero, 3: evo });
+    expect(forms([[1, hero], [2, evo], [3, hero]])).toEqual({ 3: hero });
+    expect(forms([[1, evo], [queen, evo], [3]])).toEqual({ 1: evo });
+    expect(forms([[1, evo], [2, hero], [3, evo]], openSlots(3))).toEqual({ 1: evo });
+    expect(forms([])).toEqual({});
   });
 
   it("orders cards for the slots and keeps all eight", () => {
@@ -209,45 +205,6 @@ describe("search", () => {
     expect(performance.now() - start).toBeLessThan(3000);
     expect(decks.map((d) => d.experimental)).toEqual([false, false, false, true, true]);
     expect(search.recommend().decks).toEqual(decks);
-  });
-
-  it("makes no invalid deck for 200 random collections", { timeout: 300_000 }, () => {
-    const random = seededRandom(42);
-    let total = 0;
-    let short = 0;
-    let large = 0;
-    let largeEmpty = 0;
-    for (let n = 0; n < 200; n++) {
-      const share = 0.1 + 0.9 * random();
-      const owned = new Map<number, OwnedCard>();
-      for (const c of catalog.values())
-        if (random() < share)
-          owned.set(c.id, { id: c.id, level: 9 + Math.floor(random() * 8), forms: c.forms.filter(() => random() < 0.5) });
-      const mine: Collection = owned;
-      const open = [undefined, 1, 4, 7, 12][n % 5];
-      const slots = openSlots(open);
-      const s = createSearch(engine, { collection: mine, slots });
-      const { decks, notes } = s.recommend();
-      if (decks.length < 5) {
-        short++;
-        expect(notes.length).toBeGreaterThan(0);
-      }
-      if (owned.size >= 60 && slots.length === 3) {
-        large++;
-        if (!decks.length) largeEmpty++;
-      }
-      decks.forEach((d, i) => {
-        total++;
-        expect(engine.check(d.deck, { collection: mine, slots })).toEqual([]);
-        expect(slotsAreValid(d.deck, slots.length)).toBe(true);
-        for (const other of decks.slice(i + 1))
-          expect(sharedCards(d.deck.cards, other.deck.cards)).toBeLessThanOrEqual(5);
-      });
-    }
-    console.log(`200 collections: ${total} decks, ${short} collections with fewer than 5, ${largeEmpty}/${large} larger collections with none`);
-    // Small random collections rarely hold a known deck; larger ones must get something.
-    expect(large).toBeGreaterThan(30);
-    expect(largeEmpty).toBe(0);
   });
 
   it("keeps named cards and never returns an excluded card", () => {

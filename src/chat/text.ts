@@ -1,4 +1,5 @@
-import type { Style, Weakness } from "../engine/index.ts";
+import type { DeckMetrics, Style, Weakness } from "../engine/index.ts";
+import type { Advice } from "./ideas.ts";
 import type { Lang } from "./parse.ts";
 
 const num = (x: number, digits = 1) => x.toFixed(digits);
@@ -24,6 +25,13 @@ const STYLE: Record<Lang, Record<Style, string>> = {
   nl: { defensive: "verdedigend", aggressive: "aanvallend", fast: "snel en goedkoop", heavy: "zwaar", air: "lucht", bait: "bait", siege: "siege", control: "control", f2p: "haalbaar zonder te betalen" },
 };
 
+/** The part of the deck figures that a comparison names. */
+type Figures = Pick<DeckMetrics, "winRate" | "cardsWinRate" | "exactGames" | "averageElixir">;
+interface Score {
+  won: number;
+  lost: number;
+  drawn: number;
+}
 interface Change {
   score: number;
   winFrom: number;
@@ -37,6 +45,22 @@ const en = {
   cheaperTitle: "Cheaper version",
   changedTitle: "Updated deck",
   currentTitle: "Your deck",
+  aiTitle: "Gemini's idea",
+  previousTitle: "the previous idea",
+  figures: (from: string, a: Figures, b: Figures) =>
+    `Worked out by the app: predicted win rate ${num(b.winRate)}%, against ${num(a.winRate)}% for "${from}".${
+      a.exactGames && !b.exactGames && a.cardsWinRate !== a.winRate
+        ? ` That is not quite even, because ${a.exactGames} real games with "${from}" are already in the figures and none with this one. By the cards alone it is ${num(b.cardsWinRate)}% against ${num(a.cardsWinRate)}%.`
+        : ""
+    } Average elixir goes from ${num(a.averageElixir, 2)} to ${num(b.averageElixir, 2)}.`,
+  breaks: (codes: readonly Advice[]) => `Watch out: ${codes.map((c) => ({ "anti-air": "fewer than 2 troops or buildings hit air", "no-spell": "there is no damage spell", "no-win-condition": "there is no win condition" })[c]).join(", and ")}.`,
+  alsoTested: "Gemini's other ideas, with their predicted win rate:",
+  tested: (swaps: string, win: number) => `${swaps}: ${num(win)}%`,
+  counted: (games: number, total: Score, decks: readonly (Score & { name: string })[]) =>
+    [`Counted by the app, your last ${games} battles without duels: ${total.won} won, ${total.lost} lost${total.drawn ? `, ${total.drawn} drawn` : ""}.`, ...decks.map((d) => `• ${d.name}: ${d.won} won, ${d.lost} lost`)].join("\n"),
+  greeting: "Hi! Ask me anything about your decks. I can build one around a card, improve yours, tell you why you lose, or explain how to counter something.",
+  offTopic: "I only know about Clash Royale. Ask me about your decks, your battles or a card.",
+  byFigures: "By the figures alone, the app found no better variant within three swaps.",
   worked: (cards: string, based: string | null) =>
     `Here is your idea worked out.${cards ? ` I kept ${cards} in the deck.` : ""}${based ? ` It starts from the known deck ${based}.` : ""}`,
   style: (style: Style) => `I looked for a ${STYLE.en[style]} deck.`,
@@ -46,7 +70,7 @@ const en = {
   weak: (w: Weakness): string => {
     switch (w.code) {
       case "bad-matchup": return `Hard matchup: ${w.matchup}, predicted win rate ${num(w.value!)}%.`;
-      case "few-anti-air": return `Only ${w.value} troops or buildings can hit air.`;
+      case "few-anti-air": return w.value === 1 ? "Only 1 troop or building can hit air." : `Only ${w.value} troops or buildings can hit air.`;
       case "no-building": return "No building to pull building-targeters away from your towers.";
       case "no-small-spell": return "No small spell against swarms.";
       case "no-big-spell": return "No big spell to finish a tower or hit support troops.";
@@ -106,6 +130,22 @@ const nl: typeof en = {
   cheaperTitle: "Goedkopere versie",
   changedTitle: "Aangepast deck",
   currentTitle: "Jouw deck",
+  aiTitle: "Idee van Gemini",
+  previousTitle: "het vorige idee",
+  figures: (from, a, b) =>
+    `Nagerekend door de app: voorspelde win rate ${num(b.winRate)}%, tegen ${num(a.winRate)}% voor "${from}".${
+      a.exactGames && !b.exactGames && a.cardsWinRate !== a.winRate
+        ? ` Dat is niet helemaal eerlijk, want in "${from}" tellen ${a.exactGames} echte potjes mee en van dit deck zijn er nog geen. Alleen op de kaarten gerekend is het ${num(b.cardsWinRate)}% tegen ${num(a.cardsWinRate)}%.`
+        : ""
+    } Het gemiddelde elixir gaat van ${num(a.averageElixir, 2)} naar ${num(b.averageElixir, 2)}.`,
+  breaks: (codes) => `Let op: ${codes.map((c) => ({ "anti-air": "minder dan 2 troepen of gebouwen raken lucht", "no-spell": "er zit geen spell met schade in", "no-win-condition": "er zit geen win condition in" })[c]).join(", en ")}.`,
+  alsoTested: "Andere ideeën van Gemini, met hun voorspelde win rate:",
+  tested: (swaps, win) => `${swaps}: ${num(win)}%`,
+  counted: (games, total, decks) =>
+    [`Geteld door de app, je laatste ${games} potjes zonder duels: ${total.won} gewonnen, ${total.lost} verloren${total.drawn ? `, ${total.drawn} gelijk` : ""}.`, ...decks.map((d) => `• ${d.name}: ${d.won} gewonnen, ${d.lost} verloren`)].join("\n"),
+  greeting: "Hoi! Vraag me alles over je decks. Ik kan er een bouwen rond een kaart, jouw deck verbeteren, kijken waarom je verliest, of uitleggen hoe je iets countert.",
+  offTopic: "Ik weet alleen iets van Clash Royale. Vraag me iets over je decks, je potjes of een kaart.",
+  byFigures: "Puur op de cijfers vond de app binnen drie wissels geen betere variant.",
   worked: (cards, based) =>
     `Hier is je idee uitgewerkt.${cards ? ` ${cards} ${cards.includes(" en ") ? "staan" : "staat"} vast in het deck.` : ""}${based ? ` Het begint bij het bekende deck ${based}.` : ""}`,
   style: (style) => `Ik zocht een deck met de stijl: ${STYLE.nl[style]}.`,
@@ -115,7 +155,7 @@ const nl: typeof en = {
   weak: (w) => {
     switch (w.code) {
       case "bad-matchup": return `Lastige matchup: ${w.matchup}, voorspelde win rate ${num(w.value!)}%.`;
-      case "few-anti-air": return `Maar ${w.value} troepen of gebouwen raken lucht.`;
+      case "few-anti-air": return w.value === 1 ? "Maar 1 troep of gebouw raakt lucht." : `Maar ${w.value} troepen of gebouwen raken lucht.`;
       case "no-building": return "Geen gebouw om aanvallers van gebouwen weg te lokken.";
       case "no-small-spell": return "Geen kleine spell tegen zwermen.";
       case "no-big-spell": return "Geen grote spell om een toren af te maken of steuntroepen te raken.";

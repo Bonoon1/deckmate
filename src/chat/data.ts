@@ -1,0 +1,206 @@
+import { autoName, MAX_GAME_LEVEL, type CardId, type Deck, type GameMode, type Role } from "../engine/index.ts";
+import type { App } from "../lib/app.ts";
+import { MODES as BATTLE_MODES, percent, readTime, whole } from "../lib/format.ts";
+import { TEXT } from "./text.ts";
+
+/** The parts of the app the AI gets to see. Names and tags of players are not among them. */
+export type AppData = Pick<App, "engine" | "collection" | "search" | "slots" | "predictions" | "stats" | "battles">;
+
+const COLLECTED: [GameMode, string][] = [["ranked", "Ranked"], ["ladder", "Trophy Road"]];
+/** Below this a win rate is mostly luck. */
+const MIN_USES = 50;
+/** Below this many battles, how often a card is used says nothing. */
+const MIN_BATTLES = 200;
+const RECENT_BATTLES = 20;
+const HARDEST = 6;
+const EASIEST = 3;
+
+/** Says how far the figures can be trusted. */
+export const sourceNote = ({ predictions }: Pick<App, "predictions">) =>
+  predictions === "estimate"
+    ? "Predicted win rates and scores are early estimates at equal card levels: the average win rate of the cards, corrected by how that exact deck did. They do not know which cards work well together or counter each other."
+    : "Predicted win rates and scores come from a made-up sample model and say nothing about the real game.";
+
+export function deckLine({ engine, collection }: AppData, title: string, deck: Deck): string {
+  const cards = deck.cards.map((id) => {
+    const form = deck.forms[id];
+    return engine.cardName(id) + (form ? ` (${form === "hero" ? "Hero" : "Evolution"})` : "");
+  });
+  const m = engine.metrics(deck, collection);
+  return `Deck "${title}": ${cards.join(", ")}. Predicted win rate ${m.winRate.toFixed(1)}%${m.exactGames ? ` (by its cards alone ${m.cardsWinRate.toFixed(1)}%)` : ""}, score ${m.score.toFixed(1)}, confidence ${m.confidence.toFixed(0)} out of 100, average elixir ${m.averageElixir.toFixed(2)}, cycle ${m.cycle}, attack against defence ${m.attackDefence.toFixed(0)} out of 100, played ${whole(m.exactGames)} times in the collected battles${m.exactGames ? ` and won ${percent(m.exactWins, m.exactGames)}` : ""}.`;
+}
+
+/** The hardest and easiest popular decks. Several decks can have the same name, so each name comes once. */
+export function matchupLines({ engine }: AppData, title: string, deck: Deck): string[] {
+  const seen = new Set<string>();
+  const once = engine.matchups(deck).filter((m) => !seen.has(m.name) && seen.add(m.name));
+  const easiest = once.slice(HARDEST).slice(-EASIEST).reverse();
+  const line = (m: (typeof once)[number], kind: string) =>
+    `${kind} for "${title}": ${m.name} (${m.deck.cards.map(engine.cardName).join(", ")}), predicted win rate ${m.winRate.toFixed(1)}%.`;
+  return [...once.slice(0, HARDEST).map((m) => line(m, "Hard matchup")), ...easiest.map((m) => line(m, "Good matchup"))];
+}
+
+const ago = (time: string, now: number) => {
+  const hours = Math.max(0, Math.round((now - readTime(time).getTime()) / 3_600_000));
+  return Number.isNaN(hours) ? "some time ago" : hours < 1 ? "less than an hour ago" : hours < 48 ? `${hours} hours ago` : `${Math.round(hours / 24)} days ago`;
+};
+
+const MET: [Role, string][] = [["win-condition", "Win conditions"], ["flying", "Flying cards"], ["building", "Buildings"], ["swarm", "Swarms"], ["big-spell", "Big spells"]];
+/** What the opponents that beat a deck had, and what that deck lacks. */
+function lossLines(engine: AppData["engine"], { name, cards, beatenBy }: Played): string[] {
+  if (!beatenBy.length) return [];
+  const met = MET.flatMap(([role, title]) => {
+    const has = (id: CardId) => engine.catalog.get(id)?.roles.includes(role);
+    const times = beatenBy.filter((b) => b.some(has)).length;
+    const seen = [...new Set(beatenBy.flat().filter(has))].map(engine.cardName);
+    return seen.length ? [`${title} in ${times} of ${beatenBy.length} (${seen.join(", ")})`] : [];
+  });
+  const lacks = engine.weaknesses({ cards: [...cards], forms: {} }).filter((w) => w.code !== "bad-matchup" && w.code !== "uncertain");
+  return [
+    `What the opponents had in the ${beatenBy.length} lost with the ${name} deck: ${met.join("; ")}.`,
+    ...lacks.map((w) => `Weak spot of the ${name} deck: ${TEXT.en.weak(w)}`),
+  ];
+}
+
+interface Score {
+  won: number;
+  lost: number;
+  drawn: number;
+}
+interface Played extends Score {
+  name: string;
+  cards: readonly CardId[];
+  /** The cards of the opponents that beat it. */
+  beatenBy: CardId[][];
+}
+
+/** The last battles, counted per deck of the player. Duels have several decks at once and are left out. */
+export function countBattles({ engine, battles }: AppData) {
+  const recent = battles.filter((b) => b.team.length === 1 && b.team[0]!.cards.length === 8 && b.opponent[0]?.cards.length === 8).slice(0, RECENT_BATTLES);
+  const decks = new Map<string, Played>();
+  const nameFor = (cards: readonly CardId[]) => {
+    const name = autoName(cards, engine.catalog);
+    const same = [...decks.values()].filter((d) => d.name.startsWith(name)).length;
+    return same ? `${name} (version ${same + 1})` : name;
+  };
+  const met = new Map<CardId, { won: number; lost: number }>();
+  const total: Score = { won: 0, lost: 0, drawn: 0 };
+  const rows = recent.map(({ type, battleTime, team, opponent }) => {
+    const [mine, theirs] = [team[0]!, opponent[0]!];
+    const result = mine.crowns > theirs.crowns ? "won" : mine.crowns < theirs.crowns ? "lost" : "drawn";
+    const key = mine.cards.map((c) => c.id).toSorted((a, b) => a - b).join();
+    const deck = decks.get(key) ?? { name: nameFor(mine.cards.map((c) => c.id)), cards: mine.cards.map((c) => c.id), won: 0, lost: 0, drawn: 0, beatenBy: [] };
+    decks.set(key, deck);
+    deck[result]++;
+    total[result]++;
+    if (result === "lost") deck.beatenBy.push(theirs.cards.map((c) => c.id));
+    if (result !== "drawn")
+      for (const { id } of theirs.cards) {
+        const count = met.get(id) ?? { won: 0, lost: 0 };
+        count[result]++;
+        met.set(id, count);
+      }
+    return { type, battleTime, result, mine, theirs, deck };
+  });
+  return { games: recent.length, total, decks: [...decks.values()], met, rows };
+}
+
+/** The counted battles as text, so the AI does not have to count. */
+export function battleLines(app: AppData, now = Date.now()): string[] {
+  const { engine } = app;
+  const { games, total, decks, met, rows } = countBattles(app);
+  if (!games) return [];
+  const names = (cards: readonly { id: CardId }[]) => cards.map((c) => engine.cardName(c.id)).join(", ");
+  const lines = rows.map(({ type, battleTime, result, mine, theirs, deck }) => {
+    return `${result === "won" ? "Won" : result === "lost" ? "Lost" : "Draw"} ${mine.crowns}-${theirs.crowns}, ${BATTLE_MODES[type] ?? "Other mode"}, ${ago(battleTime, now)}, with the ${deck.name} deck against ${names(theirs.cards)}.`;
+  });
+  const score = (x: Score) => `${x.won} won, ${x.lost} lost${x.drawn ? `, ${x.drawn} drawn` : ""}`;
+  const often = [...met].filter(([, n]) => n.lost >= 2 && n.lost > n.won).sort(([, a], [, b]) => b.lost - a.lost || a.won - b.won).slice(0, 8);
+  return [
+    `All ${games} together: ${score(total)}${total.won > total.lost ? ", so more won than lost" : total.won < total.lost ? ", so more lost than won" : ""}. In events and tournaments the card levels can differ from the player's own.`,
+    ...decks.flatMap((d) => [
+      `Used the ${d.name} deck: ${d.cards.map(engine.cardName).join(", ")}. In these battles: ${score(d)}.`,
+      ...lossLines(engine, d),
+    ]),
+    ...often.map(([id, n]) => `The opponent had ${engine.cardName(id)} in ${n.lost} lost and ${n.won} won battles.`),
+    ...lines,
+  ];
+}
+
+/** What each card does, whether the player has it, and how it does in the collected battles. */
+export function cardLines({ engine, collection, stats }: AppData, ids: Iterable<CardId>): string[] {
+  const seen = COLLECTED.flatMap(([mode, name]) => {
+    const longest = stats?.modes[mode].periods.reduce((a, b) => (b.days > a.days ? b : a));
+    return longest && longest.battles >= MIN_BATTLES ? [{ name, longest, cards: new Map(longest.cards.map(([id, uses, wins]) => [id, { uses, wins }])) }] : [];
+  });
+  return [...ids].flatMap((id) => {
+    const card = engine.catalog.get(id);
+    if (!card) return [];
+    const level = collection.get(id)?.level;
+    const results = seen.flatMap(({ name, longest, cards }) => {
+      const found = cards.get(id);
+      if (!found?.uses) return [];
+      const won = found.uses >= MIN_USES ? `, ${name} win rate ${percent(found.wins, found.uses)}` : "";
+      return [`${name}: used in ${percent(found.uses, 2 * longest.battles)} of decks${won}`];
+    });
+    return [
+      [
+        `${card.name}: ${card.elixir ?? "variable"} elixir`,
+        TEXT.en.roles(card.roles) || "role unknown",
+        level ? `player has it at level ${level}` : "player does not own it",
+        ...results,
+      ].join("; ") + ".",
+    ];
+  });
+}
+
+/** Which cards of a deck the player still has to unlock or upgrade. */
+function readiness({ engine, collection }: AppData, cards: readonly CardId[]): string {
+  const missing = cards.filter((id) => !collection.has(id)).map(engine.cardName);
+  const low = cards.flatMap((id) => {
+    const level = collection.get(id)?.level;
+    return level && level < MAX_GAME_LEVEL ? [`${engine.cardName(id)} at level ${level}`] : [];
+  });
+  if (!missing.length && !low.length) return `The player has all 8 cards at level ${MAX_GAME_LEVEL}.`;
+  return [...(missing.length ? [`The player does not own ${missing.join(", ")}.`] : []), ...(low.length ? [`Not at level ${MAX_GAME_LEVEL} yet: ${low.join(", ")}.`] : [])].join(" ");
+}
+
+const TO_UPGRADE = 8;
+/** The owned cards below the highest level that good players use most. */
+function upgradeLine({ engine, collection, stats }: AppData): string[] {
+  const longest = stats?.modes.ranked.periods.reduce((a, b) => (b.days > a.days ? b : a));
+  if (!longest || longest.battles < MIN_BATTLES) return [];
+  const below = longest.cards
+    .toSorted(([, a], [, b]) => b - a)
+    .flatMap(([id]) => {
+      const level = collection.get(id)?.level;
+      return level && level < MAX_GAME_LEVEL && engine.catalog.has(id) ? [`${engine.cardName(id)} (level ${level})`] : [];
+    })
+    .slice(0, TO_UPGRADE);
+  return below.length ? [`Often used in Ranked, but not at the highest level yet: ${below.join(", ")}.`] : ["Every card the player owns is at the highest level."];
+}
+
+/** Everything the app knows, as text. Every figure is counted or predicted by the app. */
+export function allData(app: AppData, deck: Deck | null, title: string): string {
+  const { engine, stats } = app;
+  const lines = [sourceNote(app)];
+  if (deck) {
+    lines.push("", "THE DECK BEING DISCUSSED", deckLine(app, title, deck));
+    lines.push(...engine.weaknesses(deck).map((w) => `Weak spot: ${TEXT.en.weak(w)}`), ...matchupLines(app, title, deck));
+  }
+  for (const [mode, name] of COLLECTED) {
+    const found = stats?.modes[mode];
+    if (!found?.decks.length || found.battles < MIN_BATTLES) continue;
+    lines.push("", `POPULAR DECKS IN ${name.toUpperCase()}, from ${whole(found.battles)} battles`);
+    lines.push(
+      ...found.decks.slice(0, 12).map(
+        (d) => `${d.cards.map(engine.cardName).join(", ")}: win rate ${percent(d.wins, d.games)} over ${whole(d.games)} games, used in ${percent(d.games, 2 * found.battles)} of decks. ${readiness(app, d.cards)}`,
+      ),
+    );
+  }
+  const played = battleLines(app);
+  if (played.length) lines.push("", "THE PLAYER'S LAST BATTLES, newest first", ...played);
+  lines.push("", "UPGRADES", ...upgradeLine(app));
+  lines.push("", "ALL CARDS", ...cardLines(app, engine.catalog.keys()));
+  return lines.join("\n");
+}
