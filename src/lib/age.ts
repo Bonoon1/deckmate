@@ -2,7 +2,7 @@ import type { App } from "./app.ts";
 import { dateTime } from "./format.ts";
 
 const DAY = 24 * 3600_000;
-/** From this age on, a warning. Collecting runs twice a day and training right after it. */
+/** From this age on, a warning. Collecting runs four times a day, with training after two of those. */
 export const MAX_AGE = { player: DAY, battles: 3 * DAY, model: 14 * DAY };
 
 /** What is so old that the figures may no longer fit the game. */
