@@ -6,14 +6,9 @@ Engelstalige web-app die decks maakt, beoordeelt en bespreekt. De volledige opdr
 - Repo: https://github.com/Bonoon1/deckmate (openbaar). De GitHub CLI staat niet op de pc; pushen gaat met gewone git.
 - **Fase 1 is af**: akkoord van de eigenaar op 22-12-2026, na een geslaagde controle op een echte iPhone. Gemerged via https://github.com/Bonoon1/deckmate/pull/1.
 - App: https://deckmate-phi.vercel.app (openbaar, bouwt vanaf `main`; `deckmate-bonoon` vraagt een Vercel-login). Elke andere branch krijgt een eigen preview: `deckmate-git-<branch>-bonoon.vercel.app`.
-- **Huidige fase: 2**, op branch `phase-2`. Gebouwd en getest met nagebootste antwoorden; ook getest met de echte key, de tag van de eigenaar en een echte iPhone ("alles ziet er erg goed uit", 22-12-2026):
-  API-koppeling met PIN, `/api/health`, kaartplaatjes, battle log, Meta-scherm, verzamelworkflow.
-- **Nog te doen in fase 2, in deze volgorde:**
-  1. Klaar: de eigenaar bekeek het Meta-scherm en de Gemini-chat op de iPhone ("ziet er al prima en goed uit", 23-12-2026) en wil verder met fase 3.
-  2. Gemini is op 22-12-2026 getest met de echte key en ongeveer 40 Nederlandse vragen; meestal 10 tot 25 s per antwoord. Niet getest: echte Engelse vragen, en deckideeën van Helium met `minimal`.
-  3. PR openen zodat de CI draait, daarna mergen. Het `push`-blok in `collect.yml` is al weg. **Verzamelen op schema draait alleen vanaf `main`**, dus tot de merge komen er geen potjes bij.
-  4. Fase 3 vraagt minstens 20.000 unieke potjes; op 22-12-2026 waren het er 10.607. Begin met een nieuwe sessie: "Lees CLAUDE.md en ga verder met fase 3".
-  - Klaar: keys en PIN staan goed (`/api/health` meldt alles werkend; nooit om een key in de chat vragen), previews vragen een Vercel-login, "Collect battles" slaagde drie keer zonder dubbele potjes (10.607, waarvan 3.726 Trophy Road).
+- **Fase 2 is af**: akkoord van de eigenaar op 23-12-2026, na controle op een echte iPhone. Gemerged via https://github.com/Bonoon1/deckmate/pull/2. API-koppeling met PIN, `/api/health` (nooit om een key in de chat vragen), kaartplaatjes, battle log, Meta-scherm, verzamelworkflow en Gemini-chat.
+  Gemini is getest met ongeveer 40 echte Nederlandse vragen; meestal 10 tot 25 s per antwoord. Niet getest: echte Engelse vragen, en deckideeën van Helium met `minimal`.
+- **Huidige fase: 3**, op branch `phase-3`. Nog niets gebouwd. Nodig: minstens 20.000 unieke potjes; op 22-12-2026 waren het er 10.607. "Collect battles" draait nu vanaf `main`, elke dag om 05:17 en 17:17 UTC. Kijk eerst of dat lukt en hoeveel potjes er zijn. Tot er genoeg zijn, blijft het label "Not enough data" staan.
 - PR openen: geef de eigenaar een vooraf ingevulde GitHub-link, of gebruik Chrome als de eigenaar dat goedvindt. Mergen met gewone git (`--no-ff`), zodat de auteur neutraal blijft.
 
 ## Stack
