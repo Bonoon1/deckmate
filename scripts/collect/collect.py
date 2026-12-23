@@ -1,10 +1,12 @@
 """Collects 1v1 battles and turns them into one battle file and one stats file.
 
+2v2 battles go to a file of their own, so they never touch the 1v1 figures.
+
 Standard library only. The log of the workflow is public, so nothing here may
 print a tag, a name, a key or an address that contains one.
 
 Usage: python scripts/collect/collect.py <folder>
-Reads and writes battles.ndjson.gz and stats.json in that folder.
+Reads and writes battles.ndjson.gz, battles-2v2.ndjson.gz and stats.json in that folder.
 """
 
 import gzip
@@ -24,6 +26,7 @@ from pathlib import Path
 BASE = "https://proxy.royaleapi.dev/v1"
 TOP_PLAYERS = 300
 LADDER_PLAYERS = 200
+DUO_PLAYERS = 200
 REQUESTS_PER_SECOND = 5
 KEEP_DAYS = 30
 PERIODS = (1, 7, 30)
@@ -34,6 +37,7 @@ TIME_FORMAT = "%Y%m%dT%H%M%S"
 # A battle counts as Trophy Road only in the normal ladder mode.
 MODES = {"pathOfLegend": "ranked", "PvP": "ladder"}
 LADDER_MODE = 72000006
+DUO_MODE = "TeamVsTeam"
 
 
 class Stop(Exception):
@@ -151,6 +155,37 @@ def read_battle(battle, secret):
     return {"t": when, "m": mode, "a": a, "b": b}
 
 
+def is_duo(battle):
+    """Four players who brought their own decks. Drafts and tournaments have other rules."""
+    try:
+        return (
+            battle["gameMode"]["name"] == DUO_MODE
+            and battle["deckSelection"] == "collection"
+            and not battle.get("tournamentTag")
+            and len(battle["team"]) == len(battle["opponent"]) == 2
+        )
+    except (KeyError, TypeError):
+        return False
+
+
+def read_duo(battle, secret):
+    """One stored 2v2 battle: a and b are teams of two sides. None for anything else."""
+    if not is_duo(battle):
+        return None
+    try:
+        when = battle["battleTime"][:15]
+        datetime.strptime(when, TIME_FORMAT)
+        teams = [[read_side(side, when[:8], secret) for side in battle[t]] for t in ("team", "opponent")]
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None
+    if any(None in team for team in teams):
+        return None
+    order = lambda side: (deck_key(side), side["p"])  # noqa: E731
+    a, b = sorted((sorted(team, key=order) for team in teams), key=lambda team: [order(side) for side in team])
+    # The event decides the rules, such as a minimum card level, so it is kept.
+    return {"t": when, "m": "2v2", "k": battle.get("type"), "e": battle.get("eventTag"), "a": a, "b": b}
+
+
 def deck_key(side):
     return tuple(sorted(card[0] for card in side["k"]))
 
@@ -159,6 +194,11 @@ def battle_key(battle):
     """The same battle is in the logs of both players. No tags needed to see that."""
     sides = sorted((deck_key(s), s["c"]) for s in (battle["a"], battle["b"]))
     return battle["t"], battle["m"], *sides
+
+
+def duo_key(battle):
+    """The same 2v2 battle can be in four logs."""
+    return battle["t"], *sorted((*map(deck_key, team), team[0]["c"]) for team in (battle["a"], battle["b"]))
 
 
 def load(path):
@@ -177,21 +217,32 @@ def save(path, battles):
     part.replace(path)
 
 
-def merge(old, new, now):
+def merge(old, new, now, key=battle_key):
     first = (now - timedelta(days=KEEP_DAYS)).strftime(TIME_FORMAT)
     last = (now + timedelta(hours=1)).strftime(TIME_FORMAT)
     unique = {}
     for battle in [*old, *new]:
         if first <= battle["t"] <= last:
-            unique.setdefault(battle_key(battle), battle)
-    return sorted(unique.values(), key=lambda b: (b["t"], battle_key(b)))
+            unique.setdefault(key(battle), battle)
+    return sorted(unique.values(), key=lambda b: (b["t"], key(b)))
 
 
 def collect(api, seed, secret):
-    found, failed = [], 0
+    found, duos, failed = [], [], 0
     visited = set()
     queue = [seed] if seed else []
     queued = set(queue)
+    partners = []
+
+    def keep_duos(log):
+        """Keeps the 2v2 battles of one log and queues everyone who played in them."""
+        for battle in filter(is_duo, log):
+            if duo := read_duo(battle, secret):
+                duos.append(duo)
+            for side in [*battle["team"], *battle["opponent"]]:
+                tag = side.get("tag")
+                if tag and tag not in partners and len(partners) < DUO_PLAYERS:
+                    partners.append(tag)
 
     def visit(tag):
         """Keeps the battles of one player and queues their Trophy Road opponents."""
@@ -203,6 +254,7 @@ def collect(api, seed, secret):
             failed += 1
             return
         log = log if isinstance(log, list) else []
+        keep_duos(log)
         found.extend(battle for b in log if (battle := read_battle(b, secret)))
         for battle in log:
             if battle.get("type") != "PvP":
@@ -231,7 +283,22 @@ def collect(api, seed, secret):
         raise Stop("Not one usable battle came back. The stored data stays as it was.")
     if failed > len(visited) / 4:
         raise Stop(f"{failed} of {len(visited)} logs failed. The stored data stays as it was.")
-    return found, len(visited), failed
+
+    # Whoever plays 2v2 leads to others who do. Only their 2v2 battles are kept,
+    # and a problem here never costs the 1v1 battles found above.
+    players = len(visited)
+    try:
+        for tag in partners:
+            if tag not in visited:
+                visited.add(tag)
+                try:
+                    log = api.battle_log(tag)
+                except Skip:
+                    continue
+                keep_duos(log if isinstance(log, list) else [])
+    except Stop as problem:
+        print(f"2v2 stopped early: {problem}")
+    return found, duos, players, failed
 
 
 def iso(when):
@@ -307,12 +374,15 @@ def run(folder, key, seed, now=None, api=None):
     now = now or datetime.now(timezone.utc)
     folder.mkdir(parents=True, exist_ok=True)
     battle_file, stats_file = folder / "battles.ndjson.gz", folder / "stats.json"
-    old = load(battle_file)
+    duo_file = folder / "battles-2v2.ndjson.gz"
+    old, old_duos = load(battle_file), load(duo_file)
     since = first_run(stats_file, bool(old), now)
     api = api or Api(key)
-    found, players, failed = collect(api, seed, key)
+    found, new_duos, players, failed = collect(api, seed, key)
     battles = merge(old, found, now)
+    duos = merge(old_duos, new_duos, now, duo_key)
     save(battle_file, battles)
+    save(duo_file, duos)
     stats_file.write_text(json.dumps(build_stats(battles, now, since), separators=(",", ":")), encoding="utf-8")
     unique = len({battle_key(b) for b in battles})
     counts = Counter(b["m"] for b in battles)
@@ -320,6 +390,7 @@ def run(folder, key, seed, now=None, api=None):
         f"Requests: {api.requests}. Player logs read: {players - failed}, failed: {failed}.",
         f"Battles before: {len(old)}. Found: {len(found)}. Stored now: {len(battles)}, of which unique: {unique}.",
         f"Ranked: {counts['ranked']}. Trophy Road: {counts['ladder']}.",
+        f"2v2 before: {len(old_duos)}. Found: {len(new_duos)}. Stored now: {len(duos)}, by event or not: {dict(Counter(d['k'] for d in duos))}.",
     ]
     if unique != len(battles):
         raise Stop("The stored battles contain duplicates.")
