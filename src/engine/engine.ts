@@ -6,7 +6,7 @@ import {
   type SlotRule,
 } from "../config/deck-rules.ts";
 import { buildCatalog } from "./levels.ts";
-import { compileField, duoEdge, formKey, pairTable, predict } from "./model.ts";
+import { compileField, compileTeams, formKey, pairTable, predict } from "./model.ts";
 import { arrangeDeck, formsInSlots } from "./slots.ts";
 import { checkDeck, countRole } from "./validate.ts";
 import type {
@@ -220,21 +220,11 @@ export function createEngine(data: EngineData) {
     };
   }
 
-  /**
-   * Scores teams of two against these teams, each counting the same. What a deck
-   * adds does not depend on its partner, so a search has to score each deck only once.
-   */
+  /** Scores teams of two against these teams, each counting the same. */
   function teams(rivals: readonly Team[]) {
-    const score = compileField(model, rivals.flat().map((deck) => ({ deck, meta: { name: "", cards: [], games: 1, wins: 0 } })));
-    const edges = rivals.map(([a, b]) => duoEdge(model, a) + duoEdge(model, b));
-    const logit = (p: number) => Math.log(p / (1 - p));
     return {
-      /** Log-odds of one deck against each team. The average of two decks is what they do together. */
-      lead(deck: Deck): Float64Array {
-        const { each } = score(deck);
-        const own = 2 * duoEdge(model, deck);
-        return Float64Array.from(edges, (edge, i) => (logit(each[2 * i]!) + logit(each[2 * i + 1]!)) / 2 + own - edge);
-      },
+      /** Log-odds of one deck against each team, whoever its partner is. The average of two decks is what they do together. */
+      lead: compileTeams(model, rivals),
       /** 0-100, for two decks together. */
       chance(a: Float64Array, b: Float64Array): number {
         let sum = 0;

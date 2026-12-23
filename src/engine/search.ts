@@ -8,7 +8,7 @@ import {
   type SlotRule,
 } from "../config/deck-rules.ts";
 import { sharedCards, type Engine } from "./engine.ts";
-import { preference, type Priorities } from "./preferences.ts";
+import { mostPreference, preference, type Priorities } from "./preferences.ts";
 import type { CardId, Collection, Deck, DeckMetrics, Style } from "./types.ts";
 import { countRole, isValidSet } from "./validate.ts";
 import { shortages, warDecks, type Shortage } from "./war.ts";
@@ -133,17 +133,19 @@ export function createSearch(engine: Engine, player: Player) {
   const never = new Set(player.excluded);
   /** What decks are ordered by: the score, shifted towards what the player finds important. */
   const wish = (metrics: DeckMetrics) => preference(metrics, player.priorities);
+  const mostWish = mostPreference(player.priorities);
   const worth = ({ metrics }: BuiltDeck) => metrics.score + wish(metrics);
   const unwanted = (cards: readonly CardId[], locked?: ReadonlySet<CardId>) =>
     cards.reduce((n, id) => n + (never.has(id) && !locked?.has(id) ? 1 : 0), 0);
 
   /** `keep` holds forms that stay as they are, when the player has them. */
-  const build = (cards: readonly CardId[], keep?: Deck["forms"]): BuiltDeck | null => {
-    const deck = engine.arrange(cards, collection, slots, keep);
-    return deck && { deck, metrics: engine.metrics(deck, collection) };
-  };
+  const arrange = (cards: readonly CardId[], keep?: Deck["forms"]) => engine.arrange(cards, collection, slots, keep);
   /** The numbers of a deck exactly as it is, without choosing other forms. */
   const measure = (deck: Deck): BuiltDeck => ({ deck, metrics: engine.metrics(deck, collection) });
+  const build = (cards: readonly CardId[], keep?: Deck["forms"]): BuiltDeck | null => {
+    const deck = arrange(cards, keep);
+    return deck && measure(deck);
+  };
   const valid = (cards: readonly CardId[], excluded?: ReadonlySet<CardId>) =>
     isValidSet(cards, { catalog, collection, slots, excluded });
 
@@ -178,6 +180,8 @@ export function createSearch(engine: Engine, player: Player) {
       excluded?: ReadonlySet<CardId>;
       maxSwaps?: number;
       value: (built: BuiltDeck) => number | null;
+      /** What `value` can be at most, for skipping the figures of a deck that cannot win anyway. */
+      ceiling?: (deck: Deck) => number;
       allow?: (cards: readonly CardId[]) => boolean;
     },
   ): BuiltDeck | null {
@@ -197,9 +201,11 @@ export function createSearch(engine: Engine, player: Player) {
           if (cards.includes(id)) continue;
           const trial = cards.with(i, id);
           if (!valid(trial, options.excluded) || options.allow?.(trial) === false) continue;
-          const built = build(trial);
-          const value = built && valueOf(built);
-          if (built && value !== null && value > (next?.value ?? best) + 1e-9)
+          const deck = arrange(trial);
+          if (!deck || (options.ceiling && options.ceiling(deck) <= (next?.value ?? best))) continue;
+          const built = measure(deck);
+          const value = valueOf(built);
+          if (value !== null && value > (next?.value ?? best) + 1e-9)
             next = { cards: trial, built, value };
         }
       }
@@ -498,9 +504,9 @@ export function createSearch(engine: Engine, player: Player) {
     }).flat();
     return [...pickDifferent(known, worthPlaying, MAX_SHARED_CARDS, 6), ...own];
   }
-  /** Keeps making the best swap in a deck, by whatever `value` says. Forms that are there may change. */
-  const refine = (built: BuiltDeck, value: (built: BuiltDeck) => number): BuiltDeck | null => {
-    const better = climb(built.deck.cards, { pool: pool(undefined, deckFloor), maxSwaps: 8, value });
+  /** Keeps making the best swap in a deck, by whatever `value` says, which is never above `ceiling`. Forms that are there may change. */
+  const refine = (built: BuiltDeck, value: (built: BuiltDeck) => number, ceiling: (deck: Deck) => number): BuiltDeck | null => {
+    const better = climb(built.deck.cards, { pool: pool(undefined, deckFloor), maxSwaps: 8, value, ceiling });
     return better && value(better) > value(built) ? better : null;
   };
 
@@ -606,7 +612,7 @@ export function createSearch(engine: Engine, player: Player) {
     return best && { card: best.card, scoreChange: best.built.metrics.score - base.metrics.score };
   }
 
-  return { owns: (id: CardId) => collection.has(id), build, measure, pool, tooLow: (id: CardId) => tooLow(id), recommend, buildAround, improve, cheaper, without, bestReplacement, finish, swaps, counter, war, starts, refine, wish, upgrades };
+  return { owns: (id: CardId) => collection.has(id), build, measure, pool, tooLow: (id: CardId) => tooLow(id), recommend, buildAround, improve, cheaper, without, bestReplacement, finish, swaps, counter, war, starts, refine, wish, mostWish, upgrades };
 }
 
 export type Search = ReturnType<typeof createSearch>;

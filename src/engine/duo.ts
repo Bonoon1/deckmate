@@ -58,26 +58,34 @@ const ANSWERS = 2;
 const keyOf = (deck: Deck) => deck.cards.toSorted((a, b) => a - b).join();
 
 export function createTeams(score: TeamScore, catalog: Catalog, sides: readonly [Search, Search]) {
-  const leads = new Map<string, Float64Array>();
-  /** The same decks come up again and again, so each is scored once. The forms are part of a deck. */
-  function lead(deck: Deck): Float64Array {
-    const key = `${deck.cards.join()}|${Object.entries(deck.forms).join()}`;
-    let found = leads.get(key);
-    if (!found) leads.set(key, (found = score.lead(deck)));
-    return found;
-  }
   const measure = (a: BuiltDeck, b: BuiltDeck): BuiltTeam => ({
     decks: [a, b],
-    winRate: score.chance(lead(a.deck), lead(b.deck)),
+    winRate: score.chance(score.lead(a.deck), score.lead(b.deck)),
     broken: brokenRules(a.deck.cards, b.deck.cards, catalog),
   });
-  /** What teams are ordered by: the win rate, less what is uncertain, shifted towards the player's wishes. */
-  function value(a: BuiltDeck, b: BuiltDeck): number {
-    let cost = 0;
-    for (const n of breaches(a.deck.cards, b.deck.cards, catalog).values()) cost += BREACH_COST * n;
-    const apart = ({ metrics }: BuiltDeck, side: Side) => sides[side].wish(metrics) - UNCERTAINTY_PENALTY * (1 - metrics.confidence / 100);
-    return score.chance(lead(a.deck), lead(b.deck)) - cost + (apart(a, 0) + apart(b, 1)) / 2;
+  /** What a deck adds to the value of its team, besides the win rate: what is uncertain, and the player's wishes. */
+  const apart = ({ metrics }: BuiltDeck, side: Side) => sides[side].wish(metrics) - UNCERTAINTY_PENALTY * (1 - metrics.confidence / 100);
+  /**
+   * What teams with this deck on the other side are ordered by: the win rate, less
+   * what is uncertain, shifted towards the player's wishes.
+   */
+  function beside(other: BuiltDeck, side: Side) {
+    const lead = score.lead(other.deck);
+    const extra = apart(other, (1 - side) as Side);
+    const together = (deck: Deck) => {
+      let cost = 0;
+      for (const n of breaches(deck.cards, other.deck.cards, catalog).values()) cost += BREACH_COST * n;
+      return score.chance(score.lead(deck), lead) - cost;
+    };
+    return {
+      value: (built: BuiltDeck) => together(built.deck) + (apart(built, side) + extra) / 2,
+      ceiling: (deck: Deck) => together(deck) + (sides[side].mostWish + extra) / 2,
+    };
   }
+  const improve = (built: BuiltDeck, other: BuiltDeck, side: Side) => {
+    const { value, ceiling } = beside(other, side);
+    return sides[side].refine(built, value, ceiling) ?? built;
+  };
 
   /** The best teams from both collections. A deck that is kept stays exactly as it is, and only the other one is made. */
   function find(kept: KeptDeck | null = null): TeamResult {
@@ -86,7 +94,8 @@ export function createTeams(score: TeamScore, catalog: Catalog, sides: readonly 
     if (!mine.length) return { short: 0 };
     if (!theirs.length) return { short: 1 };
 
-    const pairs = mine.flatMap((a) => theirs.map((b) => ({ a, b, value: value(a, b) }))).sort((x, y) => y.value - x.value);
+    const partners = theirs.map((b) => ({ b, value: beside(b, 0).value }));
+    const pairs = mine.flatMap((a) => partners.map(({ b, value }) => ({ a, b, value: value(a) }))).sort((x, y) => y.value - x.value);
     // Every start uses a deck that no better start has, or they would all end up as the same team.
     const starts: typeof pairs = [];
     for (const pair of pairs)
@@ -97,9 +106,9 @@ export function createTeams(score: TeamScore, catalog: Catalog, sides: readonly 
       let { a, b, value: best } = start;
       for (let pass = 0; pass < PASSES; pass++) {
         const before = best;
-        if (kept?.side !== 0) a = sides[0].refine(a, (built) => value(built, b)) ?? a;
-        if (kept?.side !== 1) b = sides[1].refine(b, (built) => value(a, built)) ?? b;
-        best = value(a, b);
+        if (kept?.side !== 0) a = improve(a, b, 0);
+        if (kept?.side !== 1) b = improve(b, a, 1);
+        best = beside(b, 0).value(a);
         if (best < before + MIN_GAIN) break;
       }
       teams.set(`${keyOf(a.deck)}|${keyOf(b.deck)}`, { team: measure(a, b), value: best });

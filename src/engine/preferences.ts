@@ -19,6 +19,12 @@ const STEPS: Record<PriorityKey, (m: DeckMetrics) => number> = {
   f2p: (m) => m.f2p / 6,
 };
 
+/** What a figure in STEPS can be at most: elixir is never below 0, and the rest runs from 0 to 100. */
+const MOST: Record<PriorityKey, number> = { elixir: 0, cycle: 0, consistency: 100 / 8, confidence: 100 / 8, attackDefence: 0, f2p: 100 / 6 };
+/** No deck gets more points than this from `preference`. */
+export const mostPreference = (priorities: Priorities = {}): number =>
+  PRIORITY_KEYS.reduce((n, key) => n + WEIGHT[priorities[key] ?? "none"] * MOST[key], 0);
+
 /**
  * Extra points for ordering decks by what the player wants. The figures and the
  * score on a deck stay what they are; only the choice between decks shifts.

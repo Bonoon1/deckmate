@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   brokenRules, buildCollection, createSearch, createTeams, DUO_LEVEL, onlyIn, openSlots, predictTeams, sharedCards, TEAM_SHARED_CARDS,
-  type BuiltTeam, type Collection, type Side, type SlotRule, type Team, type TeamResult,
+  type BuiltTeam, type Collection, type Search, type Side, type SlotRule, type Team, type TeamResult,
 } from "../src/engine/index.ts";
 import { appFor } from "../src/lib/app.ts";
 import { findTeams, linkedDeck, measureTeam, partnerDeck, readPartner } from "../src/lib/duo.ts";
@@ -35,7 +35,7 @@ function follows({ decks, broken, winRate }: BuiltTeam, mine: Collection, theirs
   expect(winRate).toBeCloseTo(100 * mean, 6);
 }
 const teamsOf = (mine: { mine: Collection; slots: readonly SlotRule[] }, theirs: { mine: Collection; slots: readonly SlotRule[] }) =>
-  createTeams(score, catalog, [mine, theirs].map((c) => createSearch(engine, { collection: c.mine, slots: c.slots })) as [ReturnType<typeof createSearch>, ReturnType<typeof createSearch>]);
+  createTeams(score, catalog, [mine, theirs].map((c) => createSearch(engine, { collection: c.mine, slots: c.slots })) as [Search, Search]);
 const good = (result: TeamResult) => ("teams" in result ? result.teams : []);
 
 describe("two decks that belong together", () => {
@@ -92,6 +92,18 @@ describe("two decks that belong together", () => {
         expect(team.broken).toEqual([]);
         follows(team, everything, everything);
       }
+    }
+  });
+
+  it("gives the same teams without skipping decks that cannot win, whatever the player finds important", { timeout: 60_000 }, () => {
+    for (const priorities of [undefined, { consistency: "high", f2p: "medium", elixir: "low" }] as const) {
+      const part = (n: number): Collection => new Map([...everything].filter((_, i) => i % n));
+      const [one, two] = [part(3), part(4)];
+      const search = (collection: Collection): Search => createSearch(engine, { collection, priorities });
+      const slow = (side: Search): Search => ({ ...side, refine: (built, value) => side.refine(built, value, () => Infinity) });
+      const found = createTeams(score, catalog, [search(one), search(two)]).find();
+      expect(good(found).length).toBeGreaterThan(0);
+      expect(found).toEqual(createTeams(score, catalog, [slow(search(one)), slow(search(two))]).find());
     }
   });
 
