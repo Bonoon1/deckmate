@@ -1,4 +1,5 @@
 import copy
+import gzip
 import io
 import json
 import sys
@@ -89,6 +90,49 @@ class Reading(unittest.TestCase):
         self.assertEqual(c.battle_key(one), c.battle_key(c.read_battle(b, "other key")))
 
 
+def duo(team, other, minutes=10, **extra):
+    return {**battle(side("#x", 0, 0), side("#y", 0, 0), minutes, "trail"), "gameMode": {"id": 72000051, "name": "TeamVsTeam"}, "eventTag": "#EVENT", "team": team, "opponent": other, **extra}
+
+
+class Duos(unittest.TestCase):
+    def setUp(self):
+        self.a, self.b, self.x, self.y = side("#A", 1, 0), side("#B", 1, 10), side("#X", 0, 20), side("#Y", 0, 30)
+        self.good = duo([self.a, self.b], [self.x, self.y])
+
+    def test_keeps_only_2v2_with_own_decks(self):
+        kept = c.read_duo(self.good, KEY)
+        self.assertEqual((kept["m"], kept["k"], kept["e"]), ("2v2", "trail", "#EVENT"))
+        self.assertEqual([len(kept["a"]), len(kept["b"])], [2, 2])
+        self.assertEqual({s["c"] for s in kept["a"]} | {s["c"] for s in kept["b"]}, {0, 1})
+        self.assertEqual(c.read_duo({**self.good, "type": "clanMate2v2", "eventTag": None}, KEY)["k"], "clanMate2v2")
+        short = copy.deepcopy(self.good)
+        short["team"][1]["cards"].pop()
+        for bad in (
+            {**self.good, "gameMode": {"id": 1, "name": "TeamVsTeam_Touchdown_Draft"}}, {**self.good, "deckSelection": "draft"},
+            {**self.good, "tournamentTag": "#T"}, {**self.good, "team": [self.a]}, {**self.good, "battleTime": "soon"},
+            {**self.good, "gameMode": None}, short, {}, battle(side("#A", 1, 0), side("#B", 0, 20)),
+        ):
+            self.assertIsNone(c.read_duo(bad, KEY))
+        # And the other way round: 2v2 never ends up among the 1v1 battles.
+        self.assertIsNone(c.read_battle(self.good, KEY))
+
+    def test_same_battle_from_all_four_logs(self):
+        seen = [duo(*teams) for teams in (
+            ([self.a, self.b], [self.x, self.y]), ([self.b, self.a], [self.y, self.x]),
+            ([self.x, self.y], [self.a, self.b]), ([self.y, self.x], [self.a, self.b]),
+        )]
+        read = [c.read_duo(b, KEY) for b in seen]
+        self.assertTrue(all(r == read[0] for r in read))
+        self.assertEqual(len(c.merge([], read, NOW, c.duo_key)), 1)
+        # Other partners with the same four decks make another battle.
+        self.assertEqual(len(c.merge([], [read[0], c.read_duo(duo([self.a, self.x], [self.b, self.y]), KEY)], NOW, c.duo_key)), 2)
+
+    def test_no_names_or_tags(self):
+        text = json.dumps(c.read_duo(duo([side("#SECRET1", 1, 0), self.b], [self.x, side("#SECRET2", 0, 30)]), KEY))
+        self.assertNotIn("SECRET", text)
+        self.assertNotIn("Name of", text)
+
+
 class Requests(unittest.TestCase):
     def test_slows_down_after_429(self):
         api = FakeApi({}, ["#A"], [429, 429, 200])
@@ -146,6 +190,40 @@ class Runs(unittest.TestCase):
         logs = {"#A": [self.shared, first], "#B": [], "#SEED": [self.shared], "#X": [flipped(first), second], "#Y": [flipped(second), third], "#Z": []}
         self.go(logs=logs)
         self.assertEqual(sum(b["m"] == "ladder" for b in c.load(self.folder / "battles.ndjson.gz")), 3)
+
+    def test_2v2_leads_to_partners_and_stays_apart(self):
+        first = duo([side("#A", 1, 0), side("#P", 1, 10)], [side("#Q", 0, 20), side("#R", 0, 30)])
+        second = duo([side("#P", 0, 10), side("#Q", 0, 20)], [side("#S", 2, 0), side("#T", 2, 30)], 20)
+        private = battle(side("#P", 1, 10), side("#Z", 0, 30), 15)
+        logs = {**self.logs, "#A": [self.shared, first], "#P": [first, second, private], "#Q": [first, second]}
+        self.go()
+        before = {p.name: p.read_bytes() for p in self.folder.iterdir() if "2v2" not in p.name}
+        lines = self.go(logs=logs)
+        duos = c.load(self.folder / "battles-2v2.ndjson.gz")
+        self.assertEqual(len(duos), 2)
+        self.assertIn("Stored now: 2", lines[-1])
+        # The 1v1 battles and figures are what they were without 2v2.
+        self.assertEqual(c.load(self.folder / "battles.ndjson.gz"), self.unzip(before["battles.ndjson.gz"]))
+        self.assertEqual((self.folder / "stats.json").read_bytes(), before["stats.json"])
+        # A second run keeps them once, and they leave after the same number of days.
+        self.go(logs=logs)
+        self.assertEqual(c.load(self.folder / "battles-2v2.ndjson.gz"), duos)
+        self.assertEqual(c.merge(duos, [], NOW + timedelta(days=c.KEEP_DAYS + 1), c.duo_key), [])
+
+    @staticmethod
+    def unzip(data):
+        return [json.loads(line) for line in gzip.decompress(data).decode().splitlines()]
+
+    def test_trouble_during_2v2_keeps_the_1v1_battles(self):
+        first = duo([side("#A", 1, 0), side("#P", 1, 10)], [side("#Q", 0, 20), side("#R", 0, 30)])
+        logs = {**self.logs, "#A": [self.shared, first]}
+        # The ranking and the six logs work; after that the game goes down.
+        with redirect_stdout(io.StringIO()) as out:
+            self.go(logs=logs, statuses=[200] * 7 + [503])
+        self.assertIn("2v2 stopped early", out.getvalue())
+        self.assertNotIn("#", out.getvalue())
+        self.assertEqual(len(c.load(self.folder / "battles.ndjson.gz")), 5)
+        self.assertEqual(len(c.load(self.folder / "battles-2v2.ndjson.gz")), 1)
 
     def test_old_battles_leave(self):
         self.go()

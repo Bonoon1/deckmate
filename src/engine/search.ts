@@ -202,7 +202,7 @@ export function createSearch(engine: Engine, player: Player) {
     take(good.filter((d) => !d.low));
     if (decks.length < ENOUGH_DECKS)
       notes.push(
-        `Only ${decks.length} known ${decks.length === 1 ? "deck fits" : "decks fit"} your collection. Known decks need cards you own that are not far behind your best cards in level, a predicted win rate of at least ${MIN_WIN_RATE}%, and at least 3 different cards.`,
+        `${["No known decks fit", "Only 1 known deck fits"][decks.length] ?? `Only ${decks.length} known decks fit`} your collection. Known decks need cards you own that are not far behind your best cards in level, a predicted win rate of at least ${MIN_WIN_RATE}%, and at least 3 different cards.`,
       );
 
     const from = pool(excluded, deckFloor);

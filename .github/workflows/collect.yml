@@ -44,14 +44,16 @@ jobs:
             exit 0
           fi
           names=$(gh release view data --json assets --jq '.assets[].name')
-          if grep -qx battles.ndjson.gz <<< "$names"; then
-            gh release download data --dir collected --pattern battles.ndjson.gz
-            cp collected/battles.ndjson.gz battles-previous.ndjson.gz
-          elif grep -qx battles-previous.ndjson.gz <<< "$names"; then
-            # The last upload broke off halfway.
-            gh release download data --pattern battles-previous.ndjson.gz
-            cp battles-previous.ndjson.gz collected/battles.ndjson.gz
-          fi
+          for file in battles battles-2v2; do
+            if grep -qx "$file.ndjson.gz" <<< "$names"; then
+              gh release download data --dir collected --pattern "$file.ndjson.gz"
+              cp "collected/$file.ndjson.gz" "$file-previous.ndjson.gz"
+            elif grep -qx "$file-previous.ndjson.gz" <<< "$names"; then
+              # The last upload broke off halfway.
+              gh release download data --pattern "$file-previous.ndjson.gz"
+              cp "$file-previous.ndjson.gz" "collected/$file.ndjson.gz"
+            fi
+          done
           if grep -qx stats.json <<< "$names"; then
             gh release download data --dir collected --pattern stats.json
           fi
@@ -65,8 +67,10 @@ jobs:
       - name: Store the battles
         if: steps.key.outputs.ready
         run: |
-          if [ -f battles-previous.ndjson.gz ]; then gh release upload data battles-previous.ndjson.gz --clobber; fi
-          gh release upload data collected/battles.ndjson.gz --clobber
+          for file in battles battles-2v2; do
+            if [ -f "$file-previous.ndjson.gz" ]; then gh release upload data "$file-previous.ndjson.gz" --clobber; fi
+            gh release upload data "collected/$file.ndjson.gz" --clobber
+          done
           gh release upload data collected/stats.json --clobber
 
   # Apart from collecting, so a problem here never costs any battles.
