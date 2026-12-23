@@ -4,7 +4,7 @@ import { plainText, problemWith, readChoice, soundPart, wronglyCheaper } from ".
 import { allData, battleLines, cardLines, deckLine, matchupLines } from "../src/chat/data.ts";
 import { readIdeas, testIdeas, type Idea } from "../src/chat/ideas.ts";
 import { TEXT } from "../src/chat/text.ts";
-import { createSearch, type Deck } from "../src/engine/index.ts";
+import { buildCollection, createSearch, type Deck } from "../src/engine/index.ts";
 import { EMPTY_CONTEXT, type Reply } from "../src/chat/respond.ts";
 import { appFor, currentDeck } from "../src/lib/app.ts";
 import { askAi, type Post } from "../src/lib/ask.ts";
@@ -188,6 +188,20 @@ describe("card levels", () => {
     expect(search.pool()).not.toContain(fireball);
     const found = [...search.recommend().decks, search.improve(base), search.cheaper(base), search.without(base, ids("Golden Knight")), search.buildAround({ locked: ids("Hog Rider") })];
     for (const x of found) if (x && "deck" in x) expect(x.deck.cards).not.toContain(fireball);
+  });
+  it.each([...app.engine.catalog.values()].map((c) => [c.name, c] as const))("count for every card: %s", (_, card) => {
+    // Straight from the shape of the API, where every rarity counts its levels from another start.
+    const cards = [...app.engine.catalog.values()].map((c) => {
+      const maxLevel = { common: 16, rare: 14, epic: 11, legendary: 8, champion: 6 }[c.rarity];
+      return { id: c.id, name: c.name, maxLevel, level: (c.id === card.id ? 11 : 15) + maxLevel - 16 };
+    });
+    const own = createSearch(app.engine, { collection: buildCollection(cards), slots: app.slots });
+    expect(cards.filter((c) => own.tooLow(c.id)).map((c) => c.id)).toEqual([card.id]);
+    expect(own.pool()).not.toContain(card.id);
+    const from = own.measure({ cards: ids("Hog Rider, Tesla, Knight, Musketeer, Bats, The Log, Skeletons, Ice Golem"), forms: {} });
+    if (from.deck.cards.includes(card.id)) return;
+    const every = from.deck.cards.map((out) => ({ remove: [out], add: [card.id], explanation: "" }));
+    expect(testIdeas({ ...app, search: own, collection: buildCollection(cards) }, from, every, options)).toEqual([]);
   });
   it("still show a low card that the player asks for", () => {
     expect(testIdeas(weak, base, swap, { ...options, named: [fireball] })).toHaveLength(1);
