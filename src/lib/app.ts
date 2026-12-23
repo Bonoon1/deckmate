@@ -55,7 +55,7 @@ function build(live: LiveData | null): App {
       metaDecks: metaDecksFrom(estimate, engine.catalog),
     });
   const collection = buildCollection(player.cards);
-  // The sample player shows every slot; a real one depends on the arena.
+  // The stand-in shows every slot; a real one depends on the arena.
   const slots = openSlots(live ? arenaNumber(player.arena.rawName) : undefined);
   const search = createSearch(engine, { collection, slots });
   return {

@@ -29,7 +29,7 @@ export type SavedKind = keyof Saved;
 
 export interface AppState {
   version: 1;
-  player: "sample" | "live" | null;
+  player: "live" | null;
   saved: Saved;
   chat: Chat;
 }
@@ -97,7 +97,7 @@ function load(): AppState {
     if (raw.player === "live") live = readLive(JSON.parse(localStorage.getItem(LIVE_KEY) ?? "null"));
     return {
       version: 1,
-      player: raw.player === "sample" ? "sample" : live ? "live" : null,
+      player: live ? "live" : null,
       saved: readSaved(raw.saved) ?? EMPTY.saved,
       chat: isChat(raw.chat) ? raw.chat : EMPTY_CHAT,
     };
@@ -126,7 +126,7 @@ const subscribe = (listener: () => void) => {
 
 /** null while the page is still loading what is stored on the device. */
 export const useAppState = () => useSyncExternalStore<AppState | null>(subscribe, getState, () => null);
-/** The player on screen; the sample player until a real one is loaded. */
+/** The player on screen. Without one, screens ask for a tag and must not show this made-up stand-in. */
 export function useApp(): App {
   const player = useAppState()?.player;
   return appFor(player === "live" ? live : null);
@@ -142,12 +142,6 @@ export function showLive(data: LiveData) {
     // The player still shows; after closing the app it has to be looked up again.
     localStorage.removeItem(LIVE_KEY);
   }
-}
-/** Leaves nothing of a real player behind on this device. */
-export function choosePlayer(player: "sample" | null) {
-  live = null;
-  localStorage.removeItem(LIVE_KEY);
-  update(() => ({ player }));
 }
 
 export async function post(path: string, body: unknown): Promise<{ data: unknown } | { error: LiveErrorCode }> {

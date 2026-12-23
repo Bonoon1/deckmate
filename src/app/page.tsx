@@ -11,10 +11,17 @@ import { currentDeck, playedDeck } from "@/lib/app";
 import { MODES, readTime, whole } from "@/lib/format";
 import { LIVE_ERRORS, type LiveErrorCode } from "@/lib/live";
 import type { ApiBattle, ApiBattleSide } from "@/lib/sample";
-import { choosePlayer, isStale, lookUp, unlock, useApp, useAppState } from "@/lib/store";
+import { isStale, lookUp, unlock, useApp, useAppState } from "@/lib/store";
 import { parseTag } from "@/lib/tag";
 
-function TagForm() {
+function TagForm({
+  intro = "Enter your player tag to see your cards and get decks you can play. You find it under your name in the game.",
+  onDone,
+}: {
+  intro?: string;
+  /** Closes the form; without it there is no player to go back to. */
+  onDone?: () => void;
+}) {
   const [tag, setTag] = useState("");
   const [pin, setPin] = useState("");
   const [askPin, setAskPin] = useState(false);
@@ -29,6 +36,7 @@ function TagForm() {
     const problem = await lookUp(parsed);
     if (problem === "locked" && !askPin) return setAskPin(true);
     setError(problem);
+    if (!problem) onDone?.();
   };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,7 +51,7 @@ function TagForm() {
 
   return (
     <form className="tag-form" onSubmit={submit}>
-      <p>Enter your player tag to see your cards and get decks you can play. You find it under your name in the game.</p>
+      <p>{intro}</p>
       <label htmlFor="tag">Player tag</label>
       <input
         id="tag"
@@ -87,9 +95,11 @@ function TagForm() {
       <button className="button primary" type="submit" disabled={busy || (askPin && !pin)}>
         {busy ? "Looking up…" : "Look up player"}
       </button>
-      <button className="button" type="button" onClick={() => choosePlayer("sample")}>
-        Use the sample player
-      </button>
+      {onDone && (
+        <button className="button" type="button" onClick={onDone}>
+          Cancel
+        </button>
+      )}
     </form>
   );
 }
@@ -175,6 +185,7 @@ function Profile() {
   const app = useApp();
   const { player, collection, engine, battles } = app;
   const [all, setAll] = useState(false);
+  const [changing, setChanging] = useState(false);
   const cards = [...collection.values()].sort(
     (a, b) => b.level - a.level || engine.cardName(a.id).localeCompare(engine.cardName(b.id)),
   );
@@ -182,7 +193,16 @@ function Profile() {
   const tower = player.supportCards[0]?.name;
   return (
     <>
-      {app.live && app.fetchedAt && <Refresh tag={player.tag} fetchedAt={app.fetchedAt} />}
+      {app.fetchedAt && <Refresh key={player.tag} tag={player.tag} fetchedAt={app.fetchedAt} />}
+      {changing ? (
+        <section className="own-tag">
+          <TagForm intro="Enter another player tag. It replaces the player you see now." onDone={() => setChanging(false)} />
+        </section>
+      ) : (
+        <button className="button small change" type="button" onClick={() => setChanging(true)}>
+          Change player
+        </button>
+      )}
       <dl className="profile">
         <div>
           <dt>Trophies</dt>
@@ -235,9 +255,6 @@ function Profile() {
           <p className="note">No recent battles. The game only keeps the last few dozen.</p>
         )}
       </section>
-      <button className="button wide" type="button" onClick={() => choosePlayer(null)}>
-        Change player
-      </button>
     </>
   );
 }

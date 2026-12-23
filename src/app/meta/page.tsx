@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import { DeckCard } from "@/components/DeckCard";
-import { Page } from "@/components/Shell";
+import { NeedPlayer, Page } from "@/components/Shell";
 import { When } from "@/components/When";
 import type { DeckStat, GameMode, ModeStats, PeriodStats } from "@/engine";
 import { deckName } from "@/lib/app";
 import { percent, whole } from "@/lib/format";
-import { useApp } from "@/lib/store";
+import { useApp, useAppState } from "@/lib/store";
 
 const MODES: [GameMode, string][] = [["ranked", "Ranked"], ["ladder", "Trophy Road"]];
 const SORTS: ["use" | "win", string][] = [["use", "Most used"], ["win", "Win rate"]];
@@ -130,16 +130,18 @@ function Mode({ stats }: { stats: ModeStats }) {
 }
 
 export default function MetaPage() {
+  const state = useAppState();
   const { stats } = useApp();
   const [mode, setMode] = useState<GameMode>("ranked");
   return (
     <Page title="Meta">
-      {stats ? (
+      {!state ? null : !state.player ? (
+        <NeedPlayer reason="The collected battles open together with your player." />
+      ) : stats ? (
         <>
           <p>
-            {stats.sample
-              ? "This is what the screen looks like with collected battles. Every number here is made up."
-              : "These are counts of real battles, but only the ones this app collected: top players and their opponents in Ranked, and a chain of opponents on Trophy Road."}
+            These are counts of real battles, but only the ones this app collected: top players and their opponents in
+            Ranked, and a chain of opponents on Trophy Road.
           </p>
           <Choice label="Game mode" value={mode} options={MODES} onChange={setMode} />
           <Mode key={mode} stats={stats.modes[mode]} />
