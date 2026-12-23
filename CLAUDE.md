@@ -9,9 +9,10 @@ Engelstalige web-app die decks maakt, beoordeelt en bespreekt. De volledige opdr
 - **Huidige fase: 2**, op branch `phase-2`. Gebouwd en getest met nagebootste antwoorden; ook getest met de echte key, de tag van de eigenaar en een echte iPhone ("alles ziet er erg goed uit", 22-12-2026):
   API-koppeling met PIN, `/api/health`, kaartplaatjes, battle log, Meta-scherm, verzamelworkflow.
 - **Nog te doen in fase 2, in deze volgorde:**
-  1. **Eigenaar kijkt op de iPhone** naar het Meta-scherm: elk populair deck toont nu meteen alle 8 kaarten (`DeckCard` met `folded`); cijfers en knoppen openen met een tik. Gemeten met de nagemaakte API: 16 plaatjes bij openen, 51 na helemaal scrollen. Een echt plaatje is ongeveer 160 KB.
-  2. **Eigenaar probeert de Gemini-chat** op de iPhone (gratis Gemini, alleen achter de PIN). Op 22-12-2026 getest met de echte key en ongeveer 40 Nederlandse vragen; 12 tot 24 s per antwoord. Engels is niet met echte vragen getest. Helium zonder nadenken gaf één keer een heel goed antwoord in 2 s; daarna was de daglimiet op, dus deckideeën in die stand zijn nog niet gezien.
-  3. PR openen zodat de CI draait. Bij het mergen het `push`-blok in `collect.yml` weghalen. Mergen pas na "akkoord" van de eigenaar.
+  1. Klaar: de eigenaar bekeek het Meta-scherm en de Gemini-chat op de iPhone ("ziet er al prima en goed uit", 23-12-2026) en wil verder met fase 3.
+  2. Gemini is op 22-12-2026 getest met de echte key en ongeveer 40 Nederlandse vragen; meestal 10 tot 25 s per antwoord. Niet getest: echte Engelse vragen, en deckideeën van Helium met `minimal`.
+  3. PR openen zodat de CI draait, daarna mergen. Het `push`-blok in `collect.yml` is al weg. **Verzamelen op schema draait alleen vanaf `main`**, dus tot de merge komen er geen potjes bij.
+  4. Fase 3 vraagt minstens 20.000 unieke potjes; op 22-12-2026 waren het er 10.607. Begin met een nieuwe sessie: "Lees CLAUDE.md en ga verder met fase 3".
   - Klaar: keys en PIN staan goed (`/api/health` meldt alles werkend; nooit om een key in de chat vragen), previews vragen een Vercel-login, "Collect battles" slaagde drie keer zonder dubbele potjes (10.607, waarvan 3.726 Trophy Road).
 - PR openen: geef de eigenaar een vooraf ingevulde GitHub-link, of gebruik Chrome als de eigenaar dat goedvindt. Mergen met gewone git (`--no-ff`), zodat de auteur neutraal blijft.
 
