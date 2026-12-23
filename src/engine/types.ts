@@ -89,6 +89,8 @@ export interface ModelMember {
   pairs?: Weights;
   /** "lowId-highId", low in deck A and high in deck B; reversed = negated */
   matchups?: Weights;
+  /** Log-odds for a deck in which no two cards are normally played together. */
+  unusual?: number;
 }
 
 export interface ModelFile {
@@ -106,18 +108,61 @@ export interface ModelFile {
    * estimate from this many games, and more after that.
    */
   deckPriorGames?: number;
+  /** From this many uses in training, two cards are a normal pair. */
+  pairGames?: number;
   /** How often a card or pair was seen in training. */
   support: { cards: Weights; pairs: Weights };
-  /** null until the model has been tested on unseen games. */
-  evaluation: null | {
-    accuracy: number;
-    baselineAccuracy: number;
-    unseenDeckAccuracy: number | null;
-    testGames: number;
-    testFrom: string;
-    testTo: string;
-    calibration: { predicted: number; actual: number; games: number }[];
-  };
+  /** No battle from this moment on was used for training. Missing for made-up models. */
+  trainedTo?: string;
+  /** null for a model that was never tested on unseen games. */
+  evaluation: Evaluation | null;
+}
+
+interface PartResult {
+  games: number;
+  /** 0-1; null without games. */
+  accuracy: number | null;
+}
+/** How a model did on the newest battles, which it was not trained on. All shares are 0-1. */
+export interface Evaluation {
+  /** How often the favourite won. */
+  accuracy: number;
+  /** The same for the average win rate of the cards. */
+  baselineAccuracy: number;
+  /** Lower is better; always guessing 50% gives 0.6931. */
+  logLoss: number;
+  baselineLogLoss: number;
+  trainGames: number;
+  testGames: number;
+  testFrom: string;
+  testTo: string;
+  /** Battles with at least one deck that was not in the training battles. */
+  unseenDecks: PartResult;
+  modes: Record<"ranked" | "ladder", PartResult>;
+  /** Seen from the favourite: the predicted chance against how often it really won. */
+  calibration: { predicted: number; actual: number; games: number }[];
+}
+
+/** Why the newest model did not go live. */
+export const TRAINING_REASONS = [
+  "not-enough-data",
+  "not-better-than-guessing",
+  "not-better-than-simple",
+  "worse-than-live",
+  "too-good",
+] as const;
+/** What the last training run found. Made by scripts/train/train.py. */
+export interface TrainingReport {
+  formatVersion: 1;
+  checkedAt: string;
+  battles: number;
+  /** Battles needed before a model may go live. */
+  needed: number;
+  /** Whether any trained model is live, this one or an earlier one. */
+  live: boolean;
+  /** null when this model went live. */
+  reason: (typeof TRAINING_REASONS)[number] | null;
+  evaluation: Evaluation | null;
 }
 
 export type IssueCode =

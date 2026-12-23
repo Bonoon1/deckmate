@@ -13,6 +13,8 @@ jobs:
   collect:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      ready: ${{ steps.key.outputs.ready }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -66,3 +68,40 @@ jobs:
           if [ -f battles-previous.ndjson.gz ]; then gh release upload data battles-previous.ndjson.gz --clobber; fi
           gh release upload data collected/battles.ndjson.gz --clobber
           gh release upload data collected/stats.json --clobber
+
+  # Apart from collecting, so a problem here never costs any battles.
+  train:
+    needs: collect
+    if: needs.collect.outputs.ready
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: scripts/train/requirements.txt
+      - run: pip install -r scripts/train/requirements.txt
+      - name: Get the battles and the live model
+        run: |
+          gh release download data --dir collected --pattern battles.ndjson.gz
+          names=$(gh release view data --json assets --jq '.assets[].name')
+          if grep -qx model.json <<< "$names"; then
+            gh release download data --dir collected --pattern model.json
+          elif grep -qx model-previous.json <<< "$names"; then
+            # The last upload broke off halfway.
+            gh release download data --dir collected --pattern model-previous.json
+            mv collected/model-previous.json collected/model.json
+          fi
+      - name: Train and test
+        run: python scripts/train/train.py collected | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - name: Store the report, and the model when it may go live
+        run: |
+          if [ -f collected/model-previous.json ]; then gh release upload data collected/model-previous.json --clobber; fi
+          if [ -f collected/model.json ]; then gh release upload data collected/model.json --clobber; fi
+          gh release upload data collected/training.json --clobber

@@ -27,6 +27,9 @@ const STYLE: Record<Lang, Record<Style, string>> = {
 
 /** The part of the deck figures that a comparison names. */
 type Figures = Pick<DeckMetrics, "winRate" | "cardsWinRate" | "exactGames" | "averageElixir">;
+/** "stays 3.13" when nothing changes that a reader can see. */
+const elixir = (a: Figures, b: Figures, stays = "stays") =>
+  num(a.averageElixir, 2) === num(b.averageElixir, 2) ? `${stays} ${num(b.averageElixir, 2)}` : null;
 interface Score {
   won: number;
   lost: number;
@@ -52,7 +55,7 @@ const en = {
       a.exactGames && !b.exactGames && a.cardsWinRate !== a.winRate
         ? ` That is not quite even, because ${a.exactGames} real games with "${from}" are already in the figures and none with this one. By the cards alone it is ${num(b.cardsWinRate)}% against ${num(a.cardsWinRate)}%.`
         : ""
-    } Average elixir goes from ${num(a.averageElixir, 2)} to ${num(b.averageElixir, 2)}.`,
+    } Average elixir ${elixir(a, b) ?? `goes from ${num(a.averageElixir, 2)} to ${num(b.averageElixir, 2)}`}.`,
   breaks: (codes: readonly Advice[]) => `Watch out: ${codes.map((c) => ({ "anti-air": "fewer than 2 troops or buildings hit air", "no-spell": "there is no damage spell", "no-win-condition": "there is no win condition" })[c]).join(", and ")}.`,
   alsoTested: "Gemini's other ideas, with their predicted win rate:",
   tested: (swaps: string, win: number) => `${swaps}: ${num(win)}%`,
@@ -137,7 +140,7 @@ const nl: typeof en = {
       a.exactGames && !b.exactGames && a.cardsWinRate !== a.winRate
         ? ` Dat is niet helemaal eerlijk, want in "${from}" tellen ${a.exactGames} echte potjes mee en van dit deck zijn er nog geen. Alleen op de kaarten gerekend is het ${num(b.cardsWinRate)}% tegen ${num(a.cardsWinRate)}%.`
         : ""
-    } Het gemiddelde elixir gaat van ${num(a.averageElixir, 2)} naar ${num(b.averageElixir, 2)}.`,
+    } Het gemiddelde elixir ${elixir(a, b, "blijft") ?? `gaat van ${num(a.averageElixir, 2)} naar ${num(b.averageElixir, 2)}`}.`,
   breaks: (codes) => `Let op: ${codes.map((c) => ({ "anti-air": "minder dan 2 troepen of gebouwen raken lucht", "no-spell": "er zit geen spell met schade in", "no-win-condition": "er zit geen win condition in" })[c]).join(", en ")}.`,
   alsoTested: "Andere ideeën van Gemini, met hun voorspelde win rate:",
   tested: (swaps, win) => `${swaps}: ${num(win)}%`,

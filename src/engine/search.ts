@@ -25,11 +25,12 @@ export interface Suggestion extends BuiltDeck {
   experimental: boolean;
 }
 
-/** Cards this many levels under the player's best cards are not suggested. */
+/** Cards more than this many levels under the average of the player's best 8 are too weak to suggest. */
 const LEVEL_GAP = 3;
-/** With fewer cards than this, low-level cards are allowed again. */
+/** For a whole deck there must be this much to choose from, so then the best of the lower cards join. */
 const MIN_POOL = 45;
 const MIN_WIN_RATE = 47;
+const ENOUGH_DECKS = 3;
 /** Smaller differences are noise, so they are not called an improvement. */
 export const MIN_GAIN = 0.3;
 
@@ -96,16 +97,23 @@ export function createSearch(engine: Engine, player: Player) {
   const valid = (cards: readonly CardId[], excluded?: ReadonlySet<CardId>) =>
     isValidSet(cards, { catalog, collection, slots, excluded });
 
-  /** Owned cards with a known role, without cards that lag far behind in level. */
-  function pool(excluded?: ReadonlySet<CardId>): CardId[] {
-    const usable = [...collection.values()].filter(
-      (c) => (catalog.get(c.id)?.roles.length ?? 0) > 0 && !excluded?.has(c.id),
-    );
-    const levels = usable.map((c) => c.level).sort((a, b) => b - a);
-    const best = levels.slice(0, DECK_SIZE);
-    const floor = best.reduce((a, b) => a + b, 0) / (best.length || 1) - LEVEL_GAP;
-    const close = usable.filter((c) => c.level >= floor);
-    return (close.length >= MIN_POOL ? close : usable).map((c) => c.id).sort((a, b) => a - b);
+  const playableCards = [...collection.values()].filter((c) => (catalog.get(c.id)?.roles.length ?? 0) > 0);
+  const levels = playableCards.map((c) => c.level).sort((a, b) => b - a);
+  const best8 = levels.slice(0, DECK_SIZE);
+  const swapFloor = best8.reduce((a, b) => a + b, 0) / (best8.length || 1) - LEVEL_GAP;
+  const deckFloor = Math.min(swapFloor, levels[MIN_POOL - 1] ?? 0);
+  /** An owned card that lags so far behind that it would lose its fights. */
+  const tooLow = (id: CardId, floor = swapFloor) => (collection.get(id)?.level ?? Infinity) < floor;
+
+  /**
+   * Owned cards with a known role and a level to play with. A swap can wait for
+   * an upgrade, so there the limit is strict; a whole deck needs enough choice.
+   */
+  function pool(excluded?: ReadonlySet<CardId>, floor = swapFloor): CardId[] {
+    return playableCards
+      .filter((c) => c.level >= floor && !excluded?.has(c.id))
+      .map((c) => c.id)
+      .sort((a, b) => a - b);
   }
 
   /**
@@ -168,7 +176,10 @@ export function createSearch(engine: Engine, player: Player) {
     return null;
   }
 
-  /** Up to five different decks: known strong ones first, then own ideas. */
+  /**
+   * Up to five different decks: known strong ones first, then own ideas. Decks
+   * that need upgrades only fill up when hardly anything can be played now.
+   */
   function recommend(excluded?: ReadonlySet<CardId>): { decks: Suggestion[]; notes: string[] } {
     const decks: Suggestion[] = [];
     const notes: string[] = [];
@@ -181,16 +192,20 @@ export function createSearch(engine: Engine, player: Player) {
         const built = build(meta.cards);
         return built ? [{ ...built, name: meta.name, experimental: false }] : [];
       });
-    for (const s of playable
+    const good = playable
       .filter((d) => d.metrics.winRate >= MIN_WIN_RATE)
-      .sort((a, b) => b.metrics.score - a.metrics.score))
-      if (decks.length < 3 && different(s.deck.cards)) decks.push(s);
-    if (decks.length < 3)
+      .map((built) => ({ built, low: built.deck.cards.filter((id) => tooLow(id, deckFloor)).length }))
+      .sort((a, b) => a.low - b.low || b.built.metrics.score - a.built.metrics.score);
+    const take = (list: typeof good) => {
+      for (const { built } of list) if (decks.length < ENOUGH_DECKS && different(built.deck.cards)) decks.push(built);
+    };
+    take(good.filter((d) => !d.low));
+    if (decks.length < ENOUGH_DECKS)
       notes.push(
-        `Only ${decks.length} known ${decks.length === 1 ? "deck fits" : "decks fit"} your collection. Known decks need cards you own, a predicted win rate of at least ${MIN_WIN_RATE}%, and at least 3 different cards.`,
+        `Only ${decks.length} known ${decks.length === 1 ? "deck fits" : "decks fit"} your collection. Known decks need cards you own that are not far behind your best cards in level, a predicted win rate of at least ${MIN_WIN_RATE}%, and at least 3 different cards.`,
       );
 
-    const from = pool(excluded);
+    const from = pool(excluded, deckFloor);
     const random = seededRandom(from.reduce((n, id) => (Math.imul(n, 31) + id) | 0, 7));
     const known = decks.length;
     for (let n = 0; n < 2; n++) {
@@ -212,6 +227,9 @@ export function createSearch(engine: Engine, player: Player) {
     }
     if (decks.length - known < 2)
       notes.push("Your collection does not have enough usable cards for two new decks that are different and good enough.");
+    const ready = decks.length;
+    take(good.filter((d) => d.low));
+    if (decks.length > ready) notes.push("Some decks need upgrades first. Each of them says which cards are too low.");
     return { decks, notes };
   }
 
@@ -225,7 +243,7 @@ export function createSearch(engine: Engine, player: Player) {
     const banned = locked.filter((id) => excluded?.has(id));
     if (banned.length) return { failure: "locked-excluded", cards: banned };
 
-    const from = pool(excluded);
+    const from = pool(excluded, deckFloor);
     const closest = (target: CardId, options: readonly CardId[]) =>
       options.reduce<CardId | undefined>(
         (best, id) =>
@@ -251,7 +269,7 @@ export function createSearch(engine: Engine, player: Player) {
         if (out !== undefined) cards[cards.indexOf(out)] = id;
       }
       for (const id of [...cards]) {
-        if (locked.includes(id) || (collection.has(id) && !excluded?.has(id))) continue;
+        if (locked.includes(id) || (collection.has(id) && !tooLow(id, deckFloor) && !excluded?.has(id))) continue;
         const replacement = closest(id, from.filter((c) => !cards.includes(c)));
         if (replacement !== undefined) cards[cards.indexOf(id)] = replacement;
       }
@@ -349,7 +367,7 @@ export function createSearch(engine: Engine, player: Player) {
     return best && { card: best.card, scoreChange: best.built.metrics.score - base.metrics.score };
   }
 
-  return { owns: (id: CardId) => collection.has(id), build, measure, pool, recommend, buildAround, improve, cheaper, without, bestReplacement };
+  return { owns: (id: CardId) => collection.has(id), build, measure, pool, tooLow: (id: CardId) => tooLow(id), recommend, buildAround, improve, cheaper, without, bestReplacement };
 }
 
 export type Search = ReturnType<typeof createSearch>;

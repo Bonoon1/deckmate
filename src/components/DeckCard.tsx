@@ -18,6 +18,9 @@ interface Figure {
 
 /** Says where a predicted figure comes from, so nobody takes it for a fact. */
 export function predictionSource(app: App): string {
+  const tested = app.engine.model.evaluation;
+  if (app.predictions === "model" && tested)
+    return `This comes from a model trained on ${count(tested.trainGames)} collected battles. In ${count(tested.testGames)} newer battles its favourite won ${(tested.accuracy * 100).toFixed(1)}% of the time, against 50% for guessing, so small differences say little.`;
   return app.predictions === "estimate"
     ? `This is an early estimate: the average win rate of the eight cards in ${count(app.estimateBattles)} collected Ranked battles, corrected by how this exact deck did. It is not a tested prediction.`
     : "This figure comes from a made-up sample model, so it says nothing about the real game.";
@@ -35,7 +38,7 @@ function figures(m: DeckMetrics, app: App): Figure[] {
     {
       label: "Data",
       value: short(m.exactGames),
-      explain: `${count(m.exactGames)} ${app.predictions === "estimate" ? "collected" : "made-up"} games with exactly this deck${won}, and ${count(m.similarGames)} with similar decks that share at least 6 cards.`,
+      explain: `${count(m.exactGames)} ${app.predictions === "sample" ? "made-up" : "collected"} games with exactly this deck${won}, and ${count(m.similarGames)} with similar decks that share at least 6 cards.`,
     },
     {
       label: "Elixir",
@@ -122,7 +125,8 @@ export function DeckCard({
   const [open, setOpen] = useState(false);
   const state = useAppState();
   const app = useApp();
-  const { engine, collection, slots } = app;
+  const { engine, collection, slots, search } = app;
+  const low = deck.cards.filter(search.tooLow);
   const complete = deck.cards.length === DECK_SIZE;
   const issues = engine.check(deck, { collection, slots });
   const saved = state?.saved.decks.some((d) => sameDeck(d.deck, deck)) ?? false;
@@ -148,6 +152,13 @@ export function DeckCard({
             ))}
           </ul>
         </div>
+      )}
+      {low.length > 0 && (
+        <p className="issues">
+          {low.map((id) => `${engine.cardName(id)} (level ${collection.get(id)!.level})`).join(", ")}{" "}
+          {low.length === 1 ? "is" : "are"} far behind your best cards in level. The win rate does not count that, so upgrade
+          first.
+        </p>
       )}
       {complete && <Figures metrics={engine.metrics(deck, collection)} app={app} />}
       {complete && (
@@ -182,6 +193,12 @@ export function DeckCard({
         <h3>{title}</h3>
         {experimental && <span className="tag">Experimental</span>}
       </header>
+      {experimental && app.predictions === "model" && (
+        <p className="note">
+          This is not one of the popular decks in the collected battles. The app looked for the highest prediction, so the
+          win rate is probably too high.
+        </p>
+      )}
       {facts && <p className="deck-facts">{facts}</p>}
       <CardGrid>
         {deck.cards.map((id) => (

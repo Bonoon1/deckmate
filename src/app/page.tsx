@@ -7,8 +7,8 @@ import { DeckCard } from "@/components/DeckCard";
 import { Page } from "@/components/Shell";
 import { When } from "@/components/When";
 import { DECK_SIZE } from "@/engine";
-import { currentDeck, playedDeck } from "@/lib/app";
-import { MODES, readTime, whole } from "@/lib/format";
+import { currentDeck, foresee, playedDeck, type Foresight } from "@/lib/app";
+import { MODES, percent, readTime, whole } from "@/lib/format";
 import { LIVE_ERRORS, type LiveErrorCode } from "@/lib/live";
 import type { ApiBattle, ApiBattleSide } from "@/lib/sample";
 import { isStale, lookUp, unlock, useApp, useAppState } from "@/lib/store";
@@ -107,7 +107,7 @@ function TagForm({
 const crowns = (side: ApiBattleSide[]) => side[0]!.crowns;
 const names = (side: ApiBattleSide[]) => side.map((s) => s.name).join(" and ");
 
-function Battle({ battle }: { battle: ApiBattle }) {
+function Battle({ battle, foresight }: { battle: ApiBattle; foresight: Foresight | null }) {
   const { team, opponent } = battle;
   const [mine, theirs] = [crowns(team), crowns(opponent)];
   const result = mine > theirs ? "Win" : mine < theirs ? "Loss" : "Draw";
@@ -123,11 +123,15 @@ function Battle({ battle }: { battle: ApiBattle }) {
               {MODES[battle.type] ?? "Other mode"}, <When date={readTime(battle.battleTime)} />
               {change ? `, ${change > 0 ? "+" : "−"}${Math.abs(change)}` : ""}
             </small>
+            {foresight && <small>Predicted {percent(foresight.chance, 100)} to win</small>}
           </span>
           <span className="crowns">
             {mine}–{theirs}
           </span>
         </summary>
+        {foresight && !foresight.fair && (
+          <p className="note">This battle may have been used to make the predictions, so it proves nothing about them.</p>
+        )}
         {[...team, ...opponent].map((side, i) => {
           const deck = playedDeck(side.cards);
           return (
@@ -148,6 +152,21 @@ function Battle({ battle }: { battle: ApiBattle }) {
         })}
       </details>
     </li>
+  );
+}
+
+/** Predicted against real, counted only over battles the predictions could not have learned from. */
+function Tally({ foresights }: { foresights: (Foresight | null)[] }) {
+  const shown = foresights.filter((f) => f !== null);
+  if (!shown.length) return null;
+  const fair = shown.filter((f) => f.fair && f.right !== null);
+  return (
+    <p className="note">
+      {fair.length
+        ? `The favourite won ${fair.filter((f) => f.right).length} of the ${fair.length} battles here that are newer than the predictions. That is too few to judge them by. `
+        : "All battles here may have been used to make the predictions, so they do not test them. "}
+      Predictions count both players and all card levels as equal. <Link href="/model">How good are they?</Link>
+    </p>
   );
 }
 
@@ -190,6 +209,7 @@ function Profile() {
     (a, b) => b.level - a.level || engine.cardName(a.id).localeCompare(engine.cardName(b.id)),
   );
   const shown = all ? cards : cards.slice(0, 12);
+  const foresights = battles.map((b) => foresee(app, b));
   const tower = player.supportCards[0]?.name;
   return (
     <>
@@ -246,11 +266,14 @@ function Profile() {
       <section>
         <h2>Recent battles</h2>
         {battles.length ? (
-          <ul className="battles">
-            {battles.map((b, i) => (
-              <Battle key={`${b.battleTime}-${i}`} battle={b} />
-            ))}
-          </ul>
+          <>
+            <Tally foresights={foresights} />
+            <ul className="battles">
+              {battles.map((b, i) => (
+                <Battle key={`${b.battleTime}-${i}`} battle={b} foresight={foresights[i]!} />
+              ))}
+            </ul>
+          </>
         ) : (
           <p className="note">No recent battles. The game only keeps the last few dozen.</p>
         )}

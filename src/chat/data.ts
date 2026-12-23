@@ -16,8 +16,10 @@ const HARDEST = 6;
 const EASIEST = 3;
 
 /** Says how far the figures can be trusted. */
-export const sourceNote = ({ predictions }: Pick<App, "predictions">) =>
-  predictions === "estimate"
+export const sourceNote = ({ predictions, engine }: Pick<App, "predictions" | "engine">) =>
+  predictions === "model"
+    ? `Predicted win rates and scores come from a model trained on collected battles, at equal card levels and between equally good players. It learned which cards win, work together and beat each other. In newer battles its favourite won ${percent(engine.model.evaluation?.accuracy ?? 0.5, 1)} of the time, so small differences say little. For a deck played 0 times the win rate is probably too high, because the app looks for the highest prediction.`
+    : predictions === "estimate"
     ? "Predicted win rates and scores are early estimates at equal card levels: the average win rate of the cards, corrected by how that exact deck did. They do not know which cards work well together or counter each other."
     : "Predicted win rates and scores come from a made-up sample model and say nothing about the real game.";
 
@@ -27,7 +29,7 @@ export function deckLine({ engine, collection }: AppData, title: string, deck: D
     return engine.cardName(id) + (form ? ` (${form === "hero" ? "Hero" : "Evolution"})` : "");
   });
   const m = engine.metrics(deck, collection);
-  return `Deck "${title}": ${cards.join(", ")}. Predicted win rate ${m.winRate.toFixed(1)}%${m.exactGames ? ` (by its cards alone ${m.cardsWinRate.toFixed(1)}%)` : ""}, score ${m.score.toFixed(1)}, confidence ${m.confidence.toFixed(0)} out of 100, average elixir ${m.averageElixir.toFixed(2)}, cycle ${m.cycle}, attack against defence ${m.attackDefence.toFixed(0)} out of 100, played ${whole(m.exactGames)} times in the collected battles${m.exactGames ? ` and won ${percent(m.exactWins, m.exactGames)}` : ""}.`;
+  return `Deck "${title}": ${cards.join(", ")}. Predicted win rate ${m.winRate.toFixed(1)}%${m.exactGames && engine.model.deckPriorGames ? ` (by its cards alone ${m.cardsWinRate.toFixed(1)}%)` : ""}, score ${m.score.toFixed(1)}, confidence ${m.confidence.toFixed(0)} out of 100, average elixir ${m.averageElixir.toFixed(2)}, cycle ${m.cycle}, attack against defence ${m.attackDefence.toFixed(0)} out of 100, played ${whole(m.exactGames)} times in the collected battles${m.exactGames ? ` and won ${percent(m.exactWins, m.exactGames)}` : ""}.`;
 }
 
 /** The hardest and easiest popular decks. Several decks can have the same name, so each name comes once. */
@@ -128,7 +130,7 @@ export function battleLines(app: AppData, now = Date.now()): string[] {
 }
 
 /** What each card does, whether the player has it, and how it does in the collected battles. */
-export function cardLines({ engine, collection, stats }: AppData, ids: Iterable<CardId>): string[] {
+export function cardLines({ engine, collection, search, stats }: AppData, ids: Iterable<CardId>): string[] {
   const seen = COLLECTED.flatMap(([mode, name]) => {
     const longest = stats?.modes[mode].periods.reduce((a, b) => (b.days > a.days ? b : a));
     return longest && longest.battles >= MIN_BATTLES ? [{ name, longest, cards: new Map(longest.cards.map(([id, uses, wins]) => [id, { uses, wins }])) }] : [];
@@ -147,7 +149,7 @@ export function cardLines({ engine, collection, stats }: AppData, ids: Iterable<
       [
         `${card.name}: ${card.elixir ?? "variable"} elixir`,
         TEXT.en.roles(card.roles) || "role unknown",
-        level ? `player has it at level ${level}` : "player does not own it",
+        level ? `player has it at level ${level}${search.tooLow(id) ? ", TOO LOW to use now" : ""}` : "player does not own it",
         ...results,
       ].join("; ") + ".",
     ];
@@ -155,11 +157,11 @@ export function cardLines({ engine, collection, stats }: AppData, ids: Iterable<
 }
 
 /** Which cards of a deck the player still has to unlock or upgrade. */
-function readiness({ engine, collection }: AppData, cards: readonly CardId[]): string {
+function readiness({ engine, collection, search }: AppData, cards: readonly CardId[]): string {
   const missing = cards.filter((id) => !collection.has(id)).map(engine.cardName);
   const low = cards.flatMap((id) => {
     const level = collection.get(id)?.level;
-    return level && level < MAX_GAME_LEVEL ? [`${engine.cardName(id)} at level ${level}`] : [];
+    return level && level < MAX_GAME_LEVEL ? [`${engine.cardName(id)} at level ${level}${search.tooLow(id) ? " (TOO LOW to use now)" : ""}`] : [];
   });
   if (!missing.length && !low.length) return `The player has all 8 cards at level ${MAX_GAME_LEVEL}.`;
   return [...(missing.length ? [`The player does not own ${missing.join(", ")}.`] : []), ...(low.length ? [`Not at level ${MAX_GAME_LEVEL} yet: ${low.join(", ")}.`] : [])].join(" ");

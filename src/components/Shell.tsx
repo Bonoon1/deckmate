@@ -16,10 +16,19 @@ const TABS = [
 function DataLabel() {
   const app = useApp();
   if (!app.live) return null;
-  return app.predictions === "estimate" ? (
-    <span className="sample live">Live, early estimates</span>
-  ) : (
-    <span className="sample">Live player, sample predictions</span>
+  const enough = app.training && app.training.reason !== "not-enough-data";
+  const [text, kind] =
+    app.predictions === "model"
+      ? ["Live, tested model", "sample live"]
+      : app.predictions === "estimate"
+        ? enough
+          ? ["Live, early estimates", "sample live"]
+          : ["Not enough data: estimates", "sample"]
+        : ["Live player, sample predictions", "sample"];
+  return (
+    <Link className="label-link" href="/model" aria-label={`${text}. How good are the predictions?`}>
+      <span className={kind}>{text}</span>
+    </Link>
   );
 }
 
@@ -43,7 +52,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       {children}
       <nav className="nav" aria-label="Main">
         {TABS.map((t) => (
-          <Link key={t.href} href={t.href} aria-current={path === t.href ? "page" : undefined}>
+          <Link key={t.href} href={t.href} aria-current={path === t.href || (path === "/model" && t.href === "/meta") ? "page" : undefined}>
             <svg viewBox="0 0 24 24" aria-hidden>
               <path d={t.icon} />
             </svg>
@@ -58,7 +67,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 function DataNote() {
   const app = useApp();
   if (!app.live) return null;
-  if (app.predictions === "estimate")
+  if (app.predictions !== "sample")
     return <p>Players and battles come from the official game API. Figures cover only the battles this app collected.</p>;
   return (
     <p>

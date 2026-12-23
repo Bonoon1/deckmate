@@ -1,4 +1,4 @@
-import { ACTIONS, plainText, problemWith, readChoice, soundPart, type Action } from "../chat/ai.ts";
+import { ACTIONS, plainText, problemWith, readChoice, soundPart, wronglyCheaper, type Action } from "../chat/ai.ts";
 import { allData, countBattles } from "../chat/data.ts";
 import { readIdeas, testIdeas, type TestedIdea } from "../chat/ideas.ts";
 import { EMPTY_CONTEXT, type Block, type ChatContext, type Reply } from "../chat/respond.ts";
@@ -28,7 +28,7 @@ const NOTES: Partial<Record<LiveErrorCode, string>> = {
 const noteFor = (code: LiveErrorCode) => NOTES[code] ?? `Gemini did not give a usable answer, ${SIMPLE}`;
 const CALCULATED = "so you see only the calculated result.";
 const REFUSED = "Part of Gemini's explanation did not match the figures, so it was left out.";
-const NO_IDEAS = `Gemini's own ideas broke a deck rule, ${CALCULATED}`;
+const NO_IDEAS = `Gemini's own ideas broke a deck rule or used cards that are too low in level, ${CALCULATED}`;
 const MAX_OTHERS = 3;
 
 const field = (x: unknown, key: string): unknown => (typeof x === "object" && x !== null ? (x as Record<string, unknown>)[key] : undefined);
@@ -156,10 +156,10 @@ export async function askAi(app: App, message: string, chat: Chat, post: Post, o
 
   let refused = false;
   /** The AI's own words, or nothing when they do not match the data. */
-  const words = (x: unknown): string[] => {
+  const words = (x: unknown, wrong: (part: string) => boolean = () => false): string[] => {
     const text = plainText(typeof x === "string" ? x.slice(0, 900) : "");
     if (!text) return [];
-    const sound = soundPart(text, (part) => problemWith(part, data, message, read, engine.cardName), "change");
+    const sound = soundPart(text, (part) => (wrong(part) ? "The deck does not get cheaper." : problemWith(part, data, message, read, engine.cardName)), "change");
     if (sound) return [sound];
     refused = true;
     return [];
@@ -167,7 +167,7 @@ export async function askAi(app: App, message: string, chat: Chat, post: Post, o
   const analysis = words(field(invented.data, "analysis")).map((text): Block => ({ type: "text", text }));
   const sameCards = (deck: Deck) => deck.cards.toSorted((a, b) => a - b).join();
   const shown = new Set(reply.blocks.flatMap((b) => (b.type === "deck" ? [sameCards(b.deck)] : [])));
-  const tested = testIdeas(app, base, readIdeas(field(invented.data, "ideas"), read), { locked, excluded, cheaper: intent === "cheaper", replace: found.replace });
+  const tested = testIdeas(app, base, readIdeas(field(invented.data, "ideas"), read), { locked, excluded, cheaper: intent === "cheaper", replace: found.replace, named: read(message).flatMap((x) => ("card" in x ? [x.card] : [])) });
   // The AI puts its favourite first. An idea the app also found is on screen already.
   const [best, ...others] = tested.filter((i) => !shown.has(sameCards(i.built.deck)));
   if (!best) return { reply: { ...reply, blocks: [...reply.blocks, ...analysis] }, note: tested.length ? "" : NO_IDEAS };
@@ -176,7 +176,7 @@ export async function askAi(app: App, message: string, chat: Chat, post: Post, o
   const baseTitle = changing ? (start.deck === idea ? t.previousTitle : t.currentTitle) : intent === "without" ? t.changedTitle : t.ideaTitle;
   const swaps = ({ remove, add }: { remove: CardId[]; add: CardId[] }) => remove.map((id, i) => `${engine.cardName(id)} → ${engine.cardName(add[i]!)}`);
   const list = (lines: string[]) => lines.map((l) => `• ${l}`).join("\n");
-  const ideaText = [...words(best.explanation), list(swaps(best)), t.figures(baseTitle, base.metrics, best.built.metrics), ...(best.breaks.length ? [t.breaks(best.breaks)] : [])].join("\n\n");
+  const ideaText = [...words(best.explanation, (part) => wronglyCheaper(part, base.metrics, best.built.metrics)), list(swaps(best)), t.figures(baseTitle, base.metrics, best.built.metrics), ...(best.breaks.length ? [t.breaks(best.breaks)] : [])].join("\n\n");
   const otherLines = others.slice(0, MAX_OTHERS).map((i: TestedIdea) => t.tested(swaps(i).join(", "), i.built.metrics.winRate));
   const ideaBlocks: Block[] = [
     { type: "text", text: ideaText },

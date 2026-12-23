@@ -1,4 +1,4 @@
-import type { CardId, Style } from "../engine/index.ts";
+import type { CardId, DeckMetrics, Style } from "../engine/index.ts";
 import type { Token } from "./cards.ts";
 import type { Intent, ParsedMessage } from "./parse.ts";
 
@@ -146,6 +146,12 @@ export function problemWith(text: string, facts: string, question: string, read:
 
 /** Says that a deck is better, which only the figures can tell. */
 const PRAISE = /\b(?:(?:best|strongest|beste|sterkste)\b.*\b(?:decks?|meta)|(?:better|vaker|beter)\s+(?:presteert|performs)|(?:presteert|performs)\s+(?:better|beter)|win(?:s|t)? (?:more|vaker|meer))/i;
+const CHEAPER =
+  /\b(?:cheaper|goedkoper)\b|\b(?:lower|reduc|less|fewer|minder|lager|verlaag)\w*\b.{0,30}\b(?:cost|elixir|kosten)|\b(?:faster|quicker|sneller)\b.*\bcycl|\bcycl.*\b(?:faster|quicker|sneller)\b/i;
+/** Whether a text calls a change cheaper or faster while the deck costs just as much. */
+export const wronglyCheaper = (text: string, from: DeckMetrics, to: DeckMetrics) =>
+  CHEAPER.test(text) && to.averageElixir >= from.averageElixir && to.cycle >= from.cycle;
+
 /** With less than this part of the sentences left, a text no longer makes sense. */
 const ENOUGH = 0.6;
 

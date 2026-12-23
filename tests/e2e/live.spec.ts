@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { noSidewaysScroll, shot, tilesReadable, touchTargets } from "./checks";
 
@@ -33,7 +34,7 @@ for (const width of [375, 430])
     await page.getByLabel("App PIN").fill("e2e-test-pin");
     await page.getByRole("button", { name: "Look up player" }).click();
     await expect(page.getByRole("heading", { name: "Mock Player" }).first()).toBeVisible();
-    await expect(page.getByText("Live, early estimates")).toBeVisible();
+    await expect(page.getByText("Not enough data: estimates")).toBeVisible();
     await expect(page.getByText("Sample data", { exact: true })).toHaveCount(0);
 
     // Pictures are shown as they are: nothing may lie on top of them.
@@ -73,6 +74,15 @@ for (const width of [375, 430])
     await expect(page.locator(".deck .tile")).toHaveCount(8 * (await page.locator(".deck").count()));
     await tilesReadable(page);
     await shot(page, `${width}-live-4-meta`);
+    await touchTargets(page);
+    await noSidewaysScroll(page);
+
+    await page.getByRole("link", { name: "How good are the predictions?", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Not enough data" })).toBeVisible();
+    await expect(page.getByText("There are 12,345 now")).toBeVisible();
+    await expect(page.getByText("Trial run.")).toBeVisible();
+    await expect(page.getByRole("row", { name: "Trained model 56.1% 3,000" })).toBeVisible();
+    await shot(page, `${width}-live-8-model`);
     await touchTargets(page);
     await noSidewaysScroll(page);
 
@@ -123,12 +133,71 @@ for (const width of [375, 430])
     expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("2PYLQ");
   });
 
+test("a trained model is used everywhere, and says how good it is", async ({ page }) => {
+  await pictures(page);
+  await page.route("**/api/player", async (route) => {
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const live = await response.json();
+    const sample = JSON.parse(readFileSync("data/sample/model.json", "utf8"));
+    // Everything after noon counts as a test, everything before as training.
+    const model = { ...sample, sample: false, trainedAt: "2026-12-21T18:00:00Z", trainedTo: "2026-12-21T12:00:00Z", evaluation: live.training.evaluation };
+    await route.fulfill({ response, json: { ...live, model, training: { ...live.training, battles: 24000, live: true, reason: "worse-than-live" } } });
+  });
+  await open(page);
+  await expect(page.getByText("Live, tested model")).toBeVisible();
+  await expect(page.getByText(/^The favourite won \d+ of the \d+ battles here/)).toBeVisible();
+  await expect(page.locator(".battles").getByText(/^Predicted \d+\.\d% to win$/).first()).toBeVisible();
+  // Events and duels are not what the model learned from.
+  await expect(page.locator(".battles > li").first()).not.toContainText("Predicted");
+  const old = page.locator(".battles > li").last();
+  await old.locator("summary").click();
+  await expect(old).toContainText("may have been used to make the predictions");
+  await shot(page, "live-model-1-player");
+  await touchTargets(page);
+  await noSidewaysScroll(page);
+
+  await page.getByRole("link", { name: /How good are the predictions/ }).click();
+  await expect(page.getByRole("heading", { name: "A trained model is in use" })).toBeVisible();
+  await expect(page.getByText("but this one stays")).toBeVisible();
+  await expect(page.getByText("Trial run.")).toHaveCount(0);
+  await shot(page, "live-model-2-page");
+
+  await page.getByRole("link", { name: "Decks" }).click();
+  await expect(page.locator(".deck").first()).toBeVisible();
+  await page.getByRole("button", { name: "Win rate" }).first().click();
+  await expect(page.locator(".explain").first()).toContainText("its favourite won 56.1% of the time");
+  await expect(page.getByText("probably too high").first()).toBeVisible();
+  await shot(page, "live-model-3-decks");
+  // Still a model after closing and opening the app.
+  await page.goto("/");
+  await expect(page.getByText("Live, tested model")).toBeVisible();
+});
+
+test("a card that is far too low in level gets a warning, and is not suggested", async ({ page }) => {
+  await pictures(page);
+  await page.route("**/api/player", async (route) => {
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const live = await response.json();
+    // Level 8 in the game, while the rest is at 12 to 15.
+    for (const c of live.player.cards) if (c.name === "Fireball") c.level = 8 - (16 - c.maxLevel);
+    await route.fulfill({ response, json: live });
+  });
+  await open(page);
+  await expect(page.locator(".deck").first()).toContainText("Fireball (level 8) is far behind your best cards in level");
+  await page.locator(".deck").first().screenshot({ path: "screenshots/live-low-level.png" });
+  await page.getByRole("link", { name: "Decks", exact: true }).click();
+  await expect(page.locator(".deck").first()).toBeVisible();
+  await expect(page.locator(".deck").getByRole("listitem", { name: /^Fireball/ })).toHaveCount(0);
+});
+
 test("without a player every screen leads to the tag, also after the old sample player", async ({ page }) => {
   await pictures(page);
   await page.addInitScript(() => {
     if (!localStorage.getItem("deckmate")) localStorage.setItem("deckmate", JSON.stringify({ version: 1, player: "sample" }));
   });
-  for (const path of ["/decks", "/meta", "/chat"]) {
+  for (const path of ["/decks", "/meta", "/model", "/chat"]) {
     await page.goto(path);
     await expect(page.getByRole("link", { name: "Enter your player tag" })).toBeVisible();
     await expect(page.locator(".deck, .sample")).toHaveCount(0);

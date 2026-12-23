@@ -8,7 +8,7 @@ Engelstalige web-app die decks maakt, beoordeelt en bespreekt. De volledige opdr
 - App: https://deckmate-phi.vercel.app (openbaar, bouwt vanaf `main`; `deckmate-bonoon` vraagt een Vercel-login). Elke andere branch krijgt een eigen preview: `deckmate-git-<branch>-bonoon.vercel.app`.
 - **Fase 2 is af**: akkoord van de eigenaar op 23-12-2026, na controle op een echte iPhone. Gemerged via https://github.com/Bonoon1/deckmate/pull/2. API-koppeling met PIN, `/api/health` (nooit om een key in de chat vragen), kaartplaatjes, battle log, Meta-scherm, verzamelworkflow en Gemini-chat.
   Gemini is getest met ongeveer 40 echte Nederlandse vragen; meestal 10 tot 25 s per antwoord. Niet getest: echte Engelse vragen, en deckideeën van Helium met `minimal`.
-- **Huidige fase: 3**, op branch `phase-3`. Nog niets gebouwd. Nodig: minstens 20.000 unieke potjes; op 22-12-2026 waren het er 10.607. "Collect battles" draait nu vanaf `main`, elke dag om 05:17 en 17:17 UTC. Kijk eerst of dat lukt en hoeveel potjes er zijn. Tot er genoeg zijn, blijft het label "Not enough data" staan.
+- **Huidige fase: 3**, op verzoek van de eigenaar gemerged naar `main` op 23-12-2026. Trainer, modelpagina en voorspeld tegen echt in de battle log zijn gebouwd en getest; de trainer draait na elke verzameling. **Nog niet klaar**: er zijn minstens 20.000 unieke potjes nodig; op 23-12-2026 (09:12 UTC) waren het er 16.702, met een proefmodel op 56,9% (simpel model 51,7%). De geplande workflow op `main` verzamelt en traint. Tot dan staat er "Not enough data" en gebruikt de app de voorlopige schatting. Stand: `training.json` in release `data`, of Meta > "How good are the predictions?". Zodra een model slaagt, gaat het vanzelf live. Dan nog: 5 decks en battle log nakijken met het echte model.
 - PR openen: geef de eigenaar een vooraf ingevulde GitHub-link, of gebruik Chrome als de eigenaar dat goedvindt. Mergen met gewone git (`--no-ff`), zodat de auteur neutraal blijft.
 
 ## Stack
@@ -17,7 +17,7 @@ TypeScript blijft onder 6.1 en ESLint op 9: `eslint-config-next` ondersteunt nie
 
 ## Commando's
 `npm run dev`, `build`, `typecheck`, `lint`, `test` (10 s), `test:e2e` (eerst `build`; screenshots in `screenshots/`), `sample-data`.
-`python -m unittest discover -s tests/python` test de verzamelaar.
+`python -m unittest discover -s tests/python` test verzamelaar en trainer (eerst `pip install -r scripts/train/requirements.txt`).
 Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oude shell.
 
 ## Waar staat wat
@@ -27,7 +27,8 @@ Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oud
 - `src/lib/`: `app.ts` (één App per gekozen speler), `store.ts` (localStorage, `useApp`), `live.ts` (API-antwoorden lezen, foutteksten), `sample.ts`, `recommend.worker.ts`
 - `src/server/`: `clash.ts` (API), `pin.ts` (slot), `gemini.ts` (AI en opdrachten), `live.ts` (alles samen). Routes in `src/app/api/`
 - `scripts/collect/collect.py` en `.github/workflows/collect.yml`: verzamelen naar release `data`. `tests/e2e/mock-api.ts`: nagemaakte API
-- `src/app/`: schermen Player, Decks, Meta, Chat, Saved. `src/components/`: DeckCard, CardTile, Shell
+- `scripts/train/train.py`: trainen, testen en beslissen of een model live mag. `score()` daar en `predict()` in `model.ts` moeten gelijk blijven; `tests/fixtures/parity.json` wordt door beide kanten getest
+- `src/app/`: schermen Player, Decks, Meta (met `/model`), Chat, Saved. `src/components/`: DeckCard, CardTile, Shell
 - `data/card-roles.json`: kaartrollen, met de hand bijhouden. `data/sample/`: verzonnen data
 
 ## Afspraken
@@ -44,16 +45,19 @@ Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oud
 - De regel "1 spell" vraagt een kleine of grote schadespell. Rage, Clone, Mirror, Freeze en Tornado tellen niet.
 - Score = win rate min maximaal 12 punten voor onzekerheid. Een variant heet pas beter vanaf +0,3 score en een win rate die niet daalt.
 - Een variant houdt genoemde kaarten eerst vast. Lukt dat niet, dan mag er één weg, en dat zegt de chat erbij.
-- Voorgestelde decks vermijden kaarten die meer dan 3 levels achterlopen op je beste 8 (tenzij er dan minder dan 45 kaarten overblijven).
-- Bekende decks onder 47% voorspelde win rate worden niet voorgesteld.
-- "Goedkoper" betekent minder elixir (minstens 2 in totaal), niet makkelijker te upgraden.
+- Kaarten die meer dan 3 levels achterlopen op je beste 8 zijn te laag (`search.tooLow`): geen wissel van app of Gemini voegt ze toe, tenzij de speler de kaart zelf noemt. Voor hele decks zakt de grens tot er 45 kaarten zijn. Zijn er minder dan 3 decks, dan vullen decks met te lage kaarten aan, met de melding wat eerst omhoog moet. De win rate telt levels niet mee; dat staat erbij. Bekende decks onder 47% voorspelde win rate worden niet voorgesteld. "Goedkoper" betekent minder elixir (minstens 2 in totaal), niet makkelijker te upgraden.
 - Voorlopige schatting tot fase 3 (vanaf 500 Ranked-potjes): gemiddelde win rate van de 8 kaarten, bijgestuurd door echte uitslagen van precies dat deck. Overal "early estimate" genoemd. Daaronder blijven voorspellingen voorbeelddata, met label.
 - Verzamelen: alleen `pathOfLegend` en gewone `PvP`. `trail` is een evenement met kunstmatig hoge levels. Winnaar volgt uit de kronen; gelijkspel telt niet in win rates.
 - Dubbele potjes herken je aan tijd, decks en kronen, dus zonder tags. Spelercodes wisselen per dag, zodat niemand te volgen is.
-- Levels zitten nog niet in de win rate (`levelWeight: null`), want daar is geen data over. De uitleg zegt "at equal levels".
+- Levels zitten nog niet in de win rate (`levelWeight: null`). De trainer schat ze wel (ongeveer 0,4 log-odds per gemiddeld level, uit 1.112 potjes), maar tegenstanders worden op trofeeën gekoppeld, dus dat is geen zuiver effect. De uitleg zegt "at equal levels".
 - Archer Queen Evolution: alleen in het wild slot (plek 3), met één andere speciale kaart op plek 2. Zo stond het in alle 3.753 verzamelde decks met twee speciale kaarten.
 - Gemini: een Lite-model kiest wat er moet gebeuren; Helium zonder nadenken bedenkt wissels en schrijft, na 6 s start Gemini 3 Flash als reserve, daarna Lite (te zien in het Vercel-log). Eén slimme stap per vraag, want de beste modellen mogen maar 20 keer per dag. Alle cijfers over een gewijzigd deck en de telling van potjes schrijft de app zelf. Het idee van Gemini staat er ook als het lager scoort: de schatting weet niets van samenspel of counters. Klopt een zin niet met de gegevens, dan valt die zin weg; klopt het antwoord zelf niet, dan één nieuwe poging. De controle kijkt per woord en ziet niet of een bewering zonder cijfer klopt.
 - Een wissel waar de speler zelf om vraagt, wordt altijd nagerekend, ook als er dan minder dan 2 kaarten lucht raken; dan met waarschuwing.
+- Model: één model op Ranked en Trophy Road samen, getest per modus. Trophy Road erbij kost Ranked bijna niets en helpt Trophy Road veel (50% naar 56%). Het simpele model is het gemiddelde van de kaarten.
+- Test = nieuwste hele dagen (minstens 15%). Het geteste model gaat zelf live, zonder die dagen alsnog te leren. Daardoor is elk potje na `trainedTo` een eerlijke test in de battle log. Instellingen worden gekozen op de dagen vóór de test.
+- Kenmerk "ongewone paren": decks met veel paren die bijna nooit samen gespeeld worden, wonnen 6 tot 21 punten minder dan voorspeld. Zonder dit zocht de app juist zulke decks. De vorm is gekozen op 20, 21 en 22 december, dus de cijfers over die dagen zijn iets te gunstig.
+- Zelfbedachte decks komen op 62 tot 65%, hoger dan enig getoetst deckgemiddelde (tot ongeveer 56% klopt het). Dat staat erbij op de deckkaart; het cijfer wordt niet verlaagd.
+- Vier modellen in het bestand: gemiddeld precies de volledige training, onderling zo verschillend als losse steekproeven. Alleen voor Confidence.
 - Stijl: seinvlaggen. Vlag per functie: rood-wit win condition, blauw-wit troep, geel-zwart gebouw, geel-rood spell.
 
 ## Gecontroleerde feiten (22-12-2026)
@@ -73,4 +77,4 @@ Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oud
 - Alleen op een echte iPhone te testen, dus na elke fase opnieuw: toetsenbord, notch, installeren, decklink, delen van het exportbestand.
 
 ## Later (buiten de opdracht)
-Seizoensranglijst, tier list maker, stemmen op kaarten, 2v2 en tijdelijke spelmodi.
+Seizoensranglijst, tier list maker, stemmen op kaarten en tijdelijke spelmodi. 2v2 met twee tags (idee van de eigenaar, 23-12-2026, nog geen opdracht): `team` in een potje heeft dan twee spelers met elk hun kaarten, type `clanMate2v2` of `trail` met `TeamVsTeam`. De verzamelaar slaat 2v2 nu over, dus er is nog geen data over samenspel.
