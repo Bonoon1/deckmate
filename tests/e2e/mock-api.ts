@@ -15,6 +15,17 @@ battles[0].type = "trail";
 battles[1].team[0].cards.push(...battles[2].team[0].cards);
 battles[1].type = "riverRaceDuel";
 
+/** The state before there are enough battles: a trial run, but no model. */
+const training = {
+  formatVersion: 1, checkedAt: "2026-12-22T05:30:00Z", battles: 12345, needed: 20000, live: false, reason: "not-enough-data",
+  evaluation: {
+    accuracy: 0.561, baselineAccuracy: 0.524, logLoss: 0.681, baselineLogLoss: 0.692, trainGames: 9345, testGames: 3000,
+    testFrom: "2026-12-21T00:01:00Z", testTo: "2026-12-22T05:10:00Z", unseenDecks: { games: 1400, accuracy: 0.557 },
+    modes: { ranked: { games: 2200, accuracy: 0.558 }, ladder: { games: 800, accuracy: 0.569 } },
+    calibration: [{ predicted: 0.512, actual: 0.505, games: 900 }, { predicted: 0.561, actual: 0.572, games: 1200 }, { predicted: 0.662, actual: 0.631, games: 900 }],
+  },
+};
+
 /** Tag -> what the API answers for it. */
 const PLAYERS: Record<string, object | number> = {
   "#2PYLQ": { ...player, tag: "#2PYLQ", name: "Mock Player" },
@@ -55,6 +66,7 @@ createServer((request, response) => {
     response.end(JSON.stringify(body));
   };
   if (path === "/stats.json") return send({ ...stats, sample: false });
+  if (path === "/training.json") return send(training);
   if (path.startsWith("/gemini/")) {
     if (request.headers["x-goog-api-key"] !== "e2e-gemini-key") return send({ error: { code: "permission_denied" } }, 403);
     if (path.startsWith("/gemini/models/")) return send({ name: "models/x" });

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { DeckCard } from "@/components/DeckCard";
 import { NeedPlayer, Page } from "@/components/Shell";
@@ -146,6 +147,9 @@ export default function MetaPage() {
           <Choice label="Game mode" value={mode} options={MODES} onChange={setMode} />
           <Mode key={mode} stats={stats.modes[mode]} />
           <p className="note">Updated <When date={new Date(stats.updatedAt)} />.</p>
+          <Link className="button wide" href="/model">
+            How good are the predictions?
+          </Link>
         </>
       ) : (
         <p>No battles have been collected yet, so there is nothing real to show here.</p>

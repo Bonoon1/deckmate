@@ -1,0 +1,163 @@
+import io
+import json
+import random
+import sys
+import tempfile
+import unittest
+from collections import Counter
+from contextlib import redirect_stdout
+from datetime import datetime, timedelta
+from itertools import combinations
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).parents[2]
+sys.path[:0] = [str(ROOT / "scripts" / "train"), str(ROOT / "scripts" / "collect")]
+import collect as c  # noqa: E402
+import numpy as np  # noqa: E402
+import train as t  # noqa: E402
+
+PARITY = ROOT / "tests" / "fixtures" / "parity.json"
+
+
+def world(count, days=6, seed=1):
+    """Made-up battles in which some cards are stronger, and some beat certain others."""
+    r = random.Random(seed)
+    strength = {26000000 + i: r.gauss(0, 0.25) for i in range(30)}
+    beats = {(x, y): r.gauss(0, 0.2) for x in strength for y in strength if x < y}
+    out = []
+    for i in range(count):
+        sides = []
+        for _ in "ab":
+            ids = r.sample(sorted(strength), 8)
+            sides.append({"p": "x", "c": 0, "r": 2000, "k": [[x, 16, r.choice([1, 2]) if j < 2 else 0] for j, x in enumerate(ids)], "s": [159000000, 16]})
+        odds = sum(sum(strength[k[0]] for k in s["k"]) * sign for s, sign in zip(sides, (1, -1)))
+        for x, y in ((k[0], m[0]) for k in sides[0]["k"] for m in sides[1]["k"]):
+            odds += beats.get((x, y), 0) - beats.get((y, x), 0)
+        sides[0 if r.random() < 1 / (1 + np.exp(-odds)) else 1]["c"] = 1
+        when = datetime(2026, 12, 1) + timedelta(seconds=int(i * days * 86400 / count))
+        out.append({"t": when.strftime(c.TIME_FORMAT), "m": "ladder" if i % 4 == 0 else "ranked", "a": sides[0], "b": sides[1]})
+    return out
+
+
+def quiet(battles, live=None):
+    with redirect_stdout(io.StringIO()):
+        return t.build(battles, live)
+
+
+class Training(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        few = [{"cards": 30, "pairs": None, "matchups": None}, {"cards": 30, "pairs": 300, "matchups": 30}]
+        for name, value in (("MIN_BATTLES", 3000), ("MIN_TEST", 300), ("CANDIDATES", few), ("SUSPICIOUS_ACCURACY", 0.9)):
+            patch = mock.patch.object(t, name, value)
+            patch.start()
+            cls.addClassCleanup(patch.stop)
+        cls.battles = world(4000)
+        cls.model, cls.report = quiet(cls.battles)
+
+    def test_beats_guessing_on_unseen_battles(self):
+        self.assertIsNone(self.report["reason"])
+        e = self.model["evaluation"]
+        self.assertGreater(e["accuracy"], 0.6)
+        self.assertLess(e["logLoss"], np.log(2))
+        self.assertEqual(e["trainGames"] + e["testGames"], len(self.battles))
+
+    def test_no_battle_is_in_both_training_and_test(self):
+        data = t.Data(self.battles)
+        known, test, day = t.split_by_day(data.time, np.arange(len(data)), t.TEST_SHARE)
+        self.assertFalse(set(known) & set(test))
+        self.assertLess(max(data.time[known]), min(data.time[test]))
+        self.assertFalse({x[:8] for x in data.time[known]} & {x[:8] for x in data.time[test]})
+        self.assertEqual(self.model["trainedTo"], c.iso(f"{day}T000000"))
+        self.assertLess(c.iso(max(data.time[known])), self.model["trainedTo"])
+        with self.assertRaises(ValueError):
+            quiet([*self.battles, self.battles[0]])
+
+    def test_the_test_battles_never_change_the_model(self):
+        """Turning every test result around may change the score, but not one weight."""
+        turned = [b if c.iso(b["t"]) < self.model["trainedTo"] else {**b, "a": {**b["a"], "c": b["b"]["c"]}, "b": {**b["b"], "c": b["a"]["c"]}} for b in self.battles]
+        with mock.patch.object(t, "verdict", return_value=None):
+            model, _ = quiet(turned)
+        self.assertEqual(model["members"], self.model["members"])
+        self.assertAlmostEqual(model["evaluation"]["accuracy"], 1 - self.model["evaluation"]["accuracy"])
+
+    def test_the_file_predicts_what_was_trained(self):
+        """The slow walk through the exported file against the matrices used in training."""
+        data = t.Data(self.battles)
+        everything = np.arange(len(data))
+        # High enough for these random decks to have both usual and unusual pairs.
+        parts = {**t.design(data), "unusual": t.unusual(data, everything, 600)}
+        rows = np.arange(200)
+        weights = t.train(data, parts, everything, t.CANDIDATES[1])
+        with mock.patch.object(t, "DECIMALS", 9):
+            model = {"members": [{**t.as_member(data, weights, "x"), "share": 1}], "pairGames": 600}
+        pairs = Counter(f"{x}-{y}" for b in self.battles for s in "ab" for x, y in combinations(sorted(k[0] for k in b[s]["k"]), 2))
+        model["support"] = {"pairs": {k: n for k, n in pairs.items() if n >= t.MIN_SEEN}}
+        self.assertNotEqual(model["members"][0]["unusual"], 0)
+        np.testing.assert_allclose(t.score_battles(model, self.battles[:200]), t.predict_log_odds(parts, weights, rows), atol=1e-6)
+
+    def test_swapping_the_decks_mirrors_the_chance(self):
+        for b in self.battles[:50]:
+            a, z = ([[k[0], k[2]] for k in b[s]["k"]] for s in "ab")
+            self.assertAlmostEqual(t.score(self.model, a, z), -t.score(self.model, z, a))
+
+    def test_unseen_decks_are_counted_apart(self):
+        # Every made-up deck is new, so all test battles count.
+        self.assertEqual(self.report["evaluation"]["unseenDecks"]["games"], self.report["evaluation"]["testGames"])
+
+
+class GoingLive(unittest.TestCase):
+    GOOD = {"testGames": 5000, "accuracy": 0.56, "baselineAccuracy": 0.53, "logLoss": 0.68, "baselineLogLoss": 0.69}
+
+    def test_reasons_to_stay_out(self):
+        for change, battles, against, reason in (
+            ({}, 20_000, None, None),
+            ({}, 19_999, None, "not-enough-data"),
+            ({"accuracy": 0.75}, 20_000, None, "too-good"),
+            ({"accuracy": 0.51, "baselineAccuracy": 0.5}, 20_000, None, "not-better-than-guessing"),
+            ({"baselineAccuracy": 0.57}, 20_000, None, "not-better-than-simple"),
+            ({"logLoss": 0.691}, 20_000, None, "not-better-than-simple"),
+            ({}, 20_000, {"new": 0.68, "live": 0.67}, "worse-than-live"),
+            ({}, 20_000, {"new": 0.68, "live": 0.68}, None),
+        ):
+            self.assertEqual(t.verdict(battles, {**self.GOOD, **change}, against), reason)
+
+    def test_files(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            c.save(folder / "battles.ndjson.gz", world(50))
+            with redirect_stdout(io.StringIO()):
+                t.run(folder)
+            self.assertFalse((folder / "model.json").exists())
+            report = json.loads((folder / "training.json").read_text())
+            self.assertEqual((report["live"], report["reason"], report["battles"]), (False, "not-enough-data", 50))
+            # A new model replaces the live one, which is kept.
+            for model, live in (({"n": 1}, None), ({"n": 2}, {"n": 1}), (None, {"n": 2})):
+                with mock.patch.object(t, "build", return_value=(model, {})) as build:
+                    t.run(folder)
+                self.assertEqual(build.call_args.args[1], live)
+            self.assertEqual(json.loads((folder / "model.json").read_text()), {"n": 2})
+            self.assertEqual(json.loads((folder / "model-previous.json").read_text()), {"n": 1})
+
+    def test_compares_only_on_battles_new_to_both(self):
+        battles = world(400, days=2)
+        model = {"trainedTo": "2026-12-02T00:00:00Z", "members": []}
+        with mock.patch.object(t, "MIN_TEST", 100):
+            self.assertEqual(t.compare(model, model, battles)["games"], 200)
+            self.assertIsNone(t.compare(None, model, battles))
+        # Too few battles to judge by: the live model stays.
+        few = t.compare(model, model, battles)
+        self.assertEqual(t.verdict(20_000, self.GOOD, few), "worse-than-live")
+
+
+class Parity(unittest.TestCase):
+    def test_same_outcome_as_the_app(self):
+        """tests/model.test.ts checks the same file with the code of the app."""
+        fixture = json.loads(PARITY.read_text())
+        for x in fixture["battles"]:
+            self.assertAlmostEqual(1 / (1 + np.exp(-t.score(fixture["model"], x["a"], x["b"]))), x["chance"], places=9)
+
+
+if __name__ == "__main__":
+    unittest.main()

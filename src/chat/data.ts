@@ -16,8 +16,10 @@ const HARDEST = 6;
 const EASIEST = 3;
 
 /** Says how far the figures can be trusted. */
-export const sourceNote = ({ predictions }: Pick<App, "predictions">) =>
-  predictions === "estimate"
+export const sourceNote = ({ predictions, engine }: Pick<App, "predictions" | "engine">) =>
+  predictions === "model"
+    ? `Predicted win rates and scores come from a model trained on collected battles, at equal card levels and between equally good players. It learned which cards win, work together and beat each other. In newer battles its favourite won ${percent(engine.model.evaluation?.accuracy ?? 0.5, 1)} of the time, so small differences say little. For a deck played 0 times the win rate is probably too high, because the app looks for the highest prediction.`
+    : predictions === "estimate"
     ? "Predicted win rates and scores are early estimates at equal card levels: the average win rate of the cards, corrected by how that exact deck did. They do not know which cards work well together or counter each other."
     : "Predicted win rates and scores come from a made-up sample model and say nothing about the real game.";
 
@@ -27,7 +29,7 @@ export function deckLine({ engine, collection }: AppData, title: string, deck: D
     return engine.cardName(id) + (form ? ` (${form === "hero" ? "Hero" : "Evolution"})` : "");
   });
   const m = engine.metrics(deck, collection);
-  return `Deck "${title}": ${cards.join(", ")}. Predicted win rate ${m.winRate.toFixed(1)}%${m.exactGames ? ` (by its cards alone ${m.cardsWinRate.toFixed(1)}%)` : ""}, score ${m.score.toFixed(1)}, confidence ${m.confidence.toFixed(0)} out of 100, average elixir ${m.averageElixir.toFixed(2)}, cycle ${m.cycle}, attack against defence ${m.attackDefence.toFixed(0)} out of 100, played ${whole(m.exactGames)} times in the collected battles${m.exactGames ? ` and won ${percent(m.exactWins, m.exactGames)}` : ""}.`;
+  return `Deck "${title}": ${cards.join(", ")}. Predicted win rate ${m.winRate.toFixed(1)}%${m.exactGames && engine.model.deckPriorGames ? ` (by its cards alone ${m.cardsWinRate.toFixed(1)}%)` : ""}, score ${m.score.toFixed(1)}, confidence ${m.confidence.toFixed(0)} out of 100, average elixir ${m.averageElixir.toFixed(2)}, cycle ${m.cycle}, attack against defence ${m.attackDefence.toFixed(0)} out of 100, played ${whole(m.exactGames)} times in the collected battles${m.exactGames ? ` and won ${percent(m.exactWins, m.exactGames)}` : ""}.`;
 }
 
 /** The hardest and easiest popular decks. Several decks can have the same name, so each name comes once. */

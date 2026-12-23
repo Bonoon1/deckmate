@@ -30,12 +30,28 @@ function memberLogit(member: ModelMember, a: Deck, b: Deck): number {
 }
 
 /**
+ * How strange a deck is, 0-1: the share of its pairs that are hardly ever played
+ * together, squared. People avoid bad combinations, so no battle shows how bad
+ * they are, and without this a search would run straight to them.
+ */
+function strangeness(model: ModelFile, cards: readonly CardId[], uses: (a: CardId, b: CardId) => number): number {
+  const { pairGames } = model;
+  if (!pairGames || cards.length < 2) return 0;
+  let known = 0;
+  for (let i = 0; i < cards.length; i++)
+    for (let j = i + 1; j < cards.length; j++) known += Math.min(1, uses(cards[i]!, cards[j]!) / pairGames);
+  return (1 - known / ((cards.length * (cards.length - 1)) / 2)) ** 2;
+}
+
+/**
  * Chance (0-1) that deck A beats deck B with equal levels and equally rated
  * players. Built from differences only, so predict(A, B) + predict(B, A) = 1.
  */
 export function predict(model: ModelFile, a: Deck, b: Deck): number {
+  const uses = (i: CardId, j: CardId) => model.support.pairs[pairKey(i, j)] ?? 0;
+  const strange = strangeness(model, a.cards, uses) - strangeness(model, b.cards, uses);
   let x = 0;
-  for (const member of model.members) x += member.share * memberLogit(member, a, b);
+  for (const member of model.members) x += member.share * (memberLogit(member, a, b) + (member.unusual ?? 0) * strange);
   return sigmoid(x);
 }
 
@@ -75,6 +91,8 @@ export function pairTable(weights: Weights | undefined): (a: CardId, b: CardId) 
 export function compileField(model: ModelFile, field: readonly { deck: Deck; meta: MetaDeck }[]) {
   const totalGames = field.reduce((n, f) => n + f.meta.games, 0);
   const popularity = field.map((f) => f.meta.games / totalGames);
+  const uses = pairTable(model.support.pairs);
+  const strange = field.map((f) => strangeness(model, f.deck.cards, uses));
   const members = model.members.map((member) => {
     const pair = pairTable(member.pairs);
     // Card weight plus its matchup weights against every known deck.
@@ -89,15 +107,16 @@ export function compileField(model: ModelFile, field: readonly { deck: Deck; met
       }
       return r;
     };
-    return { member, pair, row, opponent: field.map((f) => strength(member, f.deck)) };
+    return { member, pair, row, opponent: field.map((f, i) => strength(member, f.deck) + (member.unusual ?? 0) * strange[i]!) };
   });
   const total = new Float64Array(field.length);
   const x = new Float64Array(field.length);
 
   return ({ cards, forms }: Deck): FieldResult => {
     total.fill(0);
+    const odd = strangeness(model, cards, uses);
     const means = members.map(({ member, pair, row, opponent }) => {
-      let own = 0;
+      let own = (member.unusual ?? 0) * odd;
       for (let i = 0; i < cards.length; i++) {
         const form = forms[cards[i]!];
         if (form) own += member.forms?.[formKey(cards[i]!, form)] ?? 0;

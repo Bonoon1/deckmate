@@ -1,9 +1,13 @@
 import {
   GAME_MODES,
+  TRAINING_REASONS,
   type ApiCard,
   type ApiPlayerCard,
+  type Evaluation,
+  type ModelFile,
   type ModeStats,
   type StatsFile,
+  type TrainingReport,
 } from "../engine/index.ts";
 import type { ApiBattle, ApiBattleSide, ApiPlayer } from "./sample.ts";
 
@@ -15,6 +19,10 @@ export interface LiveData {
   cards: ApiCard[];
   /** null until enough battles have been collected, or when they cannot be read. */
   stats: StatsFile | null;
+  /** The trained model, once one has passed its test. */
+  model: ModelFile | null;
+  /** What the last training run found. */
+  training: TrainingReport | null;
 }
 
 /** Every error has one clear text; raw API messages are never shown. */
@@ -153,11 +161,72 @@ export function readStats(x: unknown): StatsFile | null {
   return x as unknown as StatsFile;
 }
 
+const isNumber = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+const isWeights = (x: unknown) => isObject(x) && Object.values(x).every(isNumber);
+const isTime = (x: unknown) => typeof x === "string" && !Number.isNaN(Date.parse(x));
+const isPart = (x: unknown) => isObject(x) && isNumber(x.games) && (x.accuracy === null || isNumber(x.accuracy));
+const isEvaluation = (x: unknown): x is Evaluation => {
+  if (!isObject(x) || !isObject(x.modes)) return false;
+  const { modes } = x;
+  return (
+    [x.accuracy, x.baselineAccuracy, x.logLoss, x.baselineLogLoss, x.trainGames, x.testGames].every(isNumber) &&
+    [x.testFrom, x.testTo].every(isTime) &&
+    isPart(x.unseenDecks) &&
+    GAME_MODES.every((m) => isPart(modes[m])) &&
+    Array.isArray(x.calibration) &&
+    x.calibration.every((c) => isObject(c) && [c.predicted, c.actual, c.games].every(isNumber))
+  );
+};
+
+/** Only a real model that was tested; anything else would give figures without a basis. */
+export function readModel(x: unknown): ModelFile | null {
+  if (!isObject(x) || x.formatVersion !== 1 || x.sample !== false || !isTime(x.trainedAt) || !isTime(x.trainedTo)) return null;
+  const { members, support } = x;
+  const complete =
+    Array.isArray(members) &&
+    members.length > 0 &&
+    members.every(
+      (m) =>
+        isObject(m) &&
+        isNumber(m.share) &&
+        isWeights(m.cards) &&
+        [m.forms, m.pairs, m.matchups].every((w) => w === undefined || isWeights(w)),
+    ) &&
+    [x.pairGames, ...members.map((m) => (m as Json).unusual)].every((n) => n === undefined || isNumber(n)) &&
+    isObject(support) &&
+    isWeights(support.cards) &&
+    isWeights(support.pairs) &&
+    isEvaluation(x.evaluation);
+  return complete ? (x as unknown as ModelFile) : null;
+}
+
+export function readTraining(x: unknown): TrainingReport | null {
+  const complete =
+    isObject(x) &&
+    x.formatVersion === 1 &&
+    isTime(x.checkedAt) &&
+    isNumber(x.battles) &&
+    isNumber(x.needed) &&
+    typeof x.live === "boolean" &&
+    (x.reason === null || TRAINING_REASONS.some((r) => r === x.reason)) &&
+    (x.evaluation === null || isEvaluation(x.evaluation));
+  return complete ? (x as unknown as TrainingReport) : null;
+}
+
 export function readLive(x: unknown): LiveData | null {
   if (!isObject(x) || typeof x.fetchedAt !== "string") return null;
   const player = readPlayer(x.player);
   const cards = readCards({ items: x.cards });
-  return player && cards && { fetchedAt: x.fetchedAt, player, battles: readBattles(x.battles), cards, stats: readStats(x.stats) };
+  if (!player || !cards) return null;
+  return {
+    fetchedAt: x.fetchedAt,
+    player,
+    battles: readBattles(x.battles),
+    cards,
+    stats: readStats(x.stats),
+    model: readModel(x.model),
+    training: readTraining(x.training),
+  };
 }
 
 /**

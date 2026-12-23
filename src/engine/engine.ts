@@ -27,7 +27,7 @@ import type {
 
 /** Points taken off the score when nothing is known about a deck. */
 const UNCERTAINTY_PENALTY = 12;
-/** From this many games a card pair counts as known. */
+/** From this many games a card pair counts as known, unless the model says otherwise. */
 const KNOWN_PAIR_GAMES = 100;
 /** Data counts as complete from about this many games. */
 const FULL_DATA_GAMES = 2000;
@@ -140,7 +140,7 @@ export function createEngine(data: EngineData) {
     for (let i = 0; i < cards.length; i++)
       for (let j = i + 1; j < cards.length; j++) {
         pairs++;
-        knownPairs += Math.min(1, pairGames(cards[i]!, cards[j]!) / KNOWN_PAIR_GAMES);
+        knownPairs += Math.min(1, pairGames(cards[i]!, cards[j]!) / (model.pairGames ?? KNOWN_PAIR_GAMES));
       }
     // One model cannot agree or disagree with anything, so it earns nothing here.
     const agreement =
