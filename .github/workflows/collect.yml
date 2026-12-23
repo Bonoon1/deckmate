@@ -3,10 +3,6 @@ on:
   schedule:
     - cron: "17 5,17 * * *"
   workflow_dispatch:
-  # Only to try out 2v2; goes away before merging.
-  push:
-    branches: [collect-2v2]
-    paths: [scripts/collect/**, .github/workflows/collect.yml]
 permissions:
   contents: write
 concurrency:

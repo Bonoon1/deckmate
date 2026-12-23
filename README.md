@@ -19,7 +19,7 @@ Open http://localhost:3000. No keys are needed.
 
 Copy `.env.example` to `.env.local` and fill in the first two values. A key for Gemini is optional. Live data stays locked behind the PIN, because the address of a deployed app is public. `/api/health` shows for each service whether it is set up and works, and nothing else.
 
-The workflow **Collect battles** runs twice a day in GitHub Actions. It needs the secret `CR_API_KEY`, and `SEED_TAG` (a player tag) for Trophy Road battles. It reads the logs of top players and of players around the seed, at no more than 5 requests per second. The result is one release called `data` with the battles of the last 30 days and the stats made from them. GitHub pauses scheduled workflows after 60 days without activity in the repository.
+The workflow **Collect battles** runs twice a day in GitHub Actions. It needs the secret `CR_API_KEY`, and `SEED_TAG` (a player tag) for Trophy Road battles. It reads the logs of top players and of players around the seed, at no more than 5 requests per second. The result is one release called `data` with the battles of the last 30 days and the stats made from them. Battles from 2v2 go to a file of their own and are not used yet. GitHub pauses scheduled workflows after 60 days without activity in the repository.
 
 ### The prediction model
 
