@@ -55,6 +55,20 @@ test("a refresh gets the collected data only when it is new, and keeps it when i
   await expect(page.getByText("These are counts of real battles")).toBeVisible();
 });
 
+test("a player from before this version is still there, and moves along", async ({ page }) => {
+  await open(page);
+  await page.evaluate(async () => {
+    const kept = await (await caches.open("deckmate-data")).match("/live.json");
+    localStorage.setItem("deckmate-live", await kept!.text());
+    await caches.delete("deckmate-data");
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Mock Player" }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect.poll(() => stored(page)).toContain("Mock Player");
+  expect(await page.evaluate(() => localStorage.getItem("deckmate-live"))).toBeNull();
+});
+
 test("a device that is locked again asks only for the PIN", async ({ page, context }) => {
   await open(page);
   await context.clearCookies();
