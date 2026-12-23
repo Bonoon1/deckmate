@@ -7,7 +7,7 @@ import {
 } from "../config/deck-rules.ts";
 import { buildCatalog } from "./levels.ts";
 import { compileField, formKey, pairTable, predict } from "./model.ts";
-import { arrangeDeck } from "./slots.ts";
+import { arrangeDeck, formsInSlots } from "./slots.ts";
 import { checkDeck, countRole } from "./validate.ts";
 import type {
   ApiCard,
@@ -34,7 +34,7 @@ const FULL_DATA_GAMES = 2000;
 /** Win rate spread in points at which the models count as fully disagreeing. */
 const FULL_DISAGREEMENT = 6;
 /** Decks are scored against this many of the most played decks. */
-const FIELD_SIZE = 40;
+const FIELD_SIZE = 60;
 
 const RARITY_EASE: Record<Rarity, number> = {
   common: 100,
@@ -53,18 +53,24 @@ export interface EngineData {
   roles: RoleTable;
   model: ModelFile;
   metaDecks: readonly MetaDeck[];
+  /** The decks this player meets, which every deck is scored against. Without them, the known decks. */
+  field?: readonly MetaDeck[];
 }
 
 export type Engine = ReturnType<typeof createEngine>;
 
 export function createEngine(data: EngineData) {
   const { model } = data;
-  const catalog = buildCatalog(data.cards, data.roles);
+  const catalog = new Map(buildCatalog(data.cards, data.roles));
 
   const formGames = new Map<string, number>();
   for (const { forms, games } of data.metaDecks)
-    for (const [id, form] of Object.entries(forms ?? {}))
+    for (const [id, form] of Object.entries(forms ?? {})) {
       formGames.set(formKey(Number(id), form), (formGames.get(formKey(Number(id), form)) ?? 0) + games);
+      // A form that was played exists, also when the card list does not know it yet.
+      const card = catalog.get(Number(id));
+      if (card && !card.forms.includes(form)) catalog.set(card.id, { ...card, forms: [...card.forms, form].sort() });
+    }
   const mostGames = Math.max(1, ...formGames.values());
   /** Popularity only breaks ties between forms the model has no opinion on. */
   const formValue = (id: CardId, form: "evolution" | "hero") =>
@@ -75,13 +81,28 @@ export function createEngine(data: EngineData) {
     cards: readonly CardId[],
     collection?: Collection,
     slots: readonly SlotRule[] = SLOT_RULES,
-  ) => arrangeDeck(cards, catalog, slots, { collection, formValue });
+    keep?: Deck["forms"],
+  ) => arrangeDeck(cards, catalog, slots, { collection, formValue, keep });
 
-  const known = data.metaDecks.flatMap((meta) => {
-    const deck = arrange(meta.cards);
-    return deck ? [{ meta, deck }] : [];
-  });
-  const field = [...known].sort((a, b) => b.meta.games - a.meta.games).slice(0, FIELD_SIZE);
+  /**
+   * A deck from a link. The link names no forms, but it lists the cards in slot
+   * order, and that says which ones are played as an Evolution or Hero.
+   */
+  const arrangeLink = (cards: readonly CardId[], collection?: Collection, slots: readonly SlotRule[] = SLOT_RULES) => {
+    const formsOf = (id: CardId) => (collection ? collection.get(id) : catalog.get(id))?.forms ?? [];
+    return arrange(cards, collection, slots, formsInSlots(cards.map((id) => ({ id, forms: formsOf(id) })), slots));
+  };
+
+  /** Counted decks keep the forms they were really played in. */
+  const ready = (decks: readonly MetaDeck[]) =>
+    decks.flatMap((meta) => {
+      const deck = meta.forms ? { cards: meta.cards, forms: meta.forms } : arrange(meta.cards);
+      return deck ? [{ meta, deck }] : [];
+    });
+  const known = ready(data.metaDecks);
+  const field = ready(data.field ?? data.metaDecks)
+    .sort((a, b) => b.meta.games - a.meta.games)
+    .slice(0, FIELD_SIZE);
   const scoreField = compileField(model, field);
   /** Card -> 1 for every known deck that holds it. */
   const holds = new Map<CardId, Uint8Array>();
@@ -182,6 +203,15 @@ export function createEngine(data: EngineData) {
       .sort((a, b) => a.winRate - b.winRate);
   }
 
+  /** Scores decks against these decks only, each counting the same. All chances are 0-100. */
+  function against(rivals: readonly Deck[]) {
+    const score = compileField(model, rivals.map((deck) => ({ deck, meta: { name: "", cards: [], games: 1, wins: 0 } })));
+    return (deck: Deck) => {
+      const { each, mean } = score(deck);
+      return { each: each.map((p) => p * 100), mean: mean * 100 };
+    };
+  }
+
   function weaknesses(deck: Deck): Weakness[] {
     const { cards } = deck;
     const count = (role: Role) => countRole(cards, role, catalog);
@@ -214,8 +244,9 @@ export function createEngine(data: EngineData) {
       const addsRole = catalog
         .get(id)
         ?.roles.find((role) => countRole(from.cards, role, catalog) === 0);
-      const swapped = arrange(from.cards.map((c) => (c === old ? id : c)));
-      if (!swapped) return { out: old, in: id, addsRole };
+      const cards = from.cards.map((c) => (c === old ? id : c));
+      const form = to.forms[id];
+      const swapped = { cards, forms: { ...from.forms, ...(form ? { [id]: form } : {}) } };
       let best = -1;
       let gain = 0;
       scoreField(swapped).each.forEach((p, i) => {
@@ -254,9 +285,13 @@ export function createEngine(data: EngineData) {
     model,
     /** Every known deck, not only the ones used for scoring. */
     metaDecks: known,
+    /** The decks every score is worked out against. */
+    field,
     arrange,
+    arrangeLink,
     metrics,
     matchups,
+    against,
     weaknesses,
     explainSwaps,
     similarity,

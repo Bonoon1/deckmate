@@ -17,6 +17,8 @@ export function CardTile({
   form,
   level,
   unlocked = [],
+  verb,
+  onTap,
 }: {
   id: CardId;
   /** The form this card is played in. */
@@ -24,6 +26,9 @@ export function CardTile({
   level?: number;
   /** Forms the player has unlocked; shown in the collection. */
   unlocked?: readonly Form[];
+  /** Makes the tile a button; the verb says what it does, such as "Add". */
+  verb?: string;
+  onTap?: () => void;
 }) {
   const { engine } = useApp();
   const [broken, setBroken] = useState<readonly string[]>([]);
@@ -50,8 +55,9 @@ export function CardTile({
     </span>
   );
   const levelLabel = level && <span className="tile-level">Lv {level}</span>;
-  return (
-    <li className={picture ? "tile with-picture" : "tile"} aria-label={label}>
+  const look = picture ? "tile with-picture" : "tile";
+  const content = (
+    <>
       {picture ? (
         <>
           {/* Shown exactly as Supercell made it, so no labels on top and no next/image, which would re-encode it. */}
@@ -83,6 +89,17 @@ export function CardTile({
       <span className="tile-name" aria-hidden>
         {card?.name ?? `Card ${id}`}
       </span>
+    </>
+  );
+  return onTap ? (
+    <li className="tile-cell">
+      <button type="button" className={look} aria-label={`${verb} ${label}`} onClick={onTap}>
+        {content}
+      </button>
+    </li>
+  ) : (
+    <li className={look} aria-label={label}>
+      {content}
     </li>
   );
 }

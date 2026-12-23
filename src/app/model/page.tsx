@@ -2,7 +2,7 @@
 
 import { NeedPlayer, Page } from "@/components/Shell";
 import { When } from "@/components/When";
-import type { Evaluation, TrainingReport } from "@/engine";
+import { rangeName, type Evaluation, type TrainingReport } from "@/engine";
 import { percent, whole } from "@/lib/format";
 import { useApp, useAppState } from "@/lib/store";
 
@@ -67,6 +67,13 @@ function Results({ evaluation: e }: { evaluation: Evaluation }) {
         {table("Test battles", parts)}
         <p className="note">Experimental decks are new by definition, so the last row says most about those.</p>
       </section>
+      {!!e.heights?.length && (
+        <section>
+          <h2>At which height</h2>
+          {table("Height", e.heights.map((h) => [rangeName(h), share(h.accuracy), whole(h.games)]))}
+          <p className="note">A height that is missing here had too few test battles to say anything.</p>
+        </section>
+      )}
       <section>
         <h2>Do the chances come true?</h2>
         <p className="note">When the model gives the favourite this chance, how often does that deck really win?</p>
@@ -161,7 +168,7 @@ export default function ModelPage() {
             <ul className="plain">
               <li>How well you or your opponent plays. Every prediction assumes two equal players.</li>
               <li>Your card levels. Too few collected battles have a real level difference, so all cards count as equal.</li>
-              <li>Players outside the collected battles, which are mostly from the top.</li>
+              <li>Players at heights with few collected battles. The top is covered best.</li>
             </ul>
           </section>
         </>

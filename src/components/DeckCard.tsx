@@ -2,9 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { deckLink, DECK_SIZE, type Deck, type DeckMetrics } from "@/engine";
-import { deckName, type App } from "@/lib/app";
-import { sameDeck, saveDeck, update, useApp, useAppState } from "@/lib/store";
+import { deckLink, DECK_SIZE, type CardId, type Deck, type DeckMetrics } from "@/engine";
+import { deckName, testedHere, type App } from "@/lib/app";
+import { changeTools, sameDeck, saveDeck, update, useApp, useAppState } from "@/lib/store";
 import { CardGrid, CardTile } from "./CardTile";
 
 const count = (n: number) => n.toLocaleString("en-US");
@@ -26,14 +26,24 @@ export function predictionSource(app: App): string {
     : "This figure comes from a made-up sample model, so it says nothing about the real game.";
 }
 
+/** The same, for the player's own height. Models from before heights were tested say nothing about it. */
+function sourceHere(app: App): string {
+  if (app.predictions !== "model" || !app.engine.model.evaluation?.heights) return "";
+  const here = testedHere(app);
+  return here?.accuracy == null
+    ? " At your own height it was hardly tested, so be extra careful there."
+    : ` At your own height that was ${(here.accuracy * 100).toFixed(1)}% of ${count(here.games)}.`;
+}
+
 function figures(m: DeckMetrics, app: App): Figure[] {
   const source = predictionSource(app);
+  const field = app.opponents ? `the ${app.engine.field.length} decks played most at ${app.opponents.exact ? "your height" : "the nearest heights with enough battles"} (${app.opponents.range})` : "known decks";
   const won = m.exactGames ? `, of which ${((m.exactWins / m.exactGames) * 100).toFixed(1)}% were won` : "";
   return [
     {
       label: "Win rate",
       value: `${m.winRate.toFixed(1)}%`,
-      explain: `Win rate at equal levels: the predicted average against known decks, weighted by how often they are played. ${source} There is not enough data yet to include your card levels. Ranking score: ${m.score.toFixed(1)}, which is the win rate minus a penalty for uncertainty.`,
+      explain: `Win rate at equal levels: the predicted average against ${field}, weighted by how often they are played. ${source}${sourceHere(app)} There is not enough data yet to include your card levels. Ranking score: ${m.score.toFixed(1)}, which is the win rate minus a penalty for uncertainty.`,
     },
     {
       label: "Data",
@@ -109,6 +119,7 @@ export function DeckCard({
   inChat = false,
   facts,
   folded = false,
+  onCard,
 }: {
   deck: Deck;
   title: string;
@@ -120,6 +131,8 @@ export function DeckCard({
   facts?: string;
   /** For long lists: only the cards show, the rest opens with a tap. */
   folded?: boolean;
+  /** On the Tools screen a tap on a card takes it out. */
+  onCard?: (id: CardId) => void;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -139,6 +152,12 @@ export function DeckCard({
       },
     }));
     router.push("/chat");
+  };
+
+  const edit = () => {
+    changeTools({ tab: "deck", deck });
+    router.push("/tools");
+    scrollTo({ top: 0 });
   };
 
   const rest = () => (
@@ -180,6 +199,11 @@ export function DeckCard({
                 Discuss
               </button>
             )}
+            {!onCard && (
+              <button type="button" className="button" onClick={edit}>
+                Edit
+              </button>
+            )}
           </div>
           <p className="note">Check your Evolution, Hero and Tower Troop in the game.</p>
         </>
@@ -202,7 +226,7 @@ export function DeckCard({
       {facts && <p className="deck-facts">{facts}</p>}
       <CardGrid>
         {deck.cards.map((id) => (
-          <CardTile key={id} id={id} form={deck.forms[id]} level={collection.get(id)?.level} />
+          <CardTile key={id} id={id} form={deck.forms[id]} level={collection.get(id)?.level} verb="Take out" onTap={onCard && (() => onCard(id))} />
         ))}
       </CardGrid>
       {folded ? (

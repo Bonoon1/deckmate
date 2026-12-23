@@ -1,47 +1,39 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
 import { DeckCard } from "@/components/DeckCard";
+import { HeightPicker } from "@/components/HeightPicker";
 import { NeedPlayer, Page } from "@/components/Shell";
-import type { Search } from "@/engine";
-import { deckName, type App } from "@/lib/app";
-import { getLive, useApp, useAppState } from "@/lib/store";
+import { deckName } from "@/lib/app";
+import type { Settings } from "@/lib/settings";
+import { changeTools, useApp, useAppState } from "@/lib/store";
+import { useJob } from "@/lib/useJob";
 
-type Result = ReturnType<Search["recommend"]>;
-/** The same data always gives the same decks, so one search per player is enough. */
-const found = new WeakMap<App, Result>();
-
-function useDecks(app: App, enabled: boolean): Result | null {
-  const [, refresh] = useState(0);
-  const result = found.get(app) ?? null;
-  useEffect(() => {
-    if (!enabled || found.has(app)) return;
-    const finish = (r: Result) => {
-      found.set(app, r);
-      refresh((n) => n + 1);
-    };
-    const direct = () => finish(app.search.recommend());
-    if (typeof Worker === "undefined") {
-      const timer = setTimeout(direct);
-      return () => clearTimeout(timer);
-    }
-    const worker = new Worker(new URL("../../lib/recommend.worker.ts", import.meta.url), { type: "module" });
-    worker.onmessage = (e: MessageEvent<Result>) => finish(e.data);
-    worker.onerror = direct;
-    worker.postMessage(getLive());
-    return () => worker.terminate();
-  }, [app, enabled]);
-  return result;
+function chosen({ excluded, priorities }: Settings): string {
+  const wishes = Object.values(priorities).filter((p) => p !== "none").length;
+  const parts = [
+    ...(excluded.length ? [`${excluded.length} ${excluded.length === 1 ? "card" : "cards"} excluded`] : []),
+    ...(wishes ? [`${wishes} ${wishes === 1 ? "priority" : "priorities"} set`] : []),
+  ];
+  return parts.length ? `Preferences: ${parts.join(", ")}` : "Exclude cards or set priorities";
 }
 
 export default function DecksPage() {
   const state = useAppState();
   const app = useApp();
   const ready = !!state?.player;
-  const result = useDecks(app, ready);
+  const result = useJob<"recommend">(app, ready ? { type: "recommend" } : null);
   return (
     <Page title="Decks for you">
       {state && !ready && <NeedPlayer reason="Decks are built from the cards a player owns." />}
+      {ready && (
+        <>
+          <HeightPicker />
+          <Link className="button" href="/tools" onClick={() => changeTools({ tab: "preferences" })}>
+            {chosen(app.settings)}
+          </Link>
+        </>
+      )}
       {ready && !result && (
         <p className="loading" role="status">
           Comparing decks from your cards…

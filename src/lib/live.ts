@@ -4,6 +4,7 @@ import {
   type ApiCard,
   type ApiPlayerCard,
   type Evaluation,
+  type Height,
   type ModelFile,
   type ModeStats,
   type StatsFile,
@@ -68,12 +69,14 @@ function readPlayerCard(x: unknown): ApiPlayerCard[] {
 export function readPlayer(x: unknown): ApiPlayer | null {
   if (!isObject(x) || typeof x.tag !== "string" || typeof x.name !== "string" || !Array.isArray(x.cards)) return null;
   const arena = isObject(x.arena) ? x.arena : {};
+  const ranked = x.currentPathOfLegendSeasonResult;
   return {
     tag: text(x.tag),
     name: text(x.name),
     trophies: number(x.trophies),
     bestTrophies: number(x.bestTrophies),
     arena: { name: text(arena.name, "Unknown arena"), rawName: text(arena.rawName) },
+    currentPathOfLegendSeasonResult: isObject(ranked) && isId(ranked.leagueNumber) ? { leagueNumber: ranked.leagueNumber, trophies: number(ranked.trophies) } : null,
     cards: x.cards.flatMap(readPlayerCard),
     supportCards: list(x.currentDeckSupportCards ?? x.supportCards).flatMap(readPlayerCard),
     currentDeck: list(x.currentDeck).flatMap(readPlayerCard),
@@ -100,7 +103,7 @@ export function readBattles(x: unknown): ApiBattle[] {
     const team = list(b.team).flatMap(readSide);
     const opponent = list(b.opponent).flatMap(readSide);
     if (!team.length || !opponent.length) return [];
-    return [{ type: text(b.type), battleTime: text(b.battleTime), team, opponent }];
+    return [{ type: text(b.type), battleTime: text(b.battleTime), ...(isId(b.leagueNumber) ? { leagueNumber: b.leagueNumber } : {}), team, opponent }];
   });
 }
 
@@ -128,6 +131,21 @@ export function readCards(x: unknown): ApiCard[] | null {
   return cards.length ? cards : null;
 }
 
+const isDecks = (x: unknown) =>
+  Array.isArray(x) &&
+  x.every(
+    (d) =>
+      isObject(d) &&
+      Array.isArray(d.cards) &&
+      d.cards.length === 8 &&
+      d.cards.every(isId) &&
+      isObject(d.forms) &&
+      Object.values(d.forms).every((f) => f === "evolution" || f === "hero") &&
+      typeof d.games === "number" &&
+      typeof d.wins === "number",
+  );
+const isHeight = (x: unknown): x is Json & Height =>
+  isObject(x) && (x.league === null || isId(x.league)) && typeof x.from === "number" && (x.to === null || typeof x.to === "number");
 const isMode = (x: unknown): x is ModeStats =>
   isObject(x) &&
   typeof x.battles === "number" &&
@@ -140,18 +158,8 @@ const isMode = (x: unknown): x is ModeStats =>
       Array.isArray(p.cards) &&
       p.cards.every((c) => Array.isArray(c) && c.length === 3 && c.every((n) => typeof n === "number")),
   ) &&
-  Array.isArray(x.decks) &&
-  x.decks.every(
-    (d) =>
-      isObject(d) &&
-      Array.isArray(d.cards) &&
-      d.cards.length === 8 &&
-      d.cards.every(isId) &&
-      isObject(d.forms) &&
-      Object.values(d.forms).every((f) => f === "evolution" || f === "hero") &&
-      typeof d.games === "number" &&
-      typeof d.wins === "number",
-  );
+  isDecks(x.decks) &&
+  (x.heights === undefined || (Array.isArray(x.heights) && x.heights.every((h) => isHeight(h) && typeof h.games === "number" && isDecks(h.decks))));
 
 export function readStats(x: unknown): StatsFile | null {
   if (!isObject(x) || x.formatVersion !== 1 || typeof x.updatedAt !== "string" || typeof x.collectingSince !== "string")
@@ -173,6 +181,7 @@ const isEvaluation = (x: unknown): x is Evaluation => {
     [x.testFrom, x.testTo].every(isTime) &&
     isPart(x.unseenDecks) &&
     GAME_MODES.every((m) => isPart(modes[m])) &&
+    (x.heights === undefined || (Array.isArray(x.heights) && x.heights.every((h) => isHeight(h) && isPart(h) && GAME_MODES.some((m) => m === (h as Json).mode)))) &&
     Array.isArray(x.calibration) &&
     x.calibration.every((c) => isObject(c) && [c.predicted, c.actual, c.games].every(isNumber))
   );

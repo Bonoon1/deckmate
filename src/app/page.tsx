@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CardGrid, CardTile } from "@/components/CardTile";
 import { DeckCard } from "@/components/DeckCard";
+import { League } from "@/components/League";
 import { Page } from "@/components/Shell";
 import { When } from "@/components/When";
 import { DECK_SIZE } from "@/engine";
@@ -242,6 +243,7 @@ function Profile() {
       <p className="note">
         {player.arena.name}.{tower && ` Tower Troop: ${tower}.`}
       </p>
+      <League />
       <section>
         <h2>Current deck</h2>
         {player.currentDeck.length ? (

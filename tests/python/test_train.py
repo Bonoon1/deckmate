@@ -63,6 +63,18 @@ class Training(unittest.TestCase):
         self.assertLess(e["logLoss"], np.log(2))
         self.assertEqual(e["trainGames"] + e["testGames"], len(self.battles))
 
+    def test_results_per_height(self):
+        ladder = [h for h in self.report["evaluation"]["heights"] if h["mode"] == "ladder"]
+        ranked = [h for h in self.report["evaluation"]["heights"] if h["mode"] == "ranked"]
+        self.assertEqual(ladder, [])  # too few test battles to say anything
+        self.assertEqual([(h["league"], h["from"], h["to"], h["games"]) for h in ranked], [(7, 2000, 2400, self.report["evaluation"]["modes"]["ranked"]["games"])])
+
+    def test_no_rating_is_no_difference(self):
+        battles = world(3)
+        for b, (one, two) in zip(battles, ((2100, 2000), (2100, None), (0, 2000))):
+            b["a"]["r"], b["b"]["r"] = one, two
+        self.assertEqual(list(t.Data(battles).rating), [1, 0, 0])
+
     def test_no_battle_is_in_both_training_and_test(self):
         data = t.Data(self.battles)
         known, test, day = t.split_by_day(data.time, np.arange(len(data)), t.TEST_SHARE)

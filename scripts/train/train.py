@@ -20,7 +20,7 @@ from scipy.optimize import minimize
 from scipy.sparse import csr_matrix, hstack
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "collect"))
-from collect import MODES, battle_key, iso, load  # noqa: E402
+from collect import HEIGHTS, MODES, battle_key, height, iso, load, place  # noqa: E402
 
 MIN_BATTLES = 20_000
 """Below this the model may not go live."""
@@ -31,6 +31,8 @@ SUSPICIOUS_ACCURACY = 0.70
 MEMBERS = 4
 """Together they give the full model. Each differs from it as much as a model trained on its own
 random draw of battles would, so where they disagree, the data is thin."""
+MIN_HEIGHT_TEST = 200
+"""With fewer test battles than this at one height, a result there is mostly luck."""
 MIN_SEEN = 10
 """Pairs and matchups seen less often than this are left out."""
 KNOWN_PAIR_SHARE = 0.004
@@ -77,7 +79,9 @@ class Data:
         self.time = np.array([b["t"] for b in battles])
         self.mode = np.array([b["m"] for b in battles])
         rating = [[b[s]["r"] for s in "ab"] for b in battles]
-        self.rating = np.array([(a - b) / 100 if a is not None and b is not None else 0 for a, b in rating], dtype=float)
+        # Only the highest Ranked league has a rating, so against anyone lower there is nothing to compare.
+        self.rating = np.array([(a - b) / 100 if a and b else 0 for a, b in rating], dtype=float)
+        self.height = [height(b, b["a"]) for b in battles]
         towers = [[(b[s]["s"] or [0])[0] for b in battles] for s in "ab"]
         self.tower_ids, tower = np.unique(np.array(towers, dtype=np.int64), return_inverse=True)
         self.towers = tower.reshape(2, len(battles))
@@ -304,6 +308,11 @@ def evaluate(data, odds, simple, test, train_rows):
         "unseenDecks": part(unseen),
         "modes": {m: part(data.mode[test] == m) for m in MODES.values()},
         "calibration": calibration(odds, won),
+        "heights": [
+            {"mode": h[0], **place(h), **part(mask)}
+            for h in HEIGHTS
+            if (mask := np.array([data.height[i] == h for i in test])).sum() >= MIN_HEIGHT_TEST
+        ],
     }
 
 
@@ -416,6 +425,7 @@ def build(battles, live=None, now=None):
     print(f"Battles: {len(battles)}, trained on {len(known)}, tested on {len(test)} from {e['testFrom']}.")
     print(f"Accuracy {e['accuracy']:.1%}, simple model {e['baselineAccuracy']:.1%}. Log loss {e['logLoss']:.4f}, simple model {e['baselineLogLoss']:.4f}, guessing 0.6931.")
     print(f"Unseen decks: {e['unseenDecks']}. By mode: {e['modes']}.")
+    print("By height: " + ", ".join(f"{h['mode']} {h['league'] or ''} {h['from']}+ {h['accuracy']:.1%} of {h['games']}" for h in e["heights"]) + ".")
     print(f"Fully unusual deck: {full['unusual'][0]:.2f} log-odds. A pair is normal from {pair_games} uses.")
     print(f"One average level more: {nuisance[len(MODES)]:.2f} log-odds, from {gap.sum()} battles with a real difference. Not used in the app.")
     if against:

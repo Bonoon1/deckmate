@@ -124,7 +124,7 @@ describe("collected battles", () => {
     expect(real.predict(a!, b!)).toBeGreaterThan(55);
     expect(real.predict(a!, b!)).toBeLessThan(62);
     expect(real.predict(a!, b!) + real.predict(b!, a!)).toBeCloseTo(100, 9);
-    expect(real.metrics(a!)).toMatchObject({ exactGames: 400, exactWins: 220 });
+    expect(real.metrics(a!)).toMatchObject({ exactGames: 800, exactWins: 440 }); // both modes together
     // One simple model cannot confirm itself, so confidence stays limited.
     expect(real.metrics(a!).confidence).toBeLessThanOrEqual(75);
     expect(a!.forms).toMatchObject(stats().modes.ranked.decks[0]!.forms);

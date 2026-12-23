@@ -1,0 +1,67 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { App } from "./app.ts";
+import { runJob, type Job, type JobResult, type JobType } from "./jobs.ts";
+import type { JobMessage } from "./jobs.worker.ts";
+
+let worker: Worker | null = null;
+let broken = false;
+/** What the worker already has. */
+let sent: App["source"] | undefined;
+let next = 0;
+const waiting = new Map<number, { done: (result: unknown) => void; direct: () => void }>();
+
+function start(): Worker | null {
+  if (worker || broken || typeof Worker === "undefined") return worker;
+  worker = new Worker(new URL("./jobs.worker.ts", import.meta.url), { type: "module" });
+  worker.onmessage = ({ data }: MessageEvent<{ id: number; result: unknown }>) => {
+    waiting.get(data.id)?.done(data.result);
+    waiting.delete(data.id);
+  };
+  // Without a working worker the page does the work itself.
+  worker.onerror = () => {
+    broken = true;
+    worker?.terminate();
+    worker = null;
+    const jobs = [...waiting.values()];
+    waiting.clear();
+    jobs.forEach((j) => j.direct());
+  };
+  return worker;
+}
+
+function run(app: App, job: Job): Promise<unknown> {
+  return new Promise((done) => {
+    const direct = () => setTimeout(() => done(runJob(app, job)));
+    const to = start();
+    if (!to) return direct();
+    const id = next++;
+    waiting.set(id, { done, direct });
+    to.postMessage({ id, job, settings: app.settings, ...(sent === app.source ? {} : { live: app.source }) } satisfies JobMessage);
+    sent = app.source;
+  });
+}
+
+/** The same question about the same data always has the same answer, so one search is enough. */
+const answers = new WeakMap<App, Map<string, unknown>>();
+
+/** The answer to a job, or null while it is being worked out. Pass null when there is nothing to work out. */
+export function useJob<T extends JobType>(app: App, job: Extract<Job, { type: T }> | null): JobResult<T> | null {
+  const [, refresh] = useState(0);
+  const key = job && JSON.stringify(job);
+  const known = key ? answers.get(app)?.get(key) : undefined;
+  useEffect(() => {
+    if (!key || answers.get(app)?.has(key)) return;
+    let here = true;
+    void run(app, JSON.parse(key) as Job).then((result) => {
+      const mine = answers.get(app) ?? new Map<string, unknown>();
+      answers.set(app, mine.set(key, result));
+      if (here) refresh((n) => n + 1);
+    });
+    return () => {
+      here = false;
+    };
+  }, [app, key]);
+  return (known ?? null) as JobResult<T> | null;
+}

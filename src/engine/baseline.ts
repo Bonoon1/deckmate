@@ -1,5 +1,6 @@
 import { pairKey } from "./model.ts";
 import type { Catalog } from "./levels.ts";
+import { addDecks, type HeightStats } from "./heights.ts";
 import type { CardId, Form, MetaDeck, ModelFile, Weights } from "./types.ts";
 
 export const GAME_MODES = ["ranked", "ladder"] as const;
@@ -25,6 +26,8 @@ export interface ModeStats {
   /** Only the periods that collecting already covers. */
   periods: PeriodStats[];
   decks: DeckStat[];
+  /** The same per height, from low to high. Missing in files from before 2026-12-23. */
+  heights?: HeightStats[];
 }
 /** Made by scripts/collect/collect.py from the collected battles. */
 export interface StatsFile {
@@ -91,5 +94,9 @@ export function autoName(cards: readonly CardId[], catalog: Catalog): string {
   return parts.length ? parts.join(" + ") : "Unknown deck";
 }
 
+export const withNames = (decks: readonly DeckStat[], catalog: Catalog): MetaDeck[] =>
+  decks.map((d) => ({ ...d, name: autoName(d.cards, catalog) }));
+
+/** Every popular deck of both modes, with all its collected games. */
 export const metaDecksFrom = (stats: StatsFile, catalog: Catalog): MetaDeck[] =>
-  stats.modes.ranked.decks.map((d) => ({ ...d, name: autoName(d.cards, catalog) }));
+  withNames(addDecks(GAME_MODES.map((mode) => stats.modes[mode].decks)), catalog);

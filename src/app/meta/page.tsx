@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Choice } from "@/components/Choice";
 import { DeckCard } from "@/components/DeckCard";
 import { NeedPlayer, Page } from "@/components/Shell";
 import { When } from "@/components/When";
@@ -15,23 +16,6 @@ const SORTS: ["use" | "win", string][] = [["use", "Most used"], ["win", "Win rat
 const periodName = (days: number) => (days === 1 ? "1 day" : `${days} days`);
 /** Below this a win rate is mostly luck, so it is left out of that ranking. */
 const MIN_USES = 50;
-
-function Choice<T extends string | number>({ label, value, options, onChange }: {
-  label: string;
-  value: T;
-  options: readonly (readonly [T, string])[];
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div className="choice" role="group" aria-label={label}>
-      {options.map(([v, text]) => (
-        <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}>
-          {text}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function PopularDeck({ deck, battles }: { deck: DeckStat; battles: number }) {
   const { engine } = useApp();
@@ -141,8 +125,8 @@ export default function MetaPage() {
       ) : stats ? (
         <>
           <p>
-            These are counts of real battles, but only the ones this app collected: top players and their opponents in
-            Ranked, and a chain of opponents on Trophy Road.
+            These are counts of real battles, but only the ones this app collected: top players and their opponents, and
+            clan members at every height. They cover all heights together.
           </p>
           <Choice label="Game mode" value={mode} options={MODES} onChange={setMode} />
           <Mode key={mode} stats={stats.modes[mode]} />

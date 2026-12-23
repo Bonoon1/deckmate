@@ -25,10 +25,21 @@ describe("saving", () => {
     const file = store.exportSaved();
     store.deleteItem("decks", id);
     expect(store.getState().saved.decks).toEqual([]);
-    expect(store.importSaved(file)).toEqual({ added: 1 });
-    expect(store.importSaved(file)).toEqual({ added: 0 });
+    expect(store.importSaved(file)).toEqual({ added: 1, settings: false });
+    expect(store.importSaved(file)).toEqual({ added: 0, settings: false });
     expect(store.getState().saved.decks[0]).toMatchObject({ name: "Renamed", deck });
     expect(JSON.parse(memory.get("deckmate")!).saved.decks).toHaveLength(1);
+  });
+
+  it("takes preferences along, but never over those already set here", () => {
+    store.changeSettings({ mode: "ladder", excluded: [26000000], priorities: { f2p: "high" } });
+    const file = store.exportSaved();
+    store.changeSettings({ excluded: [26000001] });
+    expect(store.importSaved(file)).toEqual({ added: 0, settings: false });
+    expect(store.getState().settings.excluded).toEqual([26000001]);
+    store.changeSettings({ mode: null, excluded: [], priorities: { f2p: "none" } });
+    expect(store.importSaved(file)).toEqual({ added: 0, settings: true });
+    expect(store.getState().settings).toEqual({ mode: "ladder", excluded: [26000000], priorities: { f2p: "high" } });
   });
 
   it("refuses damaged files and leaves saved items alone", () => {
@@ -36,7 +47,7 @@ describe("saving", () => {
     for (const bad of ["nope", "{}", "null", '{"app":"deckmate","version":1,"saved":{"decks":1}}'])
       expect(store.importSaved(bad)).toHaveProperty("error");
     const half = { app: "deckmate", version: 1, saved: { decks: [{ id: "x", name: "Bad", savedAt: "", deck: { cards: ["<b>"] } }], ideas: [], chats: [] } };
-    expect(store.importSaved(JSON.stringify(half))).toEqual({ added: 0 });
+    expect(store.importSaved(JSON.stringify(half))).toEqual({ added: 0, settings: false });
     expect(store.getState().saved.decks.map((d) => d.name)).toEqual(["Keep"]);
   });
 });

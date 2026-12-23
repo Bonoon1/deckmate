@@ -7,6 +7,7 @@ import { useApp, useSaveFailed } from "@/lib/store";
 const TABS = [
   { href: "/", label: "Player", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9c0-4 3.6-6 8-6s8 2 8 6" },
   { href: "/decks", label: "Decks", icon: "M4 7h10v14H4zM8 7V3h12v14h-6" },
+  { href: "/tools", label: "Tools", icon: "M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6" },
   { href: "/meta", label: "Meta", icon: "M4 20V11h4v9M10 20V4h4v16M16 20v-6h4v6" },
   { href: "/chat", label: "Chat", icon: "M4 4h16v12h-9l-5 4v-4H4z" },
   { href: "/saved", label: "Saved", icon: "M6 21V3h13l-3 5 3 5H6" },

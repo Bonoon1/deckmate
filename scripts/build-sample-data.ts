@@ -204,6 +204,7 @@ const battles = Array.from({ length: 12 }, (_, i) => {
   });
   return {
     type: ranked ? "pathOfLegend" : "PvP",
+    leagueNumber: ranked ? 4 : 1,
     battleTime: time.toISOString().replace(/[-:]/g, ""),
     gameMode: ranked ? { id: 72000464, name: "Ranked1v1_NewArena2" } : { id: 72000006, name: "Ladder" },
     deckSelection: "collection",
@@ -221,6 +222,7 @@ write(
     trophies: 7630,
     bestTrophies: 7815,
     arena: { id: 54000141, name: "Magic Academy", rawName: "Arena_L15" },
+    currentPathOfLegendSeasonResult: { leagueNumber: 4, trophies: 0, rank: null },
     cards: owned,
     supportCards: tower,
     // Like the real API: in slot order, with every form the player owns.
@@ -234,7 +236,7 @@ write(
 write("battlelog.json", battles, 1);
 
 /** Made-up use and wins per card, in the shape of the collected stats. */
-function sampleMode(battles: number) {
+function sampleMode(battles: number, places: [league: number | null, from: number, to: number | null, games: number][]) {
   const decks = [...engine.metaDecks].sort((a, b) => b.meta.games - a.meta.games);
   const total = decks.reduce((n, d) => n + d.meta.games, 0);
   const periods = [1, 7, 30].map((days) => {
@@ -246,6 +248,17 @@ function sampleMode(battles: number) {
     });
     return { days, battles: inPeriod, cards: list };
   });
+  /** At each height the same decks are popular in another order. */
+  const heights = places.map(([league, from, to, games], place) => ({
+    league, from, to, games,
+    decks: decks
+      .map(({ meta, deck }, i) => {
+        const share = 1 + ((i * 7 + place * 11) % decks.length);
+        const played = Math.round((games * 0.6 * share) / ((decks.length * (decks.length + 1)) / 2));
+        return { cards: deck.cards, forms: deck.forms, games: played, wins: Math.round((played * meta.wins) / meta.games) };
+      })
+      .sort((a, b) => b.games - a.games),
+  }));
   return {
     battles,
     from: "2026-11-22T06:00:00Z",
@@ -256,6 +269,7 @@ function sampleMode(battles: number) {
       const games = Math.round((meta.games / total) * 2 * battles * 0.6);
       return { cards: deck.cards, forms: deck.forms, games, wins: Math.round((games * meta.wins) / meta.games) };
     }),
+    heights,
   };
 }
 write("stats.json", {
@@ -263,7 +277,11 @@ write("stats.json", {
   sample: true,
   updatedAt: "2026-12-22T05:20:00Z",
   collectingSince: "2026-11-22T06:00:00Z",
-  modes: { ranked: sampleMode(24000), ladder: sampleMode(9000) },
+  modes: {
+    ranked: sampleMode(24000, [[4, 0, null, 3000], [7, 2000, 2400, 9000], [7, 2400, null, 30000]]),
+    // The sample player has 7,630 trophies, where too little was collected.
+    ladder: sampleMode(9000, [[null, 7000, 8000, 300], [null, 8000, 9000, 1400], [null, 13000, null, 12000]]),
+  },
 });
 
 const rates = engine.metaDecks.map(({ deck, meta }) => ({ name: meta.name, ...engine.metrics(deck) }));
