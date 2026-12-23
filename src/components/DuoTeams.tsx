@@ -5,7 +5,7 @@ import { DECK_SIZE, DUO_LEVEL, type Deck, type KeptDeck, type Side } from "@/eng
 import { deckName, myDecks } from "@/lib/app";
 import { linkedDeck, partnerDeck, type Partner } from "@/lib/duo";
 import { percent, whole } from "@/lib/format";
-import { forgetPartner, lookUpPartner, useApp, useAppState } from "@/lib/store";
+import { forgetPartner, isStale, lookUpPartner, useApp, useAppState } from "@/lib/store";
 import { useJob } from "@/lib/useJob";
 import { Choice } from "./Choice";
 import { LinkForm, Rows } from "./DeckSource";
@@ -23,10 +23,12 @@ const LABEL = "Partner's player tag";
 function PartnerBox({ partner }: { partner: Partner }) {
   const [changing, setChanging] = useState<"partner" | "pin" | null>(null);
   const { name, tag } = partner.player;
+  // The 2v2 battles come along with a partner, so without them it is worth asking sooner.
+  const complete = !!useApp().stats?.duo?.teams.length;
   return (
     <section className="partner">
       <h2>You play with {name}</h2>
-      <Refresh key={tag} tag={tag} fetchedAt={partner.fetchedAt} find={lookUpPartner} old={isOld} onLocked={() => setChanging("pin")} />
+      <Refresh key={tag} tag={tag} fetchedAt={partner.fetchedAt} find={lookUpPartner} old={complete ? isOld : isStale} onLocked={() => setChanging("pin")} />
       {changing ? (
         <div className="own-tag">
           <TagForm
@@ -134,8 +136,8 @@ function Teams({ partner }: { partner: Partner }) {
     if (result === "no-battles")
       return (
         <p className="banner">
-          There are no recent 2v2 battles to score a team against. They come in when battles are collected, twice a day. If this
-          stays, the game may not have 2v2 right now.
+          This device has no recent 2v2 battles to score a team against. Tap Refresh for the newest ones; they are collected twice
+          a day. If this stays, the game may not have 2v2 right now.
         </p>
       );
     if ("short" in result)

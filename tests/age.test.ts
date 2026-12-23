@@ -36,5 +36,9 @@ describe("data that is on the device already", () => {
     expect(withKept(live(null, null, null), live("s", "m", "t"))).toMatchObject({ stats: "s", model: "m", training: "t" });
     expect(withKept(live("S", null, "T"), live("s", "m", "t"))).toMatchObject({ stats: "S", model: "m", training: "T" });
     expect(withKept(live(null, null, null), null)).toMatchObject({ stats: null, model: null, training: null });
+    // A server that is behind does not take newer stats away again.
+    const [older, newer] = ["2026-12-23T21:59:17Z", "2026-12-23T22:17:31Z"].map((updatedAt) => ({ updatedAt }));
+    expect(withKept(live(older, null, null), live(newer, null, null)).stats).toBe(newer);
+    expect(withKept(live(newer, null, null), live(older, null, null)).stats).toBe(newer);
   });
 });

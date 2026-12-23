@@ -285,9 +285,34 @@ for (const width of [375, 430])
     expect(errors).toEqual([]);
   });
 
-test("2v2 without recent 2v2 battles", async ({ page }) => {
-  await open(page, { model: model(null), noDuo: true });
+test("2v2 gets the newest 2v2 battles along with the partner", async ({ page }) => {
+  const world: World = { model: model(null), noDuo: true };
+  await open(page, world);
   await addPartner(page);
-  await expect(page.getByText("There are no recent 2v2 battles to score a team against")).toBeVisible();
+  const missing = page.getByText("This device has no recent 2v2 battles to score a team against.");
+  await expect(missing).toBeVisible();
   await expect(page.locator(".team")).toHaveCount(0);
+  // The battles are collected; a refresh right here is enough, and the player stays who it was.
+  world.noDuo = false;
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect(page.locator(".team")).toHaveCount(2);
+  await page.getByRole("link", { name: "Player", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Sample Player" }).first()).toBeVisible();
+  // They are still there after closing the app.
+  await page.goto("/decks");
+  await expect(page.locator(".team")).toHaveCount(2);
+});
+
+test("2v2 looks for missing 2v2 battles by itself", async ({ page }) => {
+  const world: World = { model: model(null), noDuo: true };
+  await open(page, world);
+  await addPartner(page);
+  world.noDuo = false;
+  await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("deckmate")!);
+    state.partner.fetchedAt = new Date(Date.now() - 20 * 60_000).toISOString();
+    localStorage.setItem("deckmate", JSON.stringify(state));
+  });
+  await page.reload();
+  await expect(page.locator(".team")).toHaveCount(2);
 });

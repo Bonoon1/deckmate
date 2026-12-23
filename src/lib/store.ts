@@ -242,13 +242,16 @@ export async function post(path: string, body: unknown): Promise<{ data: unknown
   }
 }
 
+/** One server can still hold the previous stats while another gave out the new ones already. */
+const isOlder = (stats: LiveData["stats"], before: LiveData["stats"] | undefined) =>
+  !!stats && !!before && Date.parse(stats.updatedAt) < Date.parse(before.updatedAt);
 /**
  * The server leaves out what this device has already, and what it could not read just
  * now. Either way the collected data that is here stays in use.
  */
 export const withKept = (data: LiveData, before: LiveData | null): LiveData => ({
   ...data,
-  stats: data.stats ?? before?.stats ?? null,
+  stats: (isOlder(data.stats, before?.stats) ? null : data.stats) ?? before?.stats ?? null,
   model: data.model ?? before?.model ?? null,
   training: data.training ?? before?.training ?? null,
 });
@@ -266,16 +269,23 @@ export async function lookUp(tag: string): Promise<LiveErrorCode | null> {
   showLive(withKept(data, before));
   return null;
 }
-/** Fetches the person someone plays 2v2 with. Only the cards matter, so the rest of the answer is left alone. */
+/**
+ * Fetches the person someone plays 2v2 with. The newest collected battles come along,
+ * and those are what a team is scored against; the player here stays as it is.
+ */
 export async function lookUpPartner(tag: string): Promise<LiveErrorCode | null> {
   const mine = getLive();
   if (tag === mine?.player.tag) return "own-tag";
   const known: Known = { stats: mine?.stats?.updatedAt, model: mine?.model?.version };
   const result = await post("/api/player", { tag, known });
   if ("error" in result) return result.error;
-  const partner = readPartner(result.data);
-  if (!partner) return "unexpected";
-  update(() => ({ partner }));
+  const data = readLive(result.data);
+  if (!data) return "unexpected";
+  const { fetchedAt, player } = data;
+  update(() => ({ partner: { fetchedAt, player } }));
+  // By now this can be another player than when the request began.
+  const shown = getLive();
+  if (shown) showLive(withKept({ ...data, fetchedAt: shown.fetchedAt, player: shown.player, battles: shown.battles }, shown));
   return null;
 }
 export const forgetPartner = () => update(() => ({ partner: null }));
