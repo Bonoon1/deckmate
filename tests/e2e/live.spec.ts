@@ -109,12 +109,35 @@ for (const width of [375, 430])
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Mock Player" }).first()).toBeVisible();
     await page.getByRole("button", { name: "Change player" }).click();
-    expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("2PYLQ");
+    await shot(page, `${width}-live-7-change`, false);
+    await touchTargets(page);
+    // A tap by mistake loses nothing.
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByLabel("Player tag")).toHaveCount(0);
+    await page.getByRole("button", { name: "Change player" }).click();
     // This device stays unlocked.
     await lookUp(page, "#2PYLL");
     await expect(page.getByRole("heading", { name: "Unfinished Deck" }).first()).toBeVisible();
     await expect(page.getByText("This deck has 5 cards. A deck needs exactly 8.")).toBeVisible();
+    await expect(page.getByLabel("Player tag")).toHaveCount(0);
+    expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("2PYLQ");
   });
+
+test("without a player every screen leads to the tag, also after the old sample player", async ({ page }) => {
+  await pictures(page);
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("deckmate")) localStorage.setItem("deckmate", JSON.stringify({ version: 1, player: "sample" }));
+  });
+  for (const path of ["/decks", "/meta", "/chat"]) {
+    await page.goto(path);
+    await expect(page.getByRole("link", { name: "Enter your player tag" })).toBeVisible();
+    await expect(page.locator(".deck, .sample")).toHaveCount(0);
+  }
+  await page.getByRole("link", { name: "Enter your player tag" }).click();
+  await expect(page.getByLabel("Player tag")).toBeInViewport();
+  await open(page);
+  await expect(page.locator(".deck .tile img").first()).toBeVisible();
+});
 
 test("every problem gets its own clear text", async ({ page }) => {
   await pictures(page);

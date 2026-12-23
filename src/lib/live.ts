@@ -19,7 +19,7 @@ export interface LiveData {
 
 /** Every error has one clear text; raw API messages are never shown. */
 export const LIVE_ERRORS = {
-  "not-configured": "Live data is not connected on this site yet. You can still use the sample player.",
+  "not-configured": "Live data is not connected on this site yet.",
   locked: "Enter the app PIN to use live data.",
   "wrong-pin": "That PIN is not right.",
   "too-many-tries": "Too many wrong PINs. Try again in 15 minutes.",

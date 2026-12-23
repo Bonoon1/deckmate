@@ -39,6 +39,7 @@ Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oud
 - Tests: alleen relevante tijdens het bouwen, de hele set één keer per fase.
 
 ## Keuzes die ik zelf maakte
+- Geen voorbeeldspeler meer in de app, op verzoek van de eigenaar (23-12-2026): zonder tag vragen alle schermen om de tag. `data/sample/` blijft voor de tests en als reserve voor voorspellingen.
 - "Raakt lucht" telt alleen troepen en gebouwen, geen spells. Strenger, maar een deck met alleen Arrows tegen lucht is niet veilig.
 - De regel "1 spell" vraagt een kleine of grote schadespell. Rage, Clone, Mirror, Freeze en Tornado tellen niet.
 - Score = win rate min maximaal 12 punten voor onzekerheid. Een variant heet pas beter vanaf +0,3 score en een win rate die niet daalt.

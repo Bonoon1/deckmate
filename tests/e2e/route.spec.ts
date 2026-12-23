@@ -1,6 +1,24 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { noSidewaysScroll, shot, tilesReadable, touchTargets } from "./checks";
+
+const read = (name: string) => JSON.parse(readFileSync(`data/sample/${name}.json`, "utf8"));
+/** Answers a look-up with the made-up data, so the site without keys can be tested too. */
+async function openPlayer(page: Page) {
+  const cards = read("cards");
+  const body = {
+    fetchedAt: new Date().toISOString(),
+    player: read("player"),
+    battles: read("battlelog"),
+    cards: cards.items ?? cards,
+    stats: read("stats"),
+  };
+  await page.route("**/api/player", (route) => route.fulfill({ json: body }));
+  await page.goto("/");
+  await page.getByLabel("Player tag").fill("#2PYLQ");
+  await page.getByRole("button", { name: "Look up player" }).click();
+  await expect(page.getByRole("heading", { name: "Sample Player" }).first()).toBeVisible();
+}
 
 const WIDTHS = [375, 430];
 for (const width of WIDTHS)
@@ -13,7 +31,6 @@ for (const width of WIDTHS)
     await page.setViewportSize({ width, height: 812 });
 
     await page.goto("/");
-    await expect(page.getByText("Sample data", { exact: true })).toBeVisible();
     await page.getByLabel("Player tag").fill("hello");
     await page.getByRole("button", { name: "Look up player" }).click();
     await expect(page.getByText("That is not a player tag")).toBeVisible();
@@ -22,8 +39,7 @@ for (const width of WIDTHS)
     await page.getByRole("button", { name: "Look up player" }).click();
     // Without keys a real tag gets a clear answer, never made-up data in its name.
     await expect(page.getByText("Live data is not connected on this site yet")).toBeVisible();
-    await page.getByRole("button", { name: "Use the sample player" }).click();
-    await expect(page.getByRole("heading", { name: "Sample Player" }).first()).toBeVisible();
+    await openPlayer(page);
     await page.locator(".battles summary").first().click();
     await page.getByRole("button", { name: /Show all \d+ cards/ }).click();
     await shot(page, `${width}-2-player`);
@@ -55,7 +71,7 @@ for (const width of WIDTHS)
     await tilesReadable(page);
 
     await page.getByRole("link", { name: "Meta" }).click();
-    await expect(page.getByText("Every number here is made up")).toBeVisible();
+    await expect(page.getByText("These are counts of real battles")).toBeVisible();
     await page.getByRole("button", { name: "30 days" }).click();
     await page.getByRole("button", { name: "Win rate", exact: true }).click();
     // Every popular deck shows its cards right away; only the figures wait for a tap.
@@ -129,8 +145,7 @@ for (const width of WIDTHS)
 
 test("dark mode and a small visible area", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Use the sample player" }).click();
+  await openPlayer(page);
   await shot(page, "dark-player", false);
   await page.getByRole("link", { name: "Get decks for these cards" }).click();
   await expect(page.locator(".deck")).toHaveCount(5);
@@ -162,9 +177,9 @@ test.describe("far from the server", () => {
   test("dates are local and the page loads without errors", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    for (const path of ["/meta", "/"]) await page.goto(path);
+    await openPlayer(page);
     await page.goto("/meta");
-    const { from } = JSON.parse(readFileSync("data/sample/stats.json", "utf8")).modes.ranked;
+    const { from } = read("stats").modes.ranked;
     const hour = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tokyo" }).format(new Date(from));
     await expect(page.getByText(/^From [\d,]+ battles/)).toContainText(hour);
     expect(errors).toEqual([]);

@@ -189,6 +189,8 @@ summary { min-height: 52px; padding: 8px 12px; cursor: pointer; }
 
 .refresh { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .refresh .button { flex: none; min-width: 96px; }
+.change { margin-top: 10px; }
+.own-tag { padding: 14px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--surface); }
 
 /* Meta */
 .choice { display: flex; border: 1.5px solid var(--line); border-radius: 6px; overflow: hidden; margin-bottom: 10px; }

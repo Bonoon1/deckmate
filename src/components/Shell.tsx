@@ -15,7 +15,7 @@ const TABS = [
 /** One label for the whole app: what is real here and what is not? */
 function DataLabel() {
   const app = useApp();
-  if (!app.live) return <span className="sample">Sample data</span>;
+  if (!app.live) return null;
   return app.predictions === "estimate" ? (
     <span className="sample live">Live, early estimates</span>
   ) : (
@@ -57,7 +57,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
 function DataNote() {
   const app = useApp();
-  if (!app.live) return <p>Every player, battle and figure here is made up. Look up a player to use live data.</p>;
+  if (!app.live) return null;
   if (app.predictions === "estimate")
     return <p>Players and battles come from the official game API. Figures cover only the battles this app collected.</p>;
   return (
@@ -102,7 +102,7 @@ export function NeedPlayer({ reason }: { reason: string }) {
     <div className="empty">
       <p>{reason}</p>
       <Link className="button primary" href="/">
-        Choose a player
+        Enter your player tag
       </Link>
     </div>
   );

@@ -1,6 +1,6 @@
 # Deckmate
 
-A free, phone-first web app that builds, rates and discusses decks for a well-known card battle game. Without keys it runs on made-up sample data. With keys it shows real players and works with battles it collects itself.
+A free, phone-first web app that builds, rates and discusses decks for a well-known card battle game. It shows real players and works with battles it collects itself, so it needs the keys below. The made-up data in `data/sample` is for the tests, and stands in for predictions until enough battles are collected.
 
 > This material is unofficial and is not endorsed by Supercell. For more information see [Supercell's Fan Content Policy](https://supercell.com/en/fan-content-policy/).
 
