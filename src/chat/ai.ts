@@ -1,6 +1,6 @@
-import type { CardId, DeckMetrics, Style } from "../engine/index.ts";
+import { PRIORITIES, PRIORITY_KEYS, type CardId, type DeckMetrics, type Priorities, type Style } from "../engine/index.ts";
 import type { Token } from "./cards.ts";
-import type { Intent, ParsedMessage } from "./parse.ts";
+import { isTool, type Intent, type ParsedMessage } from "./parse.ts";
 
 export const STYLES = [
   "defensive", "aggressive", "fast", "heavy", "air", "bait", "siege", "control", "f2p",
@@ -15,6 +15,16 @@ export const ACTIONS = {
   improve_deck: "improve",
   rate_deck: "rate",
   explain_cards: "why",
+  recommend_decks: "recommend",
+  finish_deck: "finish",
+  find_swaps: "swaps",
+  predict_matchup: "matchup",
+  find_counter_decks: "counter",
+  upgrade_cards: "upgrade",
+  clan_war_decks: "war",
+  exclude_cards: "exclude",
+  allow_cards: "allow",
+  set_priority: "priority",
   answer_question: "question",
 } as const satisfies Record<string, Intent>;
 export type Action = keyof typeof ACTIONS;
@@ -60,7 +70,14 @@ export function readChoice({ name, arguments: args }: Choice, read: Read): ReadC
   const style = STYLES.find((s) => s === args.style);
   const removing = intent === "without";
   if ((cards.unknown && !cards.cards.length) || (without.unknown && !without.cards.length)) return null;
-  if ((intent === "add" || removing) && !cards.cards.length) return null;
+  if ((["add", "finish", "exclude", "allow"].includes(intent) || removing) && !cards.cards.length) return null;
+  const priorities: Priorities = Object.fromEntries(
+    PRIORITY_KEYS.flatMap((key) => {
+      const level = PRIORITIES.find((p) => p === args[key]);
+      return level ? [[key, level]] : [];
+    }),
+  );
+  if (intent === "priority" && !Object.keys(priorities).length) return null;
   return {
     deck: DECKS.find((d) => d === args.deck) ?? "chat",
     keep: cardsIn(args.keep, read).cards,
@@ -71,7 +88,8 @@ export function readChoice({ name, arguments: args }: Choice, read: Read): ReadC
       intent,
       cards: removing ? [] : cards.cards,
       excluded: removing ? cards.cards : without.cards,
-      style,
+      ...(isTool(intent) ? {} : { style }),
+      ...(intent === "priority" ? { priorities } : {}),
     },
   };
 }

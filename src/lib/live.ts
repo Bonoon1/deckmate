@@ -173,6 +173,11 @@ const isNumber = (x: unknown): x is number => typeof x === "number" && Number.is
 const isWeights = (x: unknown) => isObject(x) && Object.values(x).every(isNumber);
 const isTime = (x: unknown) => typeof x === "string" && !Number.isNaN(Date.parse(x));
 const isPart = (x: unknown) => isObject(x) && isNumber(x.games) && (x.accuracy === null || isNumber(x.accuracy));
+const isLevelCheck = (x: unknown) =>
+  isObject(x) &&
+  typeof x.reliable === "boolean" &&
+  [x.games, x.needed, x.trained, x.tested].every(isNumber) &&
+  [x.trainedError, x.testedError].every((e) => e === null || isNumber(e));
 const isEvaluation = (x: unknown): x is Evaluation => {
   if (!isObject(x) || !isObject(x.modes)) return false;
   const { modes } = x;
@@ -182,6 +187,7 @@ const isEvaluation = (x: unknown): x is Evaluation => {
     isPart(x.unseenDecks) &&
     GAME_MODES.every((m) => isPart(modes[m])) &&
     (x.heights === undefined || (Array.isArray(x.heights) && x.heights.every((h) => isHeight(h) && isPart(h) && GAME_MODES.some((m) => m === (h as Json).mode)))) &&
+    (x.levels === undefined || isLevelCheck(x.levels)) &&
     Array.isArray(x.calibration) &&
     x.calibration.every((c) => isObject(c) && [c.predicted, c.actual, c.games].every(isNumber))
   );
@@ -201,6 +207,8 @@ export function readModel(x: unknown): ModelFile | null {
         isWeights(m.cards) &&
         [m.forms, m.pairs, m.matchups].every((w) => w === undefined || isWeights(w)),
     ) &&
+    // A level can only help, so anything else is a damaged file.
+    (x.levelWeight === null || (isNumber(x.levelWeight) && x.levelWeight > 0)) &&
     [x.pairGames, ...members.map((m) => (m as Json).unusual)].every((n) => n === undefined || isNumber(n)) &&
     isObject(support) &&
     isWeights(support.cards) &&

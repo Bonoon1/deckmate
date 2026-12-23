@@ -4,10 +4,11 @@ import { plainText, problemWith, readChoice, soundPart, wronglyCheaper } from ".
 import { allData, battleLines, cardLines, deckLine, matchupLines } from "../src/chat/data.ts";
 import { readIdeas, testIdeas, type Idea } from "../src/chat/ideas.ts";
 import { TEXT } from "../src/chat/text.ts";
-import { buildCollection, createSearch, type Deck } from "../src/engine/index.ts";
+import { buildCollection, createSearch, deckLink, type Deck } from "../src/engine/index.ts";
 import { EMPTY_CONTEXT, type Reply } from "../src/chat/respond.ts";
 import { appFor, currentDeck } from "../src/lib/app.ts";
 import { askAi, type Post } from "../src/lib/ask.ts";
+import { here, type Work } from "../src/lib/jobs.ts";
 import type { Chat } from "../src/lib/store.ts";
 import { cookieValue } from "../src/server/pin.ts";
 import { ids } from "./helpers.ts";
@@ -25,6 +26,23 @@ describe("the AI's choice", () => {
       .toEqual({ deck: "own", keep: ids("Tesla"), replace: [], about: "other", parsed: { lang: "en", intent: "without", cards: [], excluded: ids("Fireball"), style: undefined } });
   });
   it.each([
+    ["recommend_decks", {}, { intent: "recommend", cards: [] }],
+    ["finish_deck", { cards: ["Hog Rider", "Tesla"] }, { intent: "finish", cards: ids("Hog Rider, Tesla") }],
+    ["find_swaps", {}, { intent: "swaps", cards: [] }],
+    ["predict_matchup", { cards: ["Golem"] }, { intent: "matchup", cards: ids("Golem") }],
+    ["find_counter_decks", {}, { intent: "counter", cards: [] }],
+    ["upgrade_cards", {}, { intent: "upgrade", cards: [] }],
+    ["clan_war_decks", {}, { intent: "war", cards: [] }],
+    ["exclude_cards", { cards: ["Wizard"] }, { intent: "exclude", cards: ids("Wizard") }],
+    ["allow_cards", { cards: ["Wizard"] }, { intent: "allow", cards: ids("Wizard") }],
+    ["set_priority", { cycle: "high", f2p: "enormous" }, { intent: "priority", cards: [], priorities: { cycle: "high" } }],
+  ] as const)("can be a tool of the app: %s", (name, args, parsed) => {
+    expect(readChoice({ name, arguments: { language: "nl", ...args } }, read)?.parsed).toEqual({ lang: "nl", excluded: [], ...parsed });
+  });
+  it.each([
+    ["finish_deck", {}],
+    ["exclude_cards", { cards: [] }],
+    ["set_priority", { cycle: "enormous" }],
     ["build_deck", { cards: ["Fire Wizard King"] }],
     ["remove_cards", {}],
     ["add_cards", { cards: "Hog Rider" }],
@@ -81,7 +99,7 @@ describe("what the AI gets to see", () => {
   it("holds every kind of statistic, but no names or tags", () => {
     for (const part of [
       /^Deck "Current deck": .*Predicted win rate \d+\.\d%(?: \(by its cards alone \d+\.\d%\))?, score/m, /^Hard matchup for "Current deck": .+ \(.+\), predicted win rate/m, /^Weak spot: /m,
-      /^(?:Often used in Ranked, but not at the highest level yet: .+ \(level \d+\)|Every card the player owns)/m,
+      /^UPGRADES\nThe app cannot tell yet how much a card level is worth/m,
       /^.+: win rate [\d.]+% over [\d,]+ games, used in [\d.]+% of decks\. (?:The player has all 8 cards at level 16|The player does not own .+|Not at level 16 yet: .+ at level \d+)/m,
       /^POPULAR DECKS IN RANKED, from [\d,]+ battles$/m, /^POPULAR DECKS IN TROPHY ROAD/m, /^(?:Won|Lost|Draw) \d-\d, .+ ago, with the .+ deck.* against .+\.$/m, /^All \d+ together: \d+ won, \d+ lost/m,
       /^Hog Rider: 4 elixir; win condition.*; player has it at level \d+; Ranked: used in \d+\.\d% of decks, Ranked win rate \d+\.\d%; Trophy Road: /m,
@@ -266,7 +284,7 @@ describe("asking the AI", () => {
   it("shows the AI's words and idea, with every figure from the engine", async () => {
     const { post, sent } = server(build, invention);
     const steps: string[] = [];
-    const { reply, note } = await askAi(app, "something with hog and tesla", EMPTY, post, (s) => steps.push(s));
+    const { reply, note } = await askAi(app, "something with hog and tesla", EMPTY, post, { onStep: (s) => steps.push(s) });
     expect(note).toBe("");
     expect(reply.blocks.slice(0, simple.blocks.length)).toEqual(simple.blocks);
     expect(reply.blocks[simple.blocks.length]).toEqual({ type: "text", text: "Hog Rider attacks and Tesla defends." });
@@ -337,6 +355,45 @@ describe("asking the AI", () => {
     for (const { deck } of decksOf(reply)) expect(deck.cards).toContain(keep);
     const rated = await ask(server(choose("rate_deck", { deck: "own" }), { text: "Fine." }).post, "and my own deck?", { messages: [], context: simple.context });
     expect(decksOf(rated.reply)[0]!.deck.cards).toEqual(mine.cards);
+  });
+  it("lets the app answer with its own tools, without the smart model", async () => {
+    const jobs: string[] = [];
+    const work: Work = (a, job) => (jobs.push(job.type), here(a, job));
+    const { post, sent } = server(choose("exclude_cards", { cards: ["Wizard"] }));
+    const { reply, note } = await askAi(app, "never use Wizard", EMPTY, post, { work });
+    expect(reply.settings).toEqual({ excluded: ids("Wizard") });
+    expect([note, sent.length, jobs]).toEqual(["", 1, ["answer"]]);
+    // Without knowing what a level does there is no upgrade advice, also not from the AI.
+    const upgrade = server(choose("upgrade_cards"));
+    expect(textOf((await ask(upgrade.post, "what should I upgrade?")).reply)).toContain("cannot give upgrade advice");
+    expect(upgrade.sent).toHaveLength(1);
+    const swaps = await ask(server(choose("find_swaps", { deck: "own" })).post, "swaps for my deck");
+    expect(swaps.reply.context.deck).toEqual(currentDeck(app));
+  });
+  it("opens a deck link itself, and sends only the words to the AI", async () => {
+    const deck = simple.context.deck!;
+    const { post, sent } = server(choose("rate_deck"), { text: "Fine." });
+    const { reply } = await ask(post, `is this good? ${deckLink(deck.cards)}`);
+    expect(sent[0]).toMatchObject({ message: "is this good?", deck: expect.arrayContaining(deck.cards.map(name)) });
+    expect(JSON.stringify(sent)).not.toContain("link.clashroyale");
+    expect(textOf(reply)).toContain("the deck from your link");
+    expect(decksOf(reply)[0]!.deck.cards.toSorted()).toEqual(deck.cards.toSorted());
+    const alone = server("busy");
+    expect((await ask(alone.post, deckLink(deck.cards))).reply.intent).toBe("rate");
+  });
+  it("gives the same answer when the work was done by a worker, which returns copies", async () => {
+    const work: Work = async (a, job) => structuredClone(await here(a, job));
+    // No valid deck can be made, so there is nothing to think of changes for.
+    const { post, sent } = server(choose("remove_cards", { cards: ["Wizard"] }), invention);
+    const context = { ...simple.context, deck: simple.context.deck! };
+    await askAi(app, "without Wizard", { messages: [], context }, post, { work });
+    expect(sent).toHaveLength(simple.context.deck!.cards.includes(ids("Wizard")[0]!) ? 2 : 1);
+    const again = await askAi(app, "something with hog and tesla", EMPTY, server(build, invention).post, { work });
+    expect(again.reply).toEqual((await ask(server(build, invention).post)).reply);
+    // Asking for the same deck once more is still a question for the AI.
+    const twice = server(build, invention);
+    await askAi(app, "something with hog and tesla", { messages: [], context: again.reply.context }, twice.post, { work });
+    expect(twice.sent).toHaveLength(2);
   });
   it("goes on with the AI's own idea when the player likes it", async () => {
     const first = await ask(server(build, invention).post);

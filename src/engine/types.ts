@@ -100,7 +100,7 @@ export interface ModelFile {
   version: string;
   trainedAt: string;
   members: ModelMember[];
-  /** Log-odds per average card level of difference; null = not enough data. */
+  /** Log-odds per average card level of difference; null until unseen battles have confirmed it. */
   levelWeight: number | null;
   /** Used in training only. Always treated as zero when predicting. */
   ratingWeight: number | null;
@@ -119,6 +119,19 @@ export interface ModelFile {
   evaluation: Evaluation | null;
 }
 
+/** Whether unseen battles confirm what the training battles say about card levels. Weights are log-odds per average level. */
+export interface LevelCheck {
+  reliable: boolean;
+  /** Test battles with a real level difference, and how many are needed at least. */
+  games: number;
+  needed: number;
+  /** What one level more on all 8 cards adds in log-odds, by the training battles and by the test battles. */
+  trained: number;
+  tested: number;
+  /** Their standard errors; null when no battle had a level difference. */
+  trainedError: number | null;
+  testedError: number | null;
+}
 interface PartResult {
   games: number;
   /** 0-1; null without games. */
@@ -142,6 +155,8 @@ export interface Evaluation {
   modes: Record<"ranked" | "ladder", PartResult>;
   /** Only heights with enough test battles. Missing in models from before 2026-12-23. */
   heights?: (PartResult & Height & { mode: "ranked" | "ladder" })[];
+  /** Missing in models from before 2026-12-24. */
+  levels?: LevelCheck;
   /** Seen from the favourite: the predicted chance against how often it really won. */
   calibration: { predicted: number; actual: number; games: number }[];
 }

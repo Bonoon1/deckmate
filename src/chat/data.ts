@@ -167,19 +167,15 @@ function readiness({ engine, collection, search }: AppData, cards: readonly Card
   return [...(missing.length ? [`The player does not own ${missing.join(", ")}.`] : []), ...(low.length ? [`Not at level ${MAX_GAME_LEVEL} yet: ${low.join(", ")}.`] : [])].join(" ");
 }
 
-const TO_UPGRADE = 8;
-/** The owned cards below the highest level that good players use most. */
-function upgradeLine({ engine, collection, stats }: AppData): string[] {
-  const longest = stats?.modes.ranked.periods.reduce((a, b) => (b.days > a.days ? b : a));
-  if (!longest || longest.battles < MIN_BATTLES) return [];
-  const below = longest.cards
-    .toSorted(([, a], [, b]) => b - a)
-    .flatMap(([id]) => {
-      const level = collection.get(id)?.level;
-      return level && level < MAX_GAME_LEVEL && engine.catalog.has(id) ? [`${engine.cardName(id)} (level ${level})`] : [];
-    })
-    .slice(0, TO_UPGRADE);
-  return below.length ? [`Often used in Ranked, but not at the highest level yet: ${below.join(", ")}.`] : ["Every card the player owns is at the highest level."];
+const TO_UPGRADE = 5;
+/** What one level more would add to the deck, or that the app cannot tell. */
+function upgradeLine({ engine, search }: AppData, deck: Deck | null): string {
+  const found = search.upgrades(deck ? [deck] : []);
+  if (!found) return "The app cannot tell yet how much a card level is worth, so it gives no advice on which card to upgrade.";
+  if (!deck) return "Without a deck there is nothing to advise.";
+  if (!found.length) return `Every card in this deck is at level ${MAX_GAME_LEVEL}, the highest.`;
+  const [{ mean }] = found as [(typeof found)[0]];
+  return `One level more on any card adds about ${mean.toFixed(1)} points to the win rate of this deck, a rough figure. Lowest levels in it: ${found.slice(0, TO_UPGRADE).map((u) => `${engine.cardName(u.card)} (level ${u.level})`).join(", ")}.`;
 }
 
 /** Everything the app knows, as text. Every figure is counted or predicted by the app. */
@@ -205,7 +201,7 @@ export function allData(app: AppData, deck: Deck | null, title: string): string 
   }
   const played = battleLines(app);
   if (played.length) lines.push("", "THE PLAYER'S LAST BATTLES, newest first", ...played);
-  lines.push("", "UPGRADES", ...upgradeLine(app));
+  lines.push("", "UPGRADES", upgradeLine(app, deck));
   lines.push("", "ALL CARDS", ...cardLines(app, engine.catalog.keys()));
   return lines.join("\n");
 }

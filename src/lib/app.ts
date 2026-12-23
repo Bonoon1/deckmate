@@ -1,4 +1,4 @@
-import { createRuleChat } from "../chat/respond.ts";
+import { createRuleChat, type Block, type Idea } from "../chat/respond.ts";
 import {
   autoName,
   baselineModel,
@@ -97,11 +97,14 @@ export function opponentsNote({ opponents }: Pick<App, "opponents">): string {
 export const testedHere = ({ engine, place }: Pick<App, "engine" | "place">) =>
   engine.model.evaluation?.heights?.find((h) => h.mode === place.mode && isAt(h, place)) ?? null;
 
-let kept: { live: LiveData | null; mode: GameMode; value: ReturnType<typeof makeEngine> } | null = null;
-/** Making the engine is the slow part, so changing a preference does not repeat it. */
+let kept: { live: LiveData | null; engines: Map<GameMode, ReturnType<typeof makeEngine>> } | null = null;
+/** Making the engine is the slow part, so changing a preference or the mode does not repeat it. */
 function engineFor(live: LiveData | null, mode: GameMode) {
-  if (!kept || kept.live !== live || kept.mode !== mode) kept = { live, mode, value: makeEngine(live, placeOf(live?.player ?? samplePlayer, mode)) };
-  return kept.value;
+  if (kept?.live !== live) kept = null;
+  kept ??= { live, engines: new Map() };
+  const made = kept.engines.get(mode) ?? makeEngine(live, placeOf(live?.player ?? samplePlayer, mode));
+  kept.engines.set(mode, made);
+  return made;
 }
 
 function makeEngine(live: LiveData | null, place: Place) {
@@ -135,8 +138,13 @@ function build(live: LiveData | null, settings: Settings): App {
   const collection = buildCollection(player.cards);
   // Ranked opens every slot, and so does the stand-in; on Trophy Road it depends on the arena.
   const slots = openSlots(live && mode === "ladder" ? arenaNumber(player.arena.rawName) : undefined);
-  const search = createSearch(engine, { collection, slots, excluded: settings.excluded, priorities: settings.priorities });
-  return {
+  const search = createSearch(engine, { collection, excluded: settings.excluded, priorities: settings.priorities, slots });
+  const ready = currentDeck({ player, slots, battles });
+  const war = () => {
+    const { search, opponents } = warApp(app);
+    return { search, range: opponents?.range ?? null };
+  };
+  const app: App = {
     live: !!live,
     source: live,
     settings,
@@ -154,8 +162,21 @@ function build(live: LiveData | null, settings: Settings): App {
     collection,
     slots,
     search,
-    chat: createRuleChat(engine, search),
+    chat: createRuleChat(engine, search, { ready, collection, slots, settings, war }),
   };
+  return app;
+}
+
+const warApps = new WeakMap<App, App>();
+/**
+ * The same app as it counts for a Clan War. The game picks opponents there by the
+ * player's own trophies, so Trophy Road is what comes closest, whatever mode is chosen.
+ */
+export function warApp(app: App): App {
+  if (app.mode === "ladder") return app;
+  const made = warApps.get(app) ?? build(app.source, { ...app.settings, mode: "ladder" });
+  warApps.set(app, made);
+  return made;
 }
 
 let last: { live: LiveData | null; settings: Settings; app: App } | null = null;
@@ -178,6 +199,20 @@ export function currentDeck({ player, slots, battles }: Pick<App, "player" | "sl
   for (const [id, form] of Object.entries(played ? playedDeck(played.team[0]!.cards).forms : {})) if (forms[id]) forms[id] = form;
   return { cards: cards.map((c) => c.id), forms };
 }
+
+/** The decks upgrades are for: the one in the game, and what the player saved here. */
+export function myDecks(app: App, saved: readonly { name: string; deck: Deck }[]): { name: string; deck: Deck }[] {
+  const all = [{ name: "Your current deck", deck: currentDeck(app) }, ...saved];
+  const key = (deck: Deck) => deck.cards.toSorted((a, b) => a - b).join();
+  return all.filter(({ deck }, i) => deck.cards.length === DECK_SIZE && all.findIndex((d) => key(d.deck) === key(deck)) === i);
+}
+
+/** What the model says about the decks of an answer now, to compare with after a new model. */
+export const basisOf = (app: App, blocks: readonly Block[]): Idea["basis"] => ({
+  model: app.engine.model.version,
+  mode: app.mode,
+  wins: blocks.flatMap((b) => (b.type === "deck" ? [(b.war ? warApp(app) : app).engine.metrics(b.deck, app.collection).winRate] : [])),
+});
 
 /** A deck from a battle, exactly as it was played. Here the game sends the form in play. */
 export function playedDeck(cards: readonly ApiPlayerCard[]): Deck {

@@ -4,7 +4,9 @@ import { readIdeas, testIdeas, type TestedIdea } from "../chat/ideas.ts";
 import { EMPTY_CONTEXT, type Block, type ChatContext, type Reply } from "../chat/respond.ts";
 import { TEXT } from "../chat/text.ts";
 import { DECK_SIZE, type BuiltDeck, type CardId, type Deck } from "../engine/index.ts";
+import { isTool } from "../chat/parse.ts";
 import { currentDeck, type App } from "./app.ts";
+import { here, type Work } from "./jobs.ts";
 import type { LiveErrorCode } from "./live.ts";
 import type { Chat, Message } from "./store.ts";
 
@@ -53,11 +55,22 @@ function baseFor(app: App, reply: Reply, before: ChatContext): BuiltDeck | null 
   const { intent, context } = reply;
   if (intent === "build" || intent === "add" || intent === "without") {
     // Without a new deck there is nothing to build on, unless a card still has to go.
-    if (intent === "without" && !context.excluded.some((id) => context.deck?.cards.includes(id)) && context.deck === before.deck) return null;
-    if (context.deck && (intent === "without" || context.deck !== before.deck)) return app.search.measure(context.deck);
+    // A new deck is always shown, also when it has the same cards as the one before.
+    const changed = reply.blocks.some((b) => b.type === "deck");
+    if (intent === "without" && !context.excluded.some((id) => context.deck?.cards.includes(id)) && !changed) return null;
+    if (context.deck && (intent === "without" || changed)) return app.search.measure(context.deck);
     return null;
   }
   return (intent === "improve" || intent === "cheaper") && before.deck ? app.search.measure(before.deck) : null;
+}
+
+export interface Asking {
+  /** Hears what is happening, to show while the player waits. */
+  onStep?: (step: string) => void;
+  /** Where the searching happens. */
+  work?: Work;
+  /** The decks the player kept in the app. */
+  saved?: readonly Deck[];
 }
 
 /**
@@ -65,10 +78,17 @@ function baseFor(app: App, reply: Reply, before: ChatContext): BuiltDeck | null 
  * changes and advice. The app writes every figure about a changed deck itself.
  * Whatever goes wrong, the fixed rules answer.
  */
-export async function askAi(app: App, message: string, chat: Chat, post: Post, onStep: (step: string) => void = () => {}): Promise<Answer> {
+export async function askAi(app: App, message: string, chat: Chat, post: Post, { onStep = () => {}, work = here, saved = [] }: Asking = {}): Promise<Answer> {
+  // The AI cannot read a deck link, so the app opens it first.
+  const linked = app.chat.openLink(message, chat.context);
+  if (linked) {
+    const t = TEXT[linked.context.lang];
+    const { reply, note } = await askAi(app, linked.message || t.rateThis, { ...chat, context: linked.context }, post, { onStep, work, saved });
+    return { reply: { ...reply, blocks: [{ type: "text", text: TEXT[reply.context.lang].linkRead }, ...reply.blocks] }, note };
+  }
   const { engine } = app;
-  const { respond, answer, read } = app.chat;
-  const simple = (note: string): Answer => ({ reply: respond(message, chat.context), note });
+  const { read } = app.chat;
+  const simple = async (note: string): Promise<Answer> => ({ reply: await work(app, { type: "respond", message, context: chat.context, saved }), note });
   const recent = chat.messages.slice(-4).map(recentText);
   const send = async (step: string, body: object) => post("/api/chat", { step, message, recent, ...body });
 
@@ -97,14 +117,17 @@ export async function askAi(app: App, message: string, chat: Chat, post: Post, o
   const { lang, intent } = parsed;
   const t = TEXT[lang];
   const start =
-    intent !== "build" && own && (found.deck === "own" || !chat.context.deck)
+    intent !== "build" && own && (found.deck === "own" || (!isTool(intent) && !chat.context.deck))
       ? own
       : found.deck === "idea" && idea
         ? { ...chat.context, deck: idea, locked: chat.context.locked.filter((id) => idea.cards.includes(id)) }
         : chat.context;
   const keep = found.keep.filter((id) => start.deck?.cards.includes(id) && !parsed.excluded.includes(id));
   const before = { ...start, locked: [...new Set([...start.locked, ...keep])].filter((id) => !found.replace.includes(id)) };
-  const reply = answer(parsed, before);
+  if (isTool(intent)) onStep("Calculating…");
+  const reply = await work(app, { type: "answer", parsed, context: before, saved });
+  // The tools answer with figures and decks of the app alone, so the smart model is not needed.
+  if (isTool(intent)) return { reply, note: "" };
 
   // These need no figures, so they cost no answer of the smart model either.
   const fixed = intent === "question" && { greeting: t.greeting, off_topic: t.offTopic, battles: "", playing: "", other: "" }[found.about];

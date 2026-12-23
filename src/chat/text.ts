@@ -1,4 +1,4 @@
-import type { DeckMetrics, Style, Weakness } from "../engine/index.ts";
+import type { DeckMetrics, Priority, PriorityKey, Shortage, Style, Weakness } from "../engine/index.ts";
 import type { Advice } from "./ideas.ts";
 import type { Lang } from "./parse.ts";
 
@@ -23,6 +23,29 @@ const ROLE = {
 const STYLE: Record<Lang, Record<Style, string>> = {
   en: { defensive: "defensive", aggressive: "aggressive", fast: "fast and cheap", heavy: "heavy", air: "air", bait: "bait", siege: "siege", control: "control", f2p: "free-to-play friendly" },
   nl: { defensive: "verdedigend", aggressive: "aanvallend", fast: "snel en goedkoop", heavy: "zwaar", air: "lucht", bait: "bait", siege: "siege", control: "control", f2p: "haalbaar zonder te betalen" },
+};
+
+const NEED: Record<Lang, Record<Shortage["need"], string>> = {
+  en: { cards: "cards the app can use", "win-condition": "win conditions", spell: "damage spells", "anti-air": "troops or buildings that hit air" },
+  nl: { cards: "kaarten die de app kan gebruiken", "win-condition": "win conditions", spell: "spells met schade", "anti-air": "troepen of gebouwen die lucht raken" },
+};
+const WISH: Record<Lang, Record<PriorityKey, string>> = {
+  en: { elixir: "low elixir", cycle: "a fast cycle", consistency: "consistency", confidence: "confidence", attackDefence: "balance between attack and defence", f2p: "F2P" },
+  nl: { elixir: "weinig elixir", cycle: "een snelle cycle", consistency: "consistency", confidence: "confidence", attackDefence: "balans tussen aanval en verdediging", f2p: "F2P" },
+};
+const LEVEL: Record<Lang, Record<Priority, string>> = {
+  en: { none: "None", low: "Low", medium: "Medium", high: "High" },
+  nl: { none: "geen", low: "laag", medium: "gemiddeld", high: "hoog" },
+};
+
+/** "8,000 to 9,000 trophies" */
+const inDutch = (range: string) =>
+  range.replaceAll(",", ".").replace("below", "minder dan").replace(" to ", " tot ").replace("trophies and up", "trofeeën en hoger").replace("trophies", "trofeeën").replace("every height", "elke hoogte");
+
+/** What the tools of the app listen to. */
+const TOOLS: Record<Lang, string> = {
+  en: "I also have the tools of the app: best decks for me, finish a deck with Hog and Tesla, swap Cannon, matchups, what beats this deck, which card should I upgrade, clan war decks, never use Wizard, and cycle priority high.",
+  nl: "Ik heb ook de tools van de app: beste decks voor mij, maak een deck af met Hog en Tesla, wissel Cannon, matchups, wat verslaat dit deck, welke kaart moet ik upgraden, clan war decks, gebruik nooit Wizard, en prioriteit van cycle hoog.",
 };
 
 /** The part of the deck figures that a comparison names. */
@@ -120,10 +143,56 @@ const en = {
   conflict: (cards: string) => `You asked for ${cards} and also excluded it. Which one do you want?`,
   noDeck: (cards: string) =>
     `I cannot make a valid deck from your collection${cards ? ` with ${cards}` : ""}. A deck needs a win condition, a damage spell, 2 cards that hit air, and special cards that fit your slots.`,
-  help: "Name cards or a play style and I will work out a deck. Then try: cheaper, without Fireball, better, why this card?",
-  unknown:
-    "I did not understand that. This simple chat knows card names, play styles, cheaper, better, without a card, and why a card is there. Try: build something around Hog and Tesla.",
+  help: `Name cards or a play style and I will work out a deck. Then try: cheaper, without Fireball, better, why this card?\n${TOOLS.en}`,
+  unknown: `I did not understand that. This simple chat knows card names, play styles, cheaper, better, without a card, and why a card is there.\n${TOOLS.en}`,
   roles: (roles: readonly (keyof typeof ROLE.en)[]) => roles.map((r) => ROLE.en[r]).join(", "),
+
+  tookOwn: "There is no deck in this chat yet, so I took the one you use in the game.",
+  linkRead: "This is the deck from your link.",
+  rateThis: "What do you think of this deck?",
+  renewed: "The predicted win rate now:",
+  nowWas: (title: string, now: number, before: number | null) => `${title}: ${num(now)}%${before === null ? "" : num(before) === num(now) ? ", the same as when you saved it" : `, was ${num(before)}% when you saved it`}`,
+  goesOn: (title: string) => `"${title}" has the highest score of these now, so the rest is about that one.`,
+  nothingToRenew: "This idea has no deck to work out again.",
+  deckLine: (name: string, win: number, madeUp: boolean) => `${name}: ${num(win)}%${madeUp ? " (new)" : ""}`,
+  madeUp: "(new) means that the app put the deck together itself, so that figure is probably too high.",
+  recommend: "The decks that fit your cards best, with their predicted win rate:",
+  fewDecks: "Your cards give no more good decks that really differ from each other.",
+  noDecks: "I found no good deck in your collection.",
+  finish: (cards: string) => `The best ways to finish a deck with ${cards}, with their predicted win rate:`,
+  finishWhat: "Name the cards you have so far, for example: finish a deck with Hog, Tesla and The Log.",
+  swaps: "The best swap for each card, and what it does to the score:",
+  swapsNote: "With a minus, the card you have is better. A few tenths mean nothing.",
+  swapScore: (out: string, into: string, score: number) => `${out} → ${into}: ${signed(score)}`,
+  noSwap: "No such swap gives a valid deck with your cards.",
+  swappedTitle: "After the swap",
+  matchupWith: (cards: string, decks: number, mean: number) =>
+    decks === 1 ? `Against the popular deck with ${cards} the prediction is ${num(mean)}%.` : `Against the ${decks} popular decks with ${cards} the prediction is ${num(mean)}% on average:`,
+  matchupAll: "The hardest popular decks for this deck, then the easiest:",
+  notMet: (cards: string) => `None of the popular decks around you has ${cards}, so I cannot work that out.`,
+  counter: (cards: string, decks: number) => `Decks from your cards that should do best against ${decks === 1 ? "the popular deck" : `the ${decks} popular decks`} with ${cards}, with their predicted win rate there:`,
+  counterThis: "Decks from your cards that should do best against this deck, with their predicted win rate there:",
+  counterNote: "I looked for the highest prediction, so expect less in real games.",
+  counterWhat: "Name a card of the deck you want to beat, for example: what beats Golem?",
+  noCounter: "Your collection has no deck that is good enough for this.",
+  excluded: (cards: string) => `I will leave ${cards} out of every deck from now on. You can change that under Tools, Preferences.`,
+  allowed: (cards: string) => `I can use ${cards} again from now on.`,
+  notExcluded: (cards: string) => `You had not excluded ${cards}, so nothing changes.`,
+  priority: (key: PriorityKey, level: Priority) =>
+    level === "none" ? `I no longer give extra weight to ${WISH.en[key]}.` : `The priority of ${WISH.en[key]} is now ${LEVEL.en[level]}. Decks that do well on it move up; their figures stay the same.`,
+  priorityWhat: "Tell me what and how much, for example: set the cycle priority to high. You can choose elixir, cycle, consistency, confidence, balance and F2P.",
+  upgrades: (decks: number) => `One level more helps most on these cards, counted over ${decks === 1 ? "1 deck" : `${decks} decks`}, in points of win rate:`,
+  upgrade: (card: string, level: number, used: number, decks: number, points: number) =>
+    `${card}, level ${level} to ${level + 1}: ${signed(points)}${decks > 1 ? `, in ${used} of ${decks} decks` : ""}`,
+  upgradesNote: "A level counts the same on every card, so cards that more of your decks use come first, and then the lowest level. See the points as a rough guide.",
+  allHighest: "Every card in your decks is at the highest level already.",
+  noLevels: "I cannot give upgrade advice yet. The model does not reliably know what a card level is worth, so it would be a guess.",
+  noOwnDeck: "Use a full deck in the game, or save one here. Then I can see which upgrade helps most.",
+  war: (range: string | null) =>
+    `Four Clan War decks without a shared card, with their predicted win rate${range ? ` against what is played on Trophy Road at ${range}. In a Clan War you mostly meet players with about as many trophies as you` : ""}:`,
+  warShort: "Four decks without a shared card are not possible yet. This is what is missing:",
+  shortage: (s: Shortage) => `${s.want} ${NEED.en[s.need]}: you have ${s.have}`,
+  warExcluded: "With the cards you excluded it would be possible.",
 };
 
 const nl: typeof en = {
@@ -205,10 +274,55 @@ const nl: typeof en = {
   conflict: (cards) => `Je vraagt om ${cards}, maar sluit die ook uit. Wat wil je?`,
   noDeck: (cards) =>
     `Ik kan van jouw verzameling geen geldig deck maken${cards ? ` met ${cards}` : ""}. Een deck heeft een win condition nodig, een spell met schade, 2 kaarten die lucht raken, en speciale kaarten die in je slots passen.`,
-  help: "Noem kaarten of een speelstijl, dan werk ik een deck uit. Probeer daarna: goedkoper, zonder Fireball, beter, waarom deze kaart?",
-  unknown:
-    "Dat begreep ik niet. Deze eenvoudige chat kent kaartnamen, speelstijlen, goedkoper, beter, zonder een kaart, en waarom een kaart erin zit. Probeer: bouw iets rond Hog en Tesla.",
+  help: `Noem kaarten of een speelstijl, dan werk ik een deck uit. Probeer daarna: goedkoper, zonder Fireball, beter, waarom deze kaart?\n${TOOLS.nl}`,
+  unknown: `Dat begreep ik niet. Deze eenvoudige chat kent kaartnamen, speelstijlen, goedkoper, beter, zonder een kaart, en waarom een kaart erin zit.\n${TOOLS.nl}`,
   roles: (roles) => roles.map((r) => ROLE.nl[r]).join(", "),
+
+  tookOwn: "Er staat nog geen deck in deze chat, dus ik nam het deck dat je in het spel gebruikt.",
+  linkRead: "Dit is het deck uit je link.",
+  rateThis: "Wat vind je van dit deck?",
+  renewed: "De voorspelde win rate nu:",
+  nowWas: (title, now, before) => `${title}: ${num(now)}%${before === null ? "" : num(before) === num(now) ? ", net als toen je het bewaarde" : `, was ${num(before)}% toen je het bewaarde`}`,
+  goesOn: (title) => `"${title}" heeft nu de hoogste score van deze decks, dus de rest gaat daarover.`,
+  nothingToRenew: "In dit idee zit geen deck om opnieuw door te rekenen.",
+  deckLine: (name, win, madeUp) => `${name}: ${num(win)}%${madeUp ? " (nieuw)" : ""}`,
+  madeUp: "(nieuw) betekent dat de app het deck zelf heeft samengesteld, dus dat cijfer is waarschijnlijk te hoog.",
+  recommend: "De decks die het best bij jouw kaarten passen, met hun voorspelde win rate:",
+  fewDecks: "Meer goede decks die echt van elkaar verschillen, zitten er met jouw kaarten niet in.",
+  noDecks: "Ik vond geen goed deck in je verzameling.",
+  finish: (cards) => `De beste manieren om een deck met ${cards} af te maken, met hun voorspelde win rate:`,
+  finishWhat: "Noem de kaarten die je al hebt, bijvoorbeeld: maak een deck af met Hog, Tesla en The Log.",
+  swaps: "De beste wissel per kaart, en wat die met de score doet:",
+  swapsNote: "Bij een min is de kaart die je hebt beter. Een paar tienden zeggen niets.",
+  swapScore: en.swapScore,
+  noSwap: "Zo'n wissel geeft met jouw kaarten geen geldig deck.",
+  swappedTitle: "Na de wissel",
+  matchupWith: (cards, decks, mean) =>
+    decks === 1 ? `Tegen het populaire deck met ${cards} is de voorspelling ${num(mean)}%.` : `Tegen de ${decks} populaire decks met ${cards} is de voorspelling gemiddeld ${num(mean)}%:`,
+  matchupAll: "De lastigste populaire decks voor dit deck, en daarna de makkelijkste:",
+  notMet: (cards) => `Geen van de populaire decks om je heen heeft ${cards}, dus dat kan ik niet uitrekenen.`,
+  counter: (cards, decks) => `Decks van jouw kaarten die het best zouden moeten werken tegen ${decks === 1 ? "het populaire deck" : `de ${decks} populaire decks`} met ${cards}, met hun voorspelde win rate daartegen:`,
+  counterThis: "Decks van jouw kaarten die het best zouden moeten werken tegen dit deck, met hun voorspelde win rate daartegen:",
+  counterNote: "Ik zocht de hoogste voorspelling, dus verwacht in echte potjes minder.",
+  counterWhat: "Noem een kaart van het deck dat je wilt verslaan, bijvoorbeeld: wat verslaat Golem?",
+  noCounter: "In je verzameling zit geen deck dat hier goed genoeg voor is.",
+  excluded: (cards) => `Ik laat ${cards} vanaf nu uit elk deck. Je kunt dat aanpassen bij Tools, Preferences.`,
+  allowed: (cards) => `Ik kan ${cards} vanaf nu weer gebruiken.`,
+  notExcluded: (cards) => `Je had ${cards} niet uitgesloten, dus er verandert niets.`,
+  priority: (key, level) =>
+    level === "none" ? `Ik geef geen extra gewicht meer aan ${WISH.nl[key]}.` : `De prioriteit van ${WISH.nl[key]} staat nu op ${LEVEL.nl[level]}. Decks die daar goed op scoren, schuiven omhoog; hun cijfers blijven gelijk.`,
+  priorityWhat: "Zeg wat en hoeveel, bijvoorbeeld: zet de prioriteit van cycle op hoog. Je kunt kiezen uit elixir, cycle, consistency, confidence, balans en F2P.",
+  upgrades: (decks) => `Eén level erbij helpt het meest bij deze kaarten, geteld over ${decks === 1 ? "1 deck" : `${decks} decks`}, in punten win rate:`,
+  upgrade: (card, level, used, decks, points) => `${card}, level ${level} naar ${level + 1}: ${signed(points)}${decks > 1 ? `, in ${used} van de ${decks} decks` : ""}`,
+  upgradesNote: "Een level telt voor elke kaart even zwaar. Daarom staan kaarten die in meer van je decks zitten vooraan, en daarna het laagste level. Zie de punten als grove richtlijn.",
+  allHighest: "Elke kaart in je decks staat al op het hoogste level.",
+  noLevels: "Ik kan nog geen upgradeadvies geven. Het model weet niet betrouwbaar wat een level waard is, dus het zou gokken zijn.",
+  noOwnDeck: "Zet een volledig deck klaar in het spel, of bewaar er hier een. Dan kan ik zien welke upgrade het meest helpt.",
+  war: (range) =>
+    `Vier decks voor Clan War zonder dubbele kaarten, met hun voorspelde win rate${range ? ` tegen wat er op Trophy Road gespeeld wordt bij ${inDutch(range)}. In een Clan War tref je vooral spelers met ongeveer evenveel trofeeën als jij` : ""}:`,
+  warShort: "Vier decks zonder dubbele kaarten lukt nog niet. Dit ontbreekt:",
+  shortage: (s) => `${s.want} ${NEED.nl[s.need]}: je hebt er ${s.have}`,
+  warExcluded: "Met de kaarten die je hebt uitgesloten zou het wel kunnen.",
 };
 
 export const TEXT: Record<Lang, typeof en> = { en, nl };

@@ -112,11 +112,12 @@ export function compileField(model: ModelFile, field: readonly { deck: Deck; met
   const total = new Float64Array(field.length);
   const x = new Float64Array(field.length);
 
-  return ({ cards, forms }: Deck): FieldResult => {
+  /** `ahead` is a lead in log-odds that has nothing to do with the cards, such as higher levels. */
+  return ({ cards, forms }: Deck, ahead = 0): FieldResult => {
     total.fill(0);
     const odd = strangeness(model, cards, uses);
     const means = members.map(({ member, pair, row, opponent }) => {
-      let own = (member.unusual ?? 0) * odd;
+      let own = ahead + (member.unusual ?? 0) * odd;
       for (let i = 0; i < cards.length; i++) {
         const form = forms[cards[i]!];
         if (form) own += member.forms?.[formKey(cards[i]!, form)] ?? 0;

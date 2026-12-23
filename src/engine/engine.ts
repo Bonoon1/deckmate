@@ -195,6 +195,12 @@ export function createEngine(data: EngineData) {
     };
   }
 
+  /** Points of win rate a deck gains from this many card levels more, or null when nobody knows what a level does. */
+  function levelGain(deck: Deck, levels: number): number | null {
+    if (model.levelWeight === null) return null;
+    return (scoreField(deck, (model.levelWeight * levels) / DECK_SIZE).mean - scoreField(deck).mean) * 100;
+  }
+
   /** Known decks, hardest first. */
   function matchups(deck: Deck): Matchup[] {
     const { each } = scoreField(deck);
@@ -290,6 +296,7 @@ export function createEngine(data: EngineData) {
     arrange,
     arrangeLink,
     metrics,
+    levelGain,
     matchups,
     against,
     weaknesses,

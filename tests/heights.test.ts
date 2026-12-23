@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ENOUGH_GAMES, SLOT_RULES, opponentsFor, placeName, rangeName, type DeckStat, type HeightStats, type Place, type StatsFile } from "../src/engine/index.ts";
-import { appFor, currentDeck, leagueDoubt, opponentsNote, placeOf, testedHere, usualMode } from "../src/lib/app.ts";
+import { appFor, basisOf, currentDeck, leagueDoubt, opponentsNote, placeOf, testedHere, usualMode, warApp } from "../src/lib/app.ts";
+import { runJob } from "../src/lib/jobs.ts";
 import { readBattles, readLive, readModel, readPlayer, readStats, type LiveData } from "../src/lib/live.ts";
 import { DEFAULT_SETTINGS, isDefault, readSettings } from "../src/lib/settings.ts";
 import { allData } from "../src/chat/data.ts";
@@ -58,6 +59,55 @@ const live = (extra: Partial<LiveData> = {}): LiveData => ({
   stats: { ...sampleStats, sample: false }, model: null, training: null, ...extra,
 });
 const settings = (change: object) => ({ ...DEFAULT_SETTINGS, ...change });
+
+describe("Clan War", () => {
+  const data = live();
+  const [ranked, ladder] = (["ranked", "ladder"] as const).map((mode) => appFor(data, settings({ mode }))) as [ReturnType<typeof appFor>, ReturnType<typeof appFor>];
+  const decksOf = (app: typeof ranked) => {
+    const found = runJob(app, { type: "war" }) as ReturnType<typeof ranked.search.war>;
+    return "short" in found ? [] : found.decks;
+  };
+  it("counts with the player's own trophies, whatever mode is chosen", () => {
+    expect([ranked.mode, warApp(ranked).mode]).toEqual(["ranked", "ladder"]);
+    expect(warApp(ladder)).toBe(ladder);
+    expect(warApp(ranked)).toBe(warApp(ranked));
+    expect(warApp(ranked).place).toEqual({ mode: "ladder", league: null, rating: samplePlayer.trophies });
+    expect(warApp(ranked).opponents).toEqual(ladder.opponents);
+    const decks = decksOf(ranked);
+    expect(decks).toHaveLength(4);
+    expect(decks).toEqual(decksOf(ladder));
+    // Against Ranked opponents the same decks would get other figures, so a mix-up would show.
+    const { collection } = ladder;
+    for (const d of decks) expect(d.metrics).toEqual(ladder.engine.metrics(d.deck, collection));
+    expect(decks.some((d) => ranked.engine.metrics(d.deck, collection).winRate !== d.metrics.winRate)).toBe(true);
+  });
+  it("keeps excluded cards and priorities", () => {
+    const some = appFor(data, settings({ mode: "ranked", excluded: ids("Hog Rider, The Log"), priorities: { cycle: "high" } }));
+    expect(warApp(some).settings).toMatchObject({ excluded: ids("Hog Rider, The Log"), priorities: { cycle: "high" } });
+    expect(decksOf(some).flatMap((d) => d.deck.cards)).not.toContain(id("Hog Rider"));
+  });
+  it("gives the same figures in the chat, and says against whom", () => {
+    const decks = decksOf(ladder);
+    const app = appFor(data, settings({ mode: "ranked" }));
+    for (const [text, words] of [["clan war decks", /Trophy Road at [\d,]+ to [\d,]+ trophies\. .*as many trophies as you/], ["maak mijn clan war decks", /Trophy Road gespeeld wordt bij [\d.]+ tot [\d.]+ trofeeën\. .*evenveel trofeeën als jij/]] as const) {
+      const { blocks } = app.chat.respond(text);
+      const said = blocks.map((b) => (b.type === "text" ? b.text : "")).join("\n");
+      expect(said).toMatch(words);
+      for (const d of decks) expect(said).toContain(`${d.metrics.winRate.toFixed(1)}%`);
+      expect(blocks.filter((b) => b.type === "deck").every((b) => b.war)).toBe(true);
+    }
+  });
+  it("works four saved decks out again as four, also when the mode changed", () => {
+    const { blocks } = ranked.chat.respond("clan war decks");
+    const idea = { prompt: "clan war decks", blocks, basis: basisOf(ranked, blocks) };
+    for (const app of [ranked, ladder]) {
+      const renewed = app.chat.renew(idea, app.mode);
+      expect((renewed[0] as { text: string }).text.match(/the same as when you saved it/g)).toHaveLength(4);
+      const decks = renewed.flatMap((b) => (b.type === "deck" ? [b.deck] : []));
+      expect(new Set(decks.flatMap((d) => d.cards)).size).toBe(32);
+    }
+  });
+});
 
 describe("the app for one player", () => {
   it("reads the league from the API, also when there is none", () => {

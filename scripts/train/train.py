@@ -33,6 +33,12 @@ MEMBERS = 4
 random draw of battles would, so where they disagree, the data is thin."""
 MIN_HEIGHT_TEST = 200
 """With fewer test battles than this at one height, a result there is mostly luck."""
+LEVEL_GAP = 0.5
+"""From this many average card levels on, one side has a real advantage."""
+MIN_LEVEL_TEST = 500
+"""With fewer such test battles, nothing about levels can be checked."""
+CLEAR = 3
+"""A level effect has to be this many standard errors away from nothing."""
 MIN_SEEN = 10
 """Pairs and matchups seen less often than this are left out."""
 KNOWN_PAIR_SHARE = 0.004
@@ -266,6 +272,47 @@ def accuracy(odds, won):
     return float(np.where(odds == 0, 0.5, (odds > 0) == (won > 0)).mean())
 
 
+def level_effect(gap, odds, won):
+    """Log-odds for one average level more, and its standard error, given what is known without levels."""
+    weight, spread = 0.0, 0.0
+    for _ in range(30):
+        chance = 1 / (1 + np.exp(-(odds + weight * gap)))
+        spread = (chance * (1 - chance) * gap * gap).sum()
+        if spread == 0:
+            return 0.0, float("inf")
+        weight += (gap * (won - chance)).sum() / spread
+    return float(weight), float(spread**-0.5)
+
+
+def check_levels(data, parts, weights, known, test):
+    """Whether the newest battles confirm what the training battles say about levels.
+
+    Players are matched on trophies, so this never proves what a level does by itself.
+    It does tell whether levels keep predicting who wins, by about as much as was learned.
+    """
+    at = len(MODES)
+    trained = float(weights["nuisance"][at])
+    rest = weights["nuisance"].copy()
+    rest[at] = 0
+    odds = predict_log_odds(parts, weights, slice(None)) + parts["nuisance"] @ rest
+    gap = data.levels[0] - data.levels[1]
+    _, trained_error = level_effect(gap[known], odds[known], data.won[known])
+    tested, tested_error = level_effect(gap[test], odds[test], data.won[test])
+    games = int((np.abs(gap[test]) >= LEVEL_GAP).sum())
+    clear = trained >= CLEAR * trained_error and tested >= CLEAR * tested_error
+    same = abs(trained - tested) <= 2 * (trained_error**2 + tested_error**2) ** 0.5
+    finite = lambda x: round(x, DECIMALS) if np.isfinite(x) else None  # noqa: E731
+    return {
+        "reliable": bool(games >= MIN_LEVEL_TEST and clear and same),
+        "games": games,
+        "needed": MIN_LEVEL_TEST,
+        "trained": round(trained, DECIMALS),
+        "trainedError": finite(trained_error),
+        "tested": round(tested, DECIMALS),
+        "testedError": finite(tested_error),
+    }
+
+
 def calibration(odds, won):
     """Do favourites win as often as predicted? Seen from the favourite, because A and B are arbitrary."""
     chance = 1 / (1 + np.exp(-np.abs(odds)))
@@ -383,6 +430,7 @@ def build(battles, live=None, now=None):
         for i, s in enumerate(samples)
     ]
     nuisance = full["nuisance"]
+    levels = check_levels(data, parts, full, known, test)
 
     first, second = np.triu_indices(8, 1)
     count = lambda x: np.unique(x, return_counts=True)  # noqa: E731
@@ -397,8 +445,8 @@ def build(battles, live=None, now=None):
         "trainedTo": iso(f"{test_day}T000000"),
         "members": members,
         "pairGames": pair_games,
-        # Levels are learned from, but too few battles have a real difference to use them.
-        "levelWeight": None,
+        # Per average level of the eight cards. Only used when unseen battles confirm it.
+        "levelWeight": levels["trained"] if levels["reliable"] else None,
         "ratingWeight": round(float(nuisance[0]), DECIMALS),
         "support": {
             "cards": {str(data.ids[i]): int(c) for i, c in zip(*count(seen))},
@@ -412,12 +460,11 @@ def build(battles, live=None, now=None):
     # Tested as the app uses it: from the rounded file, not from the arrays.
     tested = [battles[i] for i in test]
     odds = score_battles(model, tested)
-    model["evaluation"] = evaluate(data, odds, score_battles(simple_model(data, known), tested), test, known)
+    model["evaluation"] = {**evaluate(data, odds, score_battles(simple_model(data, known), tested), test, known), "levels": levels}
     against = compare(live, model, tested)
     reason = verdict(len(battles), model["evaluation"], against)
     report |= {"live": reason is None or live is not None, "reason": reason, "evaluation": model["evaluation"]}
 
-    gap = np.abs(data.levels[0] - data.levels[1])[known] >= 0.5
     print("Settings tried on the days before the test (log loss, accuracy):")
     for loss, right, strength in tried:
         print(f"  {loss:.4f}  {right:.1%}  {strength}{'  <- chosen' if strength is best else ''}")
@@ -427,7 +474,10 @@ def build(battles, live=None, now=None):
     print(f"Unseen decks: {e['unseenDecks']}. By mode: {e['modes']}.")
     print("By height: " + ", ".join(f"{h['mode']} {h['league'] or ''} {h['from']}+ {h['accuracy']:.1%} of {h['games']}" for h in e["heights"]) + ".")
     print(f"Fully unusual deck: {full['unusual'][0]:.2f} log-odds. A pair is normal from {pair_games} uses.")
-    print(f"One average level more: {nuisance[len(MODES)]:.2f} log-odds, from {gap.sum()} battles with a real difference. Not used in the app.")
+    print(
+        f"One average level more: {levels['trained']} log-odds in training, {levels['tested']} (error {levels['testedError']}) in the test, "
+        f"with {levels['games']} test battles that had a real difference. {'Used' if levels['reliable'] else 'Not used'} for upgrades."
+    )
     if against:
         print(f"Against the live model: {against}.")
     print(f"Goes live: {'yes' if reason is None else 'no, ' + reason}.")
