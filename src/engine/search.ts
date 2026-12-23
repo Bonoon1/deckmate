@@ -1,14 +1,17 @@
 import {
   DECK_SIZE,
+  MAX_GAME_LEVEL,
   MAX_SHARED_CARDS,
   MIN_ANTI_AIR,
   SLOT_RULES,
+  WAR_DECKS,
   type SlotRule,
 } from "../config/deck-rules.ts";
 import { sharedCards, type Engine } from "./engine.ts";
 import { preference, type Priorities } from "./preferences.ts";
 import type { CardId, Collection, Deck, DeckMetrics, Style } from "./types.ts";
 import { countRole, isValidSet } from "./validate.ts";
+import { shortages, warDecks, type Shortage } from "./war.ts";
 
 export interface Player {
   collection: Collection;
@@ -45,12 +48,30 @@ export interface Counter extends Suggestion {
   mean: number;
 }
 
+/** One card, one level higher. */
+export interface Upgrade {
+  card: CardId;
+  /** The level it has now. */
+  level: number;
+  /** Points of win rate for each deck, in the same order; 0 where the card is not in it. */
+  each: number[];
+  /** The average of those. */
+  mean: number;
+}
+
 /** Cards more than this many levels under the average of the player's best 8 are too weak to suggest. */
 const LEVEL_GAP = 3;
 /** For a whole deck there must be this much to choose from, so then the best of the lower cards join. */
 const MIN_POOL = 45;
 const MIN_WIN_RATE = 47;
 const ENOUGH_DECKS = 3;
+/**
+ * Four war decks need more cards than are up to level, so there a low card costs
+ * points per level instead. About what one level did in the collected battles.
+ */
+const LOW_LEVEL_COST = 1.5;
+/** A search finds decks the model thinks too highly of, so in a war a deck that people really play gets this many points. */
+const PROVEN_DECK = 2;
 /** Smaller differences are noise, so they are not called an improvement. */
 export const MIN_GAIN = 0.3;
 
@@ -219,7 +240,7 @@ export function createSearch(engine: Engine, player: Player) {
   }
 
   /** What the player finds important may never lead to a deck that is too weak to suggest. */
-  const worthPlaying = (built: BuiltDeck) => worth(built) - 10 * Math.max(0, MIN_WIN_RATE - built.metrics.winRate);
+  const worthPlaying = (built: BuiltDeck, cost = 10) => worth(built) - cost * Math.max(0, MIN_WIN_RATE - built.metrics.winRate);
 
   /**
    * Up to five different decks: known strong ones first, then own ideas. Decks
@@ -438,6 +459,53 @@ export function createSearch(engine: Engine, player: Player) {
     }));
   }
 
+  /** Four decks for a Clan War without a shared card, or what the collection lacks for that. */
+  function war(): { decks: Suggestion[] } | { short: Shortage[]; withoutExcluded: boolean } {
+    const all = playableCards.map((c) => c.id);
+    const allowed = all.filter((id) => !never.has(id));
+    const short = shortages(allowed, WAR_DECKS, catalog, slots);
+    if (short.length) return { short, withoutExcluded: !shortages(all, WAR_DECKS, catalog, slots).length };
+    /** A card that is too low costs what it lacks compared with the player's best cards. */
+    const behind = (id: CardId) => (tooLow(id) ? swapFloor + LEVEL_GAP - collection.get(id)!.level : 0);
+    const strength = (id: CardId) => engine.model.members.reduce((n, m) => n + m.share * (m.cards[id] ?? 0), 0);
+    const decks = warDecks({
+      catalog,
+      slots,
+      cards: allowed.toSorted((a, b) => behind(a) - behind(b) || strength(b) - strength(a) || a - b),
+      known: engine.metaDecks.flatMap(({ meta }) => (valid(meta.cards) && !unwanted(meta.cards) && !meta.cards.some((id) => tooLow(id)) && build(meta.cards, meta.forms)) || []),
+      build,
+      valid,
+      value: (built) => {
+        const { exactGames, similarGames } = built.metrics;
+        const proven = exactGames ? PROVEN_DECK : similarGames ? PROVEN_DECK / 2 : 0;
+        // A war needs four decks, so a weak one still beats one full of cards that are too low.
+        return worthPlaying(built, 1) + proven - LOW_LEVEL_COST * built.deck.cards.reduce((n, id) => n + behind(id), 0);
+      },
+      climb: (start, from, value) => climb(start, { pool: from, maxSwaps: 8, value }),
+    });
+    return { decks: (decks ?? []).map(suggestion) };
+  }
+
+  /**
+   * What one level more on one card does for the given decks, most useful first.
+   * The model gives a level the same worth on every card, so between equals the
+   * lowest card goes first: that upgrade usually costs least. null when nobody
+   * knows what a level is worth.
+   */
+  function upgrades(decks: readonly Deck[]): Upgrade[] | null {
+    const gains = decks.map((deck) => engine.levelGain(deck, 1));
+    if (engine.model.levelWeight === null) return null;
+    return [...new Set(decks.flatMap((d) => d.cards))]
+      .flatMap((card): Upgrade[] => {
+        const level = collection.get(card)?.level;
+        if (!level || level >= MAX_GAME_LEVEL) return [];
+        const each = decks.map((d, i) => (d.cards.includes(card) ? gains[i]! : 0));
+        return [{ card, level, each, mean: each.reduce((a, b) => a + b, 0) / decks.length }];
+      })
+      // Hundredths of a point are no reason to prefer one card.
+      .sort((a, b) => Math.round(b.mean * 10) - Math.round(a.mean * 10) || a.level - b.level || a.card - b.card);
+  }
+
   /**
    * Looks for a variant with a higher score. The locked cards stay first; only
    * when that gives nothing may one of them go.
@@ -520,7 +588,7 @@ export function createSearch(engine: Engine, player: Player) {
     return best && { card: best.card, scoreChange: best.built.metrics.score - base.metrics.score };
   }
 
-  return { owns: (id: CardId) => collection.has(id), build, measure, pool, tooLow: (id: CardId) => tooLow(id), recommend, buildAround, improve, cheaper, without, bestReplacement, finish, swaps, counter };
+  return { owns: (id: CardId) => collection.has(id), build, measure, pool, tooLow: (id: CardId) => tooLow(id), recommend, buildAround, improve, cheaper, without, bestReplacement, finish, swaps, counter, war, upgrades };
 }
 
 export type Search = ReturnType<typeof createSearch>;

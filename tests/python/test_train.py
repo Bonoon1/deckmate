@@ -20,8 +20,11 @@ import train as t  # noqa: E402
 PARITY = ROOT / "tests" / "fixtures" / "parity.json"
 
 
-def world(count, days=6, seed=1):
-    """Made-up battles in which some cards are stronger, and some beat certain others."""
+def world(count, days=6, seed=1, level=None):
+    """Made-up battles in which some cards are stronger, and some beat certain others.
+
+    `level` gives the log-odds of one average level more on a day; without it everyone has level 16.
+    """
     r = random.Random(seed)
     strength = {26000000 + i: r.gauss(0, 0.25) for i in range(30)}
     beats = {(x, y): r.gauss(0, 0.2) for x in strength for y in strength if x < y}
@@ -30,10 +33,13 @@ def world(count, days=6, seed=1):
         sides = []
         for _ in "ab":
             ids = r.sample(sorted(strength), 8)
-            sides.append({"p": "x", "c": 0, "r": 2000, "k": [[x, 16, r.choice([1, 2]) if j < 2 else 0] for j, x in enumerate(ids)], "s": [159000000, 16]})
+            own = r.choice([13, 14, 15]) if level else 16
+            sides.append({"p": "x", "c": 0, "r": 2000, "k": [[x, own + (r.choice([0, 1]) if level else 0), r.choice([1, 2]) if j < 2 else 0] for j, x in enumerate(ids)], "s": [159000000, 16]})
         odds = sum(sum(strength[k[0]] for k in s["k"]) * sign for s, sign in zip(sides, (1, -1)))
         for x, y in ((k[0], m[0]) for k in sides[0]["k"] for m in sides[1]["k"]):
             odds += beats.get((x, y), 0) - beats.get((y, x), 0)
+        if level:
+            odds += level(i * days // count) * sum(sign * k[1] / 8 for s, sign in zip(sides, (1, -1)) for k in s["k"])
         sides[0 if r.random() < 1 / (1 + np.exp(-odds)) else 1]["c"] = 1
         when = datetime(2026, 12, 1) + timedelta(seconds=int(i * days * 86400 / count))
         out.append({"t": when.strftime(c.TIME_FORMAT), "m": "ladder" if i % 4 == 0 else "ranked", "a": sides[0], "b": sides[1]})
@@ -117,6 +123,42 @@ class Training(unittest.TestCase):
     def test_unseen_decks_are_counted_apart(self):
         # Every made-up deck is new, so all test battles count.
         self.assertEqual(self.report["evaluation"]["unseenDecks"]["games"], self.report["evaluation"]["testGames"])
+
+
+class Levels(unittest.TestCase):
+    def outcome(self, level, needed=300):
+        few = [{"cards": 30, "pairs": None, "matchups": 30}]
+        with mock.patch.multiple(t, MIN_BATTLES=3000, MIN_TEST=300, CANDIDATES=few, SUSPICIOUS_ACCURACY=0.9, MIN_LEVEL_TEST=needed):
+            model, report = quiet(world(4000, level=level))
+        return model["levelWeight"], report["evaluation"]["levels"]
+
+    def test_counts_when_unseen_battles_confirm_it(self):
+        weight, levels = self.outcome(lambda day: 0.6)
+        self.assertTrue(levels["reliable"])
+        self.assertEqual(weight, levels["trained"])
+        self.assertAlmostEqual(weight, 0.6, delta=0.15)
+
+    def test_does_not_count_without_proof(self):
+        for name, level, needed in (
+            ("no effect", lambda day: 0.0001, 300),
+            ("gone in the newest days", lambda day: 0.6 if day < 5 else 0, 300),
+            ("the other way around", lambda day: -0.6, 300),
+            ("too few test battles", lambda day: 0.6, 5000),
+            ("everyone has the same level", None, 300),
+        ):
+            with self.subTest(name):
+                weight, levels = self.outcome(level, needed)
+                self.assertIsNone(weight)
+                self.assertFalse(levels["reliable"])
+                json.dumps(levels, allow_nan=False)
+
+    def test_effect_and_error(self):
+        r = np.random.default_rng(1)
+        gap, odds = r.normal(size=20_000), r.normal(size=20_000) / 2
+        won = (r.random(20_000) < 1 / (1 + np.exp(-(odds + 0.5 * gap)))).astype(float)
+        weight, error = t.level_effect(gap, odds, won)
+        self.assertLess(abs(weight - 0.5), 3 * error)
+        self.assertLess(error, 0.03)
 
 
 class GoingLive(unittest.TestCase):

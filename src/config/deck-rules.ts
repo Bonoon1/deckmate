@@ -36,6 +36,13 @@ export const MERGE_EXCEPTION = {
   otherIndex: 1,
 } as const;
 
+/**
+ * A Clan War needs four decks that share no card, played at the player's own
+ * card levels. Heroes work there too. Supercell does not say whether the wild
+ * slot does; the app assumes the same slots as on Trophy Road.
+ */
+export const WAR_DECKS = 4;
+
 export const RULE_SOURCES = [
   {
     rule: "Three special slots and their arenas",
@@ -47,6 +54,11 @@ export const RULE_SOURCES = [
     source:
       "https://supercell.com/en/games/clashroyale/blog/release-notes/new-season-fight-the-holiday-spirit/",
     checked: "2026-12-22",
+  },
+  {
+    rule: "Clan War: four decks, 32 different cards, own card levels",
+    source: "https://support.clashroyale.com/hc/en-us/articles/49484904440987-War-Decks",
+    checked: "2026-12-23",
   },
 ] as const;
 
