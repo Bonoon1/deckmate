@@ -5,12 +5,12 @@ Engelstalige web-app die decks maakt, beoordeelt en bespreekt. De volledige opdr
 ## Stand
 - Repo: https://github.com/Bonoon1/deckmate (openbaar). De GitHub CLI staat niet op de pc; pushen gaat met gewone git.
 - App: https://deckmate-phi.vercel.app (openbaar, bouwt vanaf `main`; `deckmate-bonoon` vraagt een Vercel-login). Elke andere branch krijgt een eigen preview: `deckmate-git-<branch>-bonoon.vercel.app`.
-- **Fase 1 tot en met 5 zijn af**: akkoord op 22 en 23-12-2026, gemerged naar `main`. Fase 1 en 2 zijn op een echte iPhone nagekeken; van fase 5 meldde de eigenaar geen controle.
+- **Alle 6 fases zijn af**: akkoord op 22 en 23-12-2026, gemerged naar `main`. Fase 1 en 2 zijn op een echte iPhone nagekeken; van fase 5 en 6 meldde de eigenaar geen controle.
 - Gemini is getest met ongeveer 40 echte Nederlandse vragen; meestal 10 tot 25 s per antwoord. Niet getest met de echte Gemini: Engelse vragen, de tools via de chat, en deckideeën van Helium met `minimal`. `/api/health` toont of alles werkt; nooit om een key in de chat vragen.
 - **Eis van de eigenaar: decks houden rekening met trofeeën en, bij Ranked, met de rank, en vooral league 1 tot 5 is nodig.** Op elke hoogte zijn er 1.200 of meer gespeelde decks, alleen 3.000 tot 5.000 trofeeën heeft er 722 (23-12-2026).
 - Na elke verzameling traint het model opnieuw; stand in `training.json` in release `data`. Live sinds 23-12-2026 20:48 UTC: 56,2% goed op 13.851 nieuwe potjes, simpel model 50,5%. Per lage league is de toets nog klein (340 tot 670 potjes) en wisselend: 50 tot 58%. Levels zijn betrouwbaar (0,62 geleerd, 0,54 ± 0,04 getest), dus upgradeadvies staat aan.
 - Nakijken: de geplande verzameling (05:17 en 17:17 UTC) was op 23-12-2026 om 21:05 UTC nog nooit vanzelf gestart. Met de hand: Actions > Collect battles > Run workflow. Blijft het uit, dan waarschuwt de app na 3 dagen.
-- **Huidige fase: 6, gebouwd op branch `phase-6`, wacht op akkoord en op de iPhone-controle** (installeren, notch, toetsenbord, decklink, export en import, offline openen). Gebouwd: app opent zonder verbinding, minder dataverkeer, foutschermen met uitweg, waarschuwing bij oude data, toegankelijkheidstest, README. Nog doen na het mergen: offline testen op het openbare adres. De browser in de Claude-app kan geen service worker laden, gebruik Chrome of Playwright. Dit is de laatste fase; daarna alleen onderhoud en "Later".
+- **Er is geen huidige fase meer**: alleen nog onderhoud (zie README) en "Later". Nieuw werk op een eigen branch vanaf `main`. Fase 6 bracht: openen zonder verbinding, minder dataverkeer, foutschermen met uitweg, waarschuwing bij oude data, toegankelijkheidstest, README.
 - PR openen: geef de eigenaar een vooraf ingevulde GitHub-link, of gebruik Chrome als de eigenaar dat goedvindt. Mergen met gewone git (`--no-ff`), zodat de auteur neutraal blijft.
 
 ## Stack
@@ -74,7 +74,7 @@ Next.js 16 (App Router), React 19, TypeScript 6 strict, gewone CSS, Vitest, Play
 
 ## Open punten
 - Voorbeeldlijst mist 11 nieuwe kaarten; live komen ze uit `/cards`. Hun rollen staan op naam in `card-roles.json`: Ronin is opgezocht, de andere tien komen uit het geheugen. Arenanummer: alleen namen als `Arena7` worden gelezen. Hoge arena's heten echt `Arena_L18`; dan staan alle slots open, en dat klopt. Lage arena's nog niet met echte data gezien.
-- Alleen op een echte iPhone te testen, dus na elke fase opnieuw: toetsenbord, notch, installeren, decklink, delen van het exportbestand, openen zonder verbinding.
+- Alleen op een echte iPhone te testen, en na fase 6 nog niet gemeld: toetsenbord, notch, installeren, decklink, export en import, openen in vliegtuigstand. De browser in de Claude-app kan geen service worker laden; test offline in Chrome of Playwright.
 
 ## Later (buiten de opdracht)
 Seizoensranglijst, tier list maker, stemmen op kaarten en tijdelijke spelmodi. 2v2 met twee tags (idee van de eigenaar, 23-12-2026): twee decks die bij elkaar passen. De eigenaar koos om vast potjes te verzamelen; het scherm is nog geen opdracht, voorstel is na fase 4. In alle eerste 2.881 potjes (26-11 tot 23-12-2026) stond elke kaart op level 11: levels tellen in 2v2 dus niet, bezit en vormen wel. Eis van de eigenaar: geen twee losse standaarddecks, maar twee decks die de app samen opbouwt en die elkaar echt aanvullen. Gemeten: 9% van de 2v2-decks is een bekend 1v1-deck (in 1v1 79%); teams met meer van zulke decks (hooguit 1 kaart anders) wonnen wel 54,6% (± 2,8, kan ook aan betere spelers liggen). 74% van de teams deelt 0 of 1 kaart.
