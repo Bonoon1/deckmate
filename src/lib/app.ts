@@ -165,10 +165,18 @@ export function appFor(live: LiveData | null, settings: Settings = DEFAULT_SETTI
   return last.app;
 }
 
-/** The deck someone has ready now. Here the game sends the forms they own, not the ones they play. */
-export function currentDeck({ player, slots }: Pick<App, "player" | "slots">): Deck {
+/**
+ * The deck someone has ready now. Here the game sends the forms they own, so the
+ * slots say which ones are in play. For a card with both forms that is not enough,
+ * but the last battle with this same deck does tell.
+ */
+export function currentDeck({ player, slots, battles }: Pick<App, "player" | "slots" | "battles">): Deck {
   const cards = player.currentDeck.map((c) => ({ id: c.id, forms: formsFromFlag(c.evolutionLevel) }));
-  return { cards: cards.map((c) => c.id), forms: formsInSlots(cards, slots) };
+  const order = cards.map((c) => c.id).join();
+  const played = battles.find((b) => b.team.length === 1 && b.team[0]!.cards.map((c) => c.id).join() === order);
+  const forms = formsInSlots(cards, slots);
+  for (const [id, form] of Object.entries(played ? playedDeck(played.team[0]!.cards).forms : {})) if (forms[id]) forms[id] = form;
+  return { cards: cards.map((c) => c.id), forms };
 }
 
 /** A deck from a battle, exactly as it was played. Here the game sends the form in play. */

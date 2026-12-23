@@ -22,9 +22,9 @@ const TABS: [ToolTab, string][] = [["deck", "Your deck"], ["matchups", "Matchups
 const names = (app: App, ids: readonly CardId[]) => ids.map(app.engine.cardName).join(", ");
 const signed = (n: number) => `${n < 0 ? "−" : "+"}${Math.abs(n).toFixed(1)}`;
 
-/** The cards in slot order, with the special forms the player can use. */
-const arrangeMine = ({ engine, collection, slots }: App, cards: readonly CardId[]): Deck =>
-  engine.arrange(cards, collection, slots) ?? { cards, forms: {} };
+/** The cards in slot order, with the special forms the player can use. Forms that are there already stay. */
+const arrangeMine = ({ engine, collection, slots }: App, cards: readonly CardId[], keep: Deck["forms"]): Deck =>
+  engine.arrange(cards, collection, slots, keep) ?? { cards, forms: {} };
 
 function LinkForm({ onDeck }: { onDeck: (cards: CardId[]) => void }) {
   const [text, setText] = useState("");
@@ -211,7 +211,8 @@ function DeckTab({ tools: { deck } }: { tools: Tools }) {
   const state = useAppState();
   const { cards } = deck;
   const show = (next: Deck) => changeTools({ deck: next });
-  const put = (next: readonly CardId[]) => show(arrangeMine(app, next));
+  const put = (next: readonly CardId[]) => show(arrangeMine(app, next, deck.forms));
+  const load = (next: readonly CardId[]) => show(app.engine.arrangeLink(next, app.collection, app.slots) ?? { cards: next, forms: {} });
   const takeOut = (id: CardId) => put(cards.filter((c) => c !== id));
   const mine = currentDeck(app);
   const left = DECK_SIZE - cards.length;
@@ -226,7 +227,7 @@ function DeckTab({ tools: { deck } }: { tools: Tools }) {
               ...(state?.saved.decks ?? []).map((d) => ({ key: d.id, title: d.name, detail: "Saved", onTap: () => show(d.deck) })),
             ]}
           />
-          <LinkForm onDeck={put} />
+          <LinkForm onDeck={load} />
         </div>
       </details>
       {left === 0 ? (
@@ -339,7 +340,7 @@ function AddRival({ rivals }: { rivals: readonly Deck[] }) {
         "Deck link",
         <LinkForm
           onDeck={(cards) => {
-            if (cards.length === DECK_SIZE) add(free(cards));
+            if (cards.length === DECK_SIZE) add(engine.arrangeLink(cards) ?? { cards, forms: {} });
             else setDraft(cards);
           }}
         />,

@@ -50,11 +50,9 @@ export function checkDeck(deck: Deck, ctx: RuleContext): DeckIssue[] {
   }
 
   const specials = specialsOf(deck, catalog);
+  // What someone owns exists, also when the card list does not know that form yet.
   const badForm = specials.filter(
-    ({ id, kind }) =>
-      kind !== "champion" &&
-      (!catalog.get(id)?.forms.includes(kind) ||
-        (collection?.has(id) && !collection.get(id)?.forms.includes(kind))),
+    ({ id, kind }) => kind !== "champion" && !(collection?.get(id) ?? catalog.get(id))?.forms.includes(kind),
   );
   if (badForm.length || !fitSpecials(specials, slots))
     add(

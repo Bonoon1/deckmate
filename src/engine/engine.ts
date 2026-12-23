@@ -7,7 +7,7 @@ import {
 } from "../config/deck-rules.ts";
 import { buildCatalog } from "./levels.ts";
 import { compileField, formKey, pairTable, predict } from "./model.ts";
-import { arrangeDeck } from "./slots.ts";
+import { arrangeDeck, formsInSlots } from "./slots.ts";
 import { checkDeck, countRole } from "./validate.ts";
 import type {
   ApiCard,
@@ -61,12 +61,16 @@ export type Engine = ReturnType<typeof createEngine>;
 
 export function createEngine(data: EngineData) {
   const { model } = data;
-  const catalog = buildCatalog(data.cards, data.roles);
+  const catalog = new Map(buildCatalog(data.cards, data.roles));
 
   const formGames = new Map<string, number>();
   for (const { forms, games } of data.metaDecks)
-    for (const [id, form] of Object.entries(forms ?? {}))
+    for (const [id, form] of Object.entries(forms ?? {})) {
       formGames.set(formKey(Number(id), form), (formGames.get(formKey(Number(id), form)) ?? 0) + games);
+      // A form that was played exists, also when the card list does not know it yet.
+      const card = catalog.get(Number(id));
+      if (card && !card.forms.includes(form)) catalog.set(card.id, { ...card, forms: [...card.forms, form].sort() });
+    }
   const mostGames = Math.max(1, ...formGames.values());
   /** Popularity only breaks ties between forms the model has no opinion on. */
   const formValue = (id: CardId, form: "evolution" | "hero") =>
@@ -77,7 +81,17 @@ export function createEngine(data: EngineData) {
     cards: readonly CardId[],
     collection?: Collection,
     slots: readonly SlotRule[] = SLOT_RULES,
-  ) => arrangeDeck(cards, catalog, slots, { collection, formValue });
+    keep?: Deck["forms"],
+  ) => arrangeDeck(cards, catalog, slots, { collection, formValue, keep });
+
+  /**
+   * A deck from a link. The link names no forms, but it lists the cards in slot
+   * order, and that says which ones are played as an Evolution or Hero.
+   */
+  const arrangeLink = (cards: readonly CardId[], collection?: Collection, slots: readonly SlotRule[] = SLOT_RULES) => {
+    const formsOf = (id: CardId) => (collection ? collection.get(id) : catalog.get(id))?.forms ?? [];
+    return arrange(cards, collection, slots, formsInSlots(cards.map((id) => ({ id, forms: formsOf(id) })), slots));
+  };
 
   /** Counted decks keep the forms they were really played in. */
   const ready = (decks: readonly MetaDeck[]) =>
@@ -230,8 +244,9 @@ export function createEngine(data: EngineData) {
       const addsRole = catalog
         .get(id)
         ?.roles.find((role) => countRole(from.cards, role, catalog) === 0);
-      const swapped = arrange(from.cards.map((c) => (c === old ? id : c)));
-      if (!swapped) return { out: old, in: id, addsRole };
+      const cards = from.cards.map((c) => (c === old ? id : c));
+      const form = to.forms[id];
+      const swapped = { cards, forms: { ...from.forms, ...(form ? { [id]: form } : {}) } };
       let best = -1;
       let gain = 0;
       scoreField(swapped).each.forEach((p, i) => {
@@ -273,6 +288,7 @@ export function createEngine(data: EngineData) {
     /** The decks every score is worked out against. */
     field,
     arrange,
+    arrangeLink,
     metrics,
     matchups,
     against,

@@ -84,6 +84,8 @@ export function specialsOf(deck: Deck, catalog: Catalog): SpecialCard[] {
 /**
  * Chooses evolutions and heroes for the open slots and puts the cards in slot
  * order. Champions always need a slot. Returns null when they do not fit.
+ * The forms in `keep` stay, then as many slots as possible are used: a card is
+ * never worse with its Evolution or Hero, also when the model thinks little of it.
  */
 export function arrangeDeck(
   cards: readonly CardId[],
@@ -92,9 +94,10 @@ export function arrangeDeck(
   options: {
     collection?: Collection;
     formValue?: (id: CardId, form: Form) => number;
+    keep?: Deck["forms"];
   } = {},
 ): Deck | null {
-  const { collection, formValue = () => 0 } = options;
+  const { collection, formValue = () => 0, keep = {} } = options;
   const fixed: SpecialCard[] = [];
   const optional: { special: SpecialCard; value: number }[] = [];
   for (const id of cards) {
@@ -102,10 +105,10 @@ export function arrangeDeck(
     if (!card) continue;
     const champion = card.rarity === "champion";
     if (champion) fixed.push({ id, kind: "champion" });
-    for (const form of card.forms) {
-      if (collection && !collection.get(id)?.forms.includes(form)) continue;
-      // The small base value fills a free slot even when the model has no opinion.
-      optional.push({ special: { id, kind: form }, value: formValue(id, form) + 0.001 });
+    // What someone owns exists, also when the card list does not know that form yet.
+    for (const form of collection ? (collection.get(id)?.forms ?? []) : card.forms) {
+      // Far apart, so what the model thinks only decides between equally full decks.
+      optional.push({ special: { id, kind: form }, value: formValue(id, form) + (keep[id] === form ? 10_000 : 100) });
     }
   }
   if (fixed.length > slots.length) return null;

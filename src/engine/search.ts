@@ -115,8 +115,9 @@ export function createSearch(engine: Engine, player: Player) {
   const unwanted = (cards: readonly CardId[], locked?: ReadonlySet<CardId>) =>
     cards.reduce((n, id) => n + (never.has(id) && !locked?.has(id) ? 1 : 0), 0);
 
-  const build = (cards: readonly CardId[]): BuiltDeck | null => {
-    const deck = engine.arrange(cards, collection, slots);
+  /** `keep` holds forms that stay as they are, when the player has them. */
+  const build = (cards: readonly CardId[], keep?: Deck["forms"]): BuiltDeck | null => {
+    const deck = engine.arrange(cards, collection, slots, keep);
     return deck && { deck, metrics: engine.metrics(deck, collection) };
   };
   /** The numbers of a deck exactly as it is, without choosing other forms. */
@@ -233,7 +234,7 @@ export function createSearch(engine: Engine, player: Player) {
     const playable = engine.metaDecks
       .filter(({ meta }) => valid(meta.cards, excluded) && !unwanted(meta.cards))
       .flatMap(({ meta }) => {
-        const built = build(meta.cards);
+        const built = build(meta.cards, meta.forms);
         return built ? [{ ...built, name: meta.name, experimental: false }] : [];
       });
     const good = playable
@@ -402,7 +403,7 @@ export function createSearch(engine: Engine, player: Player) {
         let best: (TestedSwap & { value: number }) | null = null;
         for (const id of from) {
           const cards = deck.cards.with(i, id);
-          const built = isValidSet(cards, { catalog, slots }) ? build(cards) : null;
+          const built = isValidSet(cards, { catalog, slots }) ? build(cards, deck.forms) : null;
           const value = built ? worth(built) : -Infinity;
           if (built && value > (best?.value ?? -Infinity))
             best = { out, in: id, built, scoreChange: built.metrics.score - base.metrics.score, value };
@@ -422,7 +423,7 @@ export function createSearch(engine: Engine, player: Player) {
     const value = (built: BuiltDeck) => against(built.deck).mean - built.metrics.winRate + worthPlaying(built);
     const known = engine.metaDecks.flatMap(({ meta }) => {
       const usable = valid(meta.cards) && !unwanted(meta.cards) && !meta.cards.some((id) => tooLow(id, deckFloor));
-      return (usable && build(meta.cards)) || [];
+      return (usable && build(meta.cards, meta.forms)) || [];
     });
     const from = pool(undefined, deckFloor);
     const random = seededRandom(rivals.flatMap((d) => d.cards).reduce((n, id) => (Math.imul(n, 31) + id) | 0, 13));

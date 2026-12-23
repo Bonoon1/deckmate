@@ -179,6 +179,11 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .profile { display: grid; grid-template-columns: repeat(3, auto); gap: 12px; }
 .profile dt { color: var(--muted); font-size: 14.5px; }
 .profile dd { font: 700 24px/1.1 var(--label); }
+.league-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.league-name strong { font: 700 24px/1.1 var(--label); }
+.league ol { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; list-style: none; margin: 10px 0 8px; padding: 0; }
+.league li { padding: 5px 0; border-radius: 4px; background: var(--surface); border: 1.5px solid var(--line); text-align: center; font: 700 15px/1 var(--label); color: var(--muted); }
+.league li.reached { background: var(--blue); border-color: var(--blue); color: #fff; }
 .battles, .saved-list { display: grid; gap: 8px; }
 .battles details, .saved-item { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
 summary { min-height: 52px; padding: 8px 12px; cursor: pointer; }
@@ -214,6 +219,7 @@ summary { min-height: 52px; padding: 8px 12px; cursor: pointer; }
 /* Tools */
 .height .choice { margin-bottom: 8px; }
 .height .note + .note { margin-top: 6px; }
+.place { margin-bottom: 4px; }
 .tile-cell { display: grid; }
 button.tile { width: 100%; padding: 0; text-align: center; cursor: pointer; }
 button.tile:active { transform: translateY(1px); }

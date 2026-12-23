@@ -1,6 +1,6 @@
 "use client";
 
-import type { GameMode } from "@/engine";
+import { placeName, type GameMode } from "@/engine";
 import { leagueDoubt, opponentsNote } from "@/lib/app";
 import { changeSettings, useApp } from "@/lib/store";
 import { Choice } from "./Choice";
@@ -14,6 +14,9 @@ export function HeightPicker() {
   return (
     <div className="height">
       <Choice label="Make decks for" value={app.mode} options={GAME_MODE_NAMES} onChange={(mode) => changeSettings({ mode })} />
+      <p className="place">
+        You are at <strong>{placeName(app.place)}</strong>
+      </p>
       <p className="note">{opponentsNote(app)}</p>
       {doubt && <p className="note">{doubt}</p>}
     </div>

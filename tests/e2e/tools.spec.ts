@@ -25,7 +25,9 @@ for (const width of [375, 430])
     const errors: string[] = [];
     await page.setViewportSize({ width, height: 812 });
     await open(page, errors);
-    await expect(page.getByText("Ranked: Champion.")).toBeVisible();
+    await expect(page.getByText("League 4 of 7")).toBeVisible();
+    await shot(page, `${width}-tools-0-league`);
+    await check(page);
     const onPlayer = await winRate(page);
     await page.getByRole("link", { name: "Tools" }).click();
     await shot(page, `${width}-tools-1-empty`);
@@ -46,7 +48,11 @@ for (const width of [375, 430])
     await swap.getByRole("button").click();
     await expect(page.locator(".figure-value").first()).toHaveText(promised);
 
-    // Take cards out, then let the app fill the deck again.
+    // Taking a card out leaves the other Evolutions and Heroes as they were.
+    const special = async () => (await page.locator(".deck").first().getByRole("button", { name: /^Take out .*(evolution|hero)/ }).allTextContents()).toSorted();
+    const specials = await special();
+    expect(specials).toHaveLength(3);
+    // Then let the app fill the deck again.
     const kept = page.locator(".deck .tile").nth(1);
     const keptName = (await kept.locator(".tile-name").textContent())!;
     for (const n of [7, 6, 5]) {
@@ -54,6 +60,7 @@ for (const width of [375, 430])
       await expect(page.getByRole("heading", { name: `${n} of 8 cards` })).toBeVisible();
     }
     // A card that is in the deck is not offered twice, and short names work.
+    expect(await special()).toEqual(specials);
     await page.getByLabel("Search cards").fill(keptName);
     await expect(page.getByText(`You already picked ${keptName}.`)).toBeVisible();
     await page.getByLabel("Search cards").fill("mk");
@@ -105,6 +112,8 @@ test("a deck link opens as a deck, and a wrong text gets a clear answer", async 
   await expect(page.locator(".deck").first().getByRole("link", { name: "Open in Clash Royale" })).toBeVisible();
   const href = (await page.locator(".deck").first().getByRole("link", { name: "Open in Clash Royale" }).getAttribute("href"))!;
   expect(href.split("deck=")[1]!.split(";").map(Number).toSorted()).toEqual(cards.toSorted());
+  // No slot stays empty while the player has an Evolution, Hero or Champion for it.
+  await expect(page.locator(".deck").first().locator(".tile-forms span")).toHaveCount(3);
   // Still there after a look at another screen and after closing the app.
   await page.goto("/meta");
   await page.goto("/tools");
@@ -114,7 +123,7 @@ test("a deck link opens as a deck, and a wrong text gets a clear answer", async 
 test("the mode, excluded cards and priorities change the decks, and stay", async ({ page }) => {
   await open(page);
   await page.getByRole("link", { name: "Decks", exact: true }).click();
-  await expect(page.getByText("scored against what is played most around you: Champion")).toBeVisible();
+  await expect(page.getByText("scored against what is played most around you: League 4 (Champion)")).toBeVisible();
   const list = async () => {
     await expect(page.locator(".deck").first()).toBeVisible();
     return page.locator(".deck .tile-name").allTextContents();

@@ -13,7 +13,9 @@ import {
   formsFromFlag,
   gameLevel,
   openSlots,
+  readDeckLink,
   specialsOf,
+  type Collection,
   type SlotRule,
   type Deck,
 } from "../src/engine/index.ts";
@@ -118,6 +120,29 @@ describe("slots", () => {
 
   it("uses no special forms before arena 3", () => {
     expect(arrangeDeck(ids(HOG), catalog, openSlots(2))!.forms).toEqual({});
+  });
+
+  it("fills every slot it can, also when the model thinks little of a form", () => {
+    const [evo, hero] = ["evolution" as const, "hero" as const];
+    const mine: Collection = new Map(ids(HOG).map((id, i) => [id, { id, level: 14, forms: i === 2 || i === 5 ? [evo] : i === 1 ? [hero] : [] }]));
+    const [, musketeer, golem, , , cannon] = ids(HOG) as [number, number, number, number, number, number];
+    const deck = arrangeDeck(ids(HOG), catalog, SLOT_RULES, { collection: mine, formValue: () => -5 })!;
+    // Owned forms count, whether or not the card list knows them.
+    expect(deck.forms).toEqual({ [golem]: evo, [musketeer]: hero, [cannon]: evo });
+    expect(arrangeDeck(ids(HOG), catalog, openSlots(3), { collection: mine, formValue: (id) => (id === cannon ? -1 : -5) })!.forms).toEqual({ [cannon]: evo });
+    // A form that is there already stays, even when another one is worth more.
+    expect(arrangeDeck(ids(HOG), catalog, openSlots(3), { collection: mine, formValue: (id) => (id === cannon ? 5 : 0), keep: { [golem]: evo } })!.forms).toEqual({ [golem]: evo });
+  });
+
+  it("gives every really played deck back from its link, with the same forms", () => {
+    let forms = 0;
+    for (const { deck } of engine.metaDecks) {
+      const cards = readDeckLink(deckLink(deck.cards))!;
+      const owned: Collection = new Map(cards.map((id) => [id, { id, level: 14, forms: deck.forms[id] ? [deck.forms[id]!] : [] }]));
+      expect(engine.arrangeLink(cards, owned)).toEqual(deck);
+      forms += Object.keys(deck.forms).length;
+    }
+    expect(forms).toBeGreaterThan(20);
   });
 });
 

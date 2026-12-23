@@ -300,8 +300,11 @@ def find_players(api, now, pick):
     return players
 
 
-def widen(api, secret, now, found, visited):
-    """Adds battles from the heights that have the fewest. Returns how many logs were read."""
+def widen(api, secret, now, found, visited, leads):
+    """Adds battles from the heights that have the fewest. Returns how many logs were read.
+
+    `leads` are players whose height is known already, as (height, tag).
+    """
     counts, visits = Counter(), Counter()
     waiting = defaultdict(deque)
     queued = set(visited)
@@ -317,6 +320,8 @@ def widen(api, secret, now, found, visited):
 
     for battle in found:
         count(battle)
+    for where, tag in leads:
+        offer(where, tag)
     try:
         for tag, trophies in find_players(api, now, random.Random(now.isoformat())):
             offer(("ladder", None, max(step for step in TROPHY_STEPS if step <= trophies)), tag)
@@ -344,7 +349,7 @@ def widen(api, secret, now, found, visited):
 
 
 def collect(api, seed, secret, now):
-    found, duos, failed = [], [], 0
+    found, duos, leads, failed = [], [], [], 0
     visited = set()
     queue = [seed] if seed else []
     queued = set(queue)
@@ -371,7 +376,14 @@ def collect(api, seed, secret, now):
             return
         log = log if isinstance(log, list) else []
         keep_duos(log)
-        found.extend(battle for b in log if (battle := read_battle(b, secret)))
+        for raw in log:
+            if battle := read_battle(raw, secret):
+                found.append(battle)
+                # The rankings hold only the highest league, so Ranked battles of
+                # the seed below it are the surest way to others at that height.
+                where = height(battle, battle["a"])
+                if where and where[0] == "ranked" and where[1] < TOP_LEAGUE:
+                    leads.append((where, raw["opponent"][0].get("tag")))
         for battle in log:
             if battle.get("type") != "PvP":
                 continue
@@ -414,7 +426,7 @@ def collect(api, seed, secret, now):
                 keep_duos(log if isinstance(log, list) else [])
     except Stop as problem:
         print(f"2v2 stopped early: {problem}")
-    wider = widen(api, secret, now, found, visited)
+    wider = widen(api, secret, now, found, visited, leads)
     return found, duos, players, failed, wider
 
 

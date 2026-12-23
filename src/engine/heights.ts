@@ -29,7 +29,8 @@ export interface Place {
 /** Source: game-modes.md in https://github.com/jthingelstad/cr-agent-api-docs, checked 2026-12-23. */
 export const LEAGUES = ["Master I", "Master II", "Master III", "Champion", "Grand Champion", "Royal Champion", "Ultimate Champion"] as const;
 const TOP_LEAGUE = LEAGUES.length;
-export const leagueName = (league: number): string => LEAGUES[league - 1] ?? `League ${league}`;
+/** The game shows leagues by name, but players count them. */
+export const leagueName = (league: number): string => `League ${league}${LEAGUES[league - 1] ? ` (${LEAGUES[league - 1]})` : ""}`;
 
 /** From this many played decks, how popular each deck is says enough. */
 export const ENOUGH_GAMES = 1000;

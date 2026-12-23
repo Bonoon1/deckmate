@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CardGrid, CardTile } from "@/components/CardTile";
 import { DeckCard } from "@/components/DeckCard";
+import { League } from "@/components/League";
 import { Page } from "@/components/Shell";
 import { When } from "@/components/When";
-import { DECK_SIZE, placeName } from "@/engine";
-import { currentDeck, foresee, placeOf, playedDeck, type Foresight } from "@/lib/app";
+import { DECK_SIZE } from "@/engine";
+import { currentDeck, foresee, playedDeck, type Foresight } from "@/lib/app";
 import { MODES, percent, readTime, whole } from "@/lib/format";
 import { LIVE_ERRORS, type LiveErrorCode } from "@/lib/live";
 import type { ApiBattle, ApiBattleSide } from "@/lib/sample";
@@ -211,9 +212,6 @@ function Profile() {
   const shown = all ? cards : cards.slice(0, 12);
   const foresights = battles.map((b) => foresee(app, b));
   const tower = player.supportCards[0]?.name;
-  const ranked = placeOf(player, "ranked");
-  // The lowest league without a rating is also what the game gives for someone who did not play.
-  const league = (ranked.league ?? 1) > 1 ? placeName(ranked) : null;
   return (
     <>
       {app.fetchedAt && <Refresh key={player.tag} tag={player.tag} fetchedAt={app.fetchedAt} />}
@@ -243,9 +241,9 @@ function Profile() {
         </div>
       </dl>
       <p className="note">
-        {player.arena.name}.{league && ` Ranked: ${league}.`}
-        {tower && ` Tower Troop: ${tower}.`}
+        {player.arena.name}.{tower && ` Tower Troop: ${tower}.`}
       </p>
+      <League />
       <section>
         <h2>Current deck</h2>
         {player.currentDeck.length ? (

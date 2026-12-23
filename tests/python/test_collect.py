@@ -278,6 +278,17 @@ class Runs(unittest.TestCase):
         self.assertEqual([(h["league"], h["games"]) for h in stats["ranked"]["heights"]], [(2, 2), (7, 4)])
         self.assertNotIn("#", "".join(lines))
 
+    def test_ranked_battles_of_the_seed_lead_to_others_in_that_league(self):
+        mine = at(None, battle(side("#SEED", 1, 0), side("#FOUR", 0, 20), 40, leagueNumber=4))
+        next_one = at(None, battle(side("#FOUR", 1, 20), side("#ALSO4", 0, 10), 50, leagueNumber=4))
+        logs = {**self.logs, "#SEED": [*self.ladder, mine], "#FOUR": [flipped(mine), next_one], "#ALSO4": [flipped(next_one)]}
+        api = FakeApi(logs, ["#A", "#B"])
+        lines = c.run(self.folder, KEY, "#SEED", NOW, api)
+        self.assertEqual(api.asked[-2:], ["#FOUR", "#ALSO4"])
+        stats = json.loads((self.folder / "stats.json").read_text())["modes"]
+        self.assertEqual([(h["league"], h["games"]) for h in stats["ranked"]["heights"]], [(4, 4), (7, 4)])
+        self.assertNotIn("#", "".join(lines))
+
     def test_trouble_at_other_heights_keeps_the_rest(self):
         with redirect_stdout(io.StringIO()) as out:
             self.go(statuses=[200] * 7 + [503])
