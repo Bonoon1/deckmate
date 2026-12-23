@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { noSidewaysScroll, shot, stored, tilesReadable, touchTargets } from "./checks";
+import { accessible, noSidewaysScroll, shot, stored, tilesReadable, touchTargets } from "./checks";
 
 const read = (name: string) => JSON.parse(readFileSync(`data/sample/${name}.json`, "utf8"));
 const part = { games: 1400, accuracy: 0.557 };
@@ -16,6 +16,10 @@ const model = (weight: number | null, trainedAt = "2026-12-21T18:00:00Z") => ({
 });
 interface World {
   model?: object;
+  /** The 2v2 part of the last training run. */
+  duo?: object;
+  /** Leaves out the 2v2 battles. */
+  noDuo?: boolean;
   cards?: number;
 }
 /** What the server sends next; a test can change it. */
@@ -25,7 +29,12 @@ async function open(page: Page, world: World = {}) {
   await page.route("**/api/player", (route) => {
     const player = read("player");
     if (world.cards) player.cards = player.cards.slice(0, world.cards);
-    return route.fulfill({ json: { fetchedAt: new Date().toISOString(), player, battles: read("battlelog"), cards: read("cards").items, stats: { ...read("stats"), sample: false }, ...(world.model ? { model: world.model } : {}) } });
+    const { tag } = route.request().postDataJSON() as { tag: string };
+    player.tag = tag;
+    if (tag === "#2PYLL") Object.assign(player, { name: "Sample Partner", cards: player.cards.filter((_: unknown, i: number) => i % 6) });
+    const stats = { ...read("stats"), sample: false, ...(world.noDuo ? { duo: undefined } : {}) };
+    const training = world.duo && { formatVersion: 1, checkedAt: "2026-12-22T05:30:00Z", battles: 24000, needed: 20000, live: true, reason: null, evaluation: null, duo: world.duo };
+    return route.fulfill({ json: { fetchedAt: new Date().toISOString(), player, battles: read("battlelog"), cards: read("cards").items, stats, training, ...(world.model ? { model: world.model } : {}) } });
   });
   await page.goto("/");
   await page.getByLabel("Player tag").fill("#2PYLQ");
@@ -188,4 +197,122 @@ test("a saved idea is worked out again after a new model", async ({ page }) => {
   await shot(page, "saved-idea-renewed");
   await check(page);
   expect(errors).toEqual([]);
+});
+
+const check2v2 = {
+  battles: 3331, accuracy: 0.557, correction: { used: false, games: 1781, gain: 0.0032, error: 0.0011 }, needed: 10000,
+  rules: [{ rule: "win-condition", effect: 0.197, error: 0.09, confirmed: false }, { rule: "shared-cards", effect: 0.081, error: 0.056, confirmed: false }],
+};
+async function addPartner(page: Page) {
+  await page.getByRole("link", { name: "Decks", exact: true }).click();
+  await tab(page, "2v2").click();
+  await page.getByLabel("Partner's player tag").fill("#2PYLL");
+  await page.getByRole("button", { name: "Look up player" }).click();
+  await expect(page.getByRole("heading", { name: "You play with Sample Partner" })).toBeVisible();
+}
+
+for (const width of [375, 430])
+  test(`2v2 with a partner at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    const errors = await open(page, { model: model(0.485), duo: check2v2 });
+    await page.getByRole("link", { name: "Decks", exact: true }).click();
+    await tab(page, "2v2").click();
+    await expect(page.getByText("Who do you play 2v2 with?")).toBeVisible();
+    await accessible(page, "2v2 without a partner");
+    await shot(page, `${width}-2v2-start`);
+    // The same form as for a player, with the same messages.
+    await page.getByLabel("Partner's player tag").fill("nonsense");
+    await page.getByRole("button", { name: "Look up player" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "not a player tag" })).toBeVisible();
+    await page.getByLabel("Partner's player tag").fill("#2PYLQ");
+    await page.getByRole("button", { name: "Look up player" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "That is your own tag." })).toBeVisible();
+    await addPartner(page);
+
+    const teams = page.locator(".team");
+    await expect(teams).toHaveCount(2);
+    const best = teams.first();
+    await expect(best.locator(".tile")).toHaveCount(16);
+    await expect(best).toContainText(/\d\d\.\d% predicted win rate together/);
+    await expect(best.getByRole("heading", { name: /^You: / })).toBeVisible();
+    await expect(best.getByRole("heading", { name: /^Sample Partner: / })).toBeVisible();
+    await expect(page.getByText("In 3,331 collected 2v2 battles the favourite team won 55.7%")).toBeVisible();
+    // Every card has the same level here, so no level is shown.
+    await expect(best.locator(".tile-level")).toHaveCount(0);
+    await check(page);
+    await accessible(page, "2v2 teams");
+    await shot(page, `${width}-2v2`);
+
+    // Hold on to the own deck and look for another one next to it.
+    const own = await best.locator(".team-deck").first().locator(".tile-name").allTextContents();
+    await best.getByRole("button", { name: "Keep this deck" }).first().click();
+    await expect(page.getByRole("button", { name: "Keep mine" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText("You keep")).toBeVisible();
+    await expect(teams.first().locator(".team-deck").first().locator(".tile-name")).toHaveText(own);
+    await page.getByRole("button", { name: "Keep theirs" }).click();
+    await expect(page.getByText("Which deck does Sample Partner keep?")).toBeVisible();
+    await page.getByRole("button", { name: /Their current deck/ }).click();
+    await expect(page.getByText("Sample Partner keeps")).toBeVisible();
+    await expect(teams.first()).toBeVisible();
+    await shot(page, `${width}-2v2-keep`);
+    await check(page);
+
+    await teams.first().getByRole("button", { name: "Save team" }).click();
+    await expect(teams.first().getByRole("button", { name: "Team saved" })).toBeDisabled();
+    const rate = await teams.first().locator(".team-rate strong").textContent();
+    // Everything is still there after a reload, and the partner is not in what is saved.
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "You play with Sample Partner" })).toBeVisible();
+    await page.getByRole("link", { name: "Saved", exact: true }).click();
+    const item = page.locator(".saved-item");
+    await item.locator("summary").click();
+    await expect(item.locator(".team-rate strong")).toHaveText(rate!);
+    await accessible(page, "a saved team");
+    await shot(page, `${width}-2v2-saved`);
+    await check(page);
+    expect(await page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem("deckmate")!).saved))).not.toMatch(/Partner|2PYLL/);
+
+    await page.goto("/model");
+    await expect(page.getByRole("heading", { name: "In 2v2" })).toBeVisible();
+    await expect(page.getByRole("row", { name: /A win condition in both decks \+4\.9/ })).toBeVisible();
+    await shot(page, `${width}-model-2v2`);
+    await check(page);
+
+    await page.goto("/decks");
+    await page.getByRole("button", { name: "Remove" }).click();
+    await expect(page.getByLabel("Partner's player tag")).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("deckmate"))).not.toContain("Sample Partner");
+    expect(errors).toEqual([]);
+  });
+
+test("2v2 gets the newest 2v2 battles along with the partner", async ({ page }) => {
+  const world: World = { model: model(null), noDuo: true };
+  await open(page, world);
+  await addPartner(page);
+  const missing = page.getByText("This device has no recent 2v2 battles to score a team against.");
+  await expect(missing).toBeVisible();
+  await expect(page.locator(".team")).toHaveCount(0);
+  // The battles are collected; a refresh right here is enough, and the player stays who it was.
+  world.noDuo = false;
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect(page.locator(".team")).toHaveCount(2);
+  await page.getByRole("link", { name: "Player", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Sample Player" }).first()).toBeVisible();
+  // They are still there after closing the app.
+  await page.goto("/decks");
+  await expect(page.locator(".team")).toHaveCount(2);
+});
+
+test("2v2 looks for missing 2v2 battles by itself", async ({ page }) => {
+  const world: World = { model: model(null), noDuo: true };
+  await open(page, world);
+  await addPartner(page);
+  world.noDuo = false;
+  await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("deckmate")!);
+    state.partner.fetchedAt = new Date(Date.now() - 20 * 60_000).toISOString();
+    localStorage.setItem("deckmate", JSON.stringify(state));
+  });
+  await page.reload();
+  await expect(page.locator(".team")).toHaveCount(2);
 });

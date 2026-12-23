@@ -1,7 +1,8 @@
 """Trains the prediction model on the collected battles and tests it honestly.
 
 Usage: python scripts/train/train.py <folder>
-Reads battles.ndjson.gz and, when there is one, model.json (the live model).
+Reads battles.ndjson.gz and, when there is one, model.json (the live model). With
+battles-2v2.ndjson.gz and cards.json it also checks how the model does in 2v2.
 Always writes training.json, the report. Writes model.json only when the new
 model may go live, and keeps the old one as model-previous.json.
 
@@ -20,7 +21,7 @@ from scipy.optimize import minimize
 from scipy.sparse import csr_matrix, hstack
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "collect"))
-from collect import HEIGHTS, MODES, battle_key, height, iso, load, place  # noqa: E402
+from collect import HEIGHTS, MODES, battle_key, deck_key, height, iso, load, place  # noqa: E402
 
 MIN_BATTLES = 20_000
 """Below this the model may not go live."""
@@ -43,6 +44,11 @@ MIN_SEEN = 10
 """Pairs and matchups seen less often than this are left out."""
 KNOWN_PAIR_SHARE = 0.004
 """Two cards are a normal pair from this many uses per training battle."""
+DUO_PENALTY = 1000
+"""How strongly the correction per card for 2v2 is pulled towards zero. Fixed, not chosen on the battles it is tested on."""
+MIN_DUO_RULES = 10_000
+"""2v2 battles before a team rule may count as proven. With fewer, a rule that does nothing looks good too easily."""
+ROLES = Path(__file__).resolve().parents[2] / "data" / "card-roles.json"
 DECIMALS = 3
 FORMS = {1: "evolution", 2: "hero"}
 NUISANCE = 5.0
@@ -145,12 +151,12 @@ def unusual(data, rows, games):
     return csr_matrix((share[0] - share[1])[:, None])
 
 
-def fit(x, won, penalty, weight):
-    """Logistic regression without a constant: neither side starts ahead."""
+def fit(x, won, penalty, weight, known=0):
+    """Logistic regression without a constant: neither side starts ahead. `known` is what is already predicted."""
     transposed = x.T.tocsr()
 
     def loss(w):
-        z = x @ w
+        z = known + x @ w
         chance = 1 / (1 + np.exp(-z))
         value = (weight * np.logaddexp(0, np.where(won > 0, -z, z))).sum() + (penalty * w * w).sum() / 2
         return value, transposed @ (weight * (chance - won)) + penalty * w
@@ -244,6 +250,79 @@ def score(model, a, b):
 def score_battles(model, battles):
     deck = lambda side: [[c[0], c[2]] for c in side["k"]]  # noqa: E731
     return np.array([score(model, deck(b["a"]), deck(b["b"])) for b in battles])
+
+
+def score_teams(model, a, b):
+    """Log-odds that team A wins: the average of the four deck pairs. Must match predictTeams in src/engine/model.ts."""
+    edge = model.get("duo", {}).get("cards", {})
+    own = lambda team: sum(edge.get(str(card), 0) for deck in team for card, _ in deck)  # noqa: E731
+    return sum(score(model, x, y) for x in a for y in b) / 4 + own(a) - own(b)
+
+
+def team_gap(battles, test):
+    """Per battle 1, 0 or -1: whether only team A, both or neither, or only team B passes."""
+    return np.array([float(test(*b["a"])) - float(test(*b["b"])) for b in battles])
+
+
+def check_duo(model, duos, names):
+    """How the model, which learned from 1v1 only, does in 2v2. Returns (report, weights per card).
+
+    The weights say what each card does better or worse in 2v2, for the whole team.
+    They are None unless they clearly helped on the newest days, which they never saw.
+    """
+    battles = [b for b in duos if b["a"][0]["c"] != b["b"][0]["c"]]
+    if len(battles) < MIN_TEST:
+        return None, None
+    plain = {k: v for k, v in model.items() if k != "duo"}
+    team = lambda sides: [[[c[0], c[2]] for c in side["k"]] for side in sides]  # noqa: E731
+    odds = np.array([score_teams(plain, team(b["a"]), team(b["b"])) for b in battles])
+    won = np.array([b["a"][0]["c"] > b["b"][0]["c"] for b in battles], dtype=float)
+
+    ids = sorted({card for b in battles for t in "ab" for side in b[t] for card in deck_key(side)})
+    at = {card: i for i, card in enumerate(ids)}
+    cards = np.zeros((len(battles), len(ids)))
+    for row, b in zip(cards, battles):
+        for t, sign in (("a", 1), ("b", -1)):
+            for side in b[t]:
+                row[[at[card] for card in deck_key(side)]] += sign
+    known, test, _ = split_by_day(np.array([b["t"] for b in battles]), np.arange(len(battles)), TEST_SHARE)
+    correction, weights = {"used": False, "games": len(test), "gain": None, "error": None}, None
+    if len(known) >= MIN_TEST and len(test) >= MIN_TEST:
+        x = csr_matrix(cards)
+        found = np.round(fit(x[known], won[known], np.full(len(ids), float(DUO_PENALTY)), np.ones(len(known)), odds[known]), DECIMALS)
+        loss = lambda z: np.logaddexp(0, np.where(won[test] > 0, -z, z))  # noqa: E731
+        gain = loss(odds[test]) - loss(odds[test] + x[test] @ found)
+        error = float(gain.std() / len(test) ** 0.5)
+        correction |= {"gain": float(gain.mean()), "error": error, "used": bool(gain.mean() >= CLEAR * error > 0)}
+        if correction["used"]:
+            weights = {str(card): float(w) for card, w in zip(ids, found) if w}
+
+    # The rules src/engine/duo.ts builds teams by, tested on what the cards do not explain already.
+    roles = json.loads(ROLES.read_text(encoding="utf-8"))
+    of = {card: set((roles.get(str(card)) or roles.get(names.get(str(card), "")) or {"roles": ()})["roles"]) for card in ids}
+    has = lambda side, role: any(role in of[card] for card in deck_key(side))  # noqa: E731
+    rules = {
+        "win-condition": lambda x, y: has(x, "win-condition") and has(y, "win-condition"),
+        "big-spell": lambda x, y: has(x, "big-spell") or has(y, "big-spell"),
+        "building": lambda x, y: has(x, "building") or has(y, "building"),
+        "shared-cards": lambda x, y: len({*deck_key(x)} & {*deck_key(y)}) <= 1,
+    }
+    # A card without a role could be anything, so battles with one say nothing about roles.
+    clear = np.array([all(of[card] for t in "ab" for side in b[t] for card in deck_key(side)) for b in battles])
+    tested = []
+    for rule, passes in rules.items():
+        rows = np.ones(len(battles), dtype=bool) if rule == "shared-cards" else clear
+        effect, error = level_effect(team_gap(battles, passes)[rows], odds[rows], won[rows])
+        tested.append({
+            "rule": rule,
+            "effect": round(effect, DECIMALS),
+            "error": round(error, DECIMALS) if np.isfinite(error) else None,
+            "confirmed": bool(rows.sum() >= MIN_DUO_RULES and effect >= CLEAR * error),
+        })
+    report = {"battles": len(battles), "accuracy": accuracy(odds, won), "correction": correction, "rules": tested, "needed": MIN_DUO_RULES}
+    print(f"2v2: {len(battles)} battles, the favourite won {report['accuracy']:.1%}. Correction per card: {correction}.")
+    print("2v2 rules: " + ", ".join(f"{r['rule']} {r['effect']} (error {r['error']})" for r in tested) + f". Cards without a role: {sum(not r for r in of.values())}.")
+    return report, weights
 
 
 def simple_model(data, rows):
@@ -391,7 +470,7 @@ def compare(live, model, battles):
     return {"games": len(fair), **{k: log_loss(score_battles(m, fair), won) for k, m in (("new", model), ("live", live))}}
 
 
-def build(battles, live=None, now=None):
+def build(battles, live=None, now=None, duos=(), names=None):
     """Returns (model, report). The caller decides what to do with them."""
     now = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
     battles = [b for b in battles if b["a"]["c"] != b["b"]["c"]]
@@ -464,6 +543,14 @@ def build(battles, live=None, now=None):
     against = compare(live, model, tested)
     reason = verdict(len(battles), model["evaluation"], against)
     report |= {"live": reason is None or live is not None, "reason": reason, "evaluation": model["evaluation"]}
+    # About the model the app is going to use.
+    duo, weights = check_duo(model if reason is None or not live else live, duos, names or {})
+    if reason is None and weights:
+        model["duo"] = {"cards": weights}
+    elif duo and reason is not None:
+        # A model that stays does not change, so it keeps the correction it went live with, or none.
+        duo["correction"]["used"] = bool(live and live.get("duo"))
+    report["duo"] = duo
 
     print("Settings tried on the days before the test (log loss, accuracy):")
     for loss, right, strength in tried:
@@ -487,7 +574,9 @@ def build(battles, live=None, now=None):
 def run(folder):
     model_file = folder / "model.json"
     live = json.loads(model_file.read_text(encoding="utf-8")) if model_file.exists() else None
-    model, report = build(load(folder / "battles.ndjson.gz"), live)
+    names_file = folder / "cards.json"
+    names = json.loads(names_file.read_text(encoding="utf-8")) if names_file.exists() else {}
+    model, report = build(load(folder / "battles.ndjson.gz"), live, duos=load(folder / "battles-2v2.ndjson.gz"), names=names)
     compact = lambda x: json.dumps(x, separators=(",", ":"))  # noqa: E731
     if model:
         if live:

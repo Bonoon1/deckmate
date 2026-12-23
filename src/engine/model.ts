@@ -1,4 +1,4 @@
-import type { CardId, Deck, Form, MetaDeck, ModelFile, ModelMember, Weights } from "./types.ts";
+import type { CardId, Deck, Form, MetaDeck, ModelFile, ModelMember, Team, Weights } from "./types.ts";
 
 export const pairKey = (a: CardId, b: CardId) => (a < b ? `${a}-${b}` : `${b}-${a}`);
 export const formKey = (id: CardId, form: Form) => `${id}:${form}`;
@@ -43,16 +43,93 @@ function strangeness(model: ModelFile, cards: readonly CardId[], uses: (a: CardI
   return (1 - known / ((cards.length * (cards.length - 1)) / 2)) ** 2;
 }
 
-/**
- * Chance (0-1) that deck A beats deck B with equal levels and equally rated
- * players. Built from differences only, so predict(A, B) + predict(B, A) = 1.
- */
-export function predict(model: ModelFile, a: Deck, b: Deck): number {
+function logOdds(model: ModelFile, a: Deck, b: Deck): number {
   const uses = (i: CardId, j: CardId) => model.support.pairs[pairKey(i, j)] ?? 0;
   const strange = strangeness(model, a.cards, uses) - strangeness(model, b.cards, uses);
   let x = 0;
   for (const member of model.members) x += member.share * (memberLogit(member, a, b) + (member.unusual ?? 0) * strange);
+  return x;
+}
+
+/**
+ * Chance (0-1) that deck A beats deck B with equal levels and equally rated
+ * players. Built from differences only, so predict(A, B) + predict(B, A) = 1.
+ */
+export const predict = (model: ModelFile, a: Deck, b: Deck): number => sigmoid(logOdds(model, a, b));
+
+/** What a deck does better in 2v2 than in 1v1, in log-odds for its team. */
+export const duoEdge = (model: ModelFile, { cards }: Deck): number => cards.reduce((n, id) => n + (model.duo?.cards[id] ?? 0), 0);
+
+/**
+ * Chance (0-1) that team A beats team B: the average of the four deck pairs. That
+ * was right in 55.7% of the first 3,331 collected 2v2 battles, none of which the
+ * model had learned from.
+ */
+export function predictTeams(model: ModelFile, a: Team, b: Team): number {
+  let x = 0;
+  for (const one of a) for (const other of b) x += logOdds(model, one, other) / 4;
+  for (const deck of a) x += duoEdge(model, deck);
+  for (const deck of b) x -= duoEdge(model, deck);
   return sigmoid(x);
+}
+
+/** The members of a model as one, for when only their average matters. */
+function average({ members }: ModelFile): ModelMember {
+  const sum = (weights: (member: ModelMember) => Weights | null | undefined) => {
+    const total: Record<string, number> = {};
+    for (const member of members)
+      for (const [key, w] of Object.entries(weights(member) ?? {})) total[key] = (total[key] ?? 0) + member.share * w;
+    return total;
+  };
+  return {
+    name: "average",
+    share: 1,
+    cards: sum((m) => m.cards),
+    forms: sum((m) => m.forms),
+    pairs: sum((m) => m.pairs),
+    matchups: sum((m) => m.matchups),
+    unusual: members.reduce((n, m) => n + m.share * (m.unusual ?? 0), 0),
+  };
+}
+
+/**
+ * Makes scoring one deck of a team against many teams cheap. Gives its log-odds
+ * against each of them: the average of two decks is what predictTeams says.
+ */
+export function compileTeams(model: ModelFile, rivals: readonly Team[]) {
+  const all = average(model);
+  const uses = pairTable(model.support.pairs);
+  const pair = pairTable(all.pairs);
+  const unusual = all.unusual ?? 0;
+  const against = Float64Array.from(rivals, (team) =>
+    team.reduce((n, deck) => n + (strength(all, deck) + unusual * strangeness(model, deck.cards, uses)) / 2 + duoEdge(model, deck), 0),
+  );
+  /** What a card adds against each team. */
+  const rows = new Map<CardId, Float64Array>();
+  const row = (id: CardId) => {
+    let r = rows.get(id);
+    if (!r) {
+      const own = (all.cards[id] ?? 0) + 2 * (model.duo?.cards[id] ?? 0);
+      r = Float64Array.from(rivals, (team) => own + team.reduce((n, deck) => n + deck.cards.reduce((m, b) => m + matchupWeight(all, id, b), 0), 0) / 2);
+      rows.set(id, r);
+    }
+    return r;
+  };
+  return ({ cards, forms }: Deck): Float64Array => {
+    let own = unusual * strangeness(model, cards, uses);
+    for (let i = 0; i < cards.length; i++) {
+      const form = forms[cards[i]!];
+      if (form) own += all.forms?.[formKey(cards[i]!, form)] ?? 0;
+      for (let j = i + 1; j < cards.length; j++) own += pair(cards[i]!, cards[j]!);
+    }
+    const lead = new Float64Array(rivals.length);
+    for (const id of cards) {
+      const r = row(id);
+      for (let i = 0; i < lead.length; i++) lead[i]! += r[i]!;
+    }
+    for (let i = 0; i < lead.length; i++) lead[i]! += own - against[i]!;
+    return lead;
+  };
 }
 
 export interface FieldResult {

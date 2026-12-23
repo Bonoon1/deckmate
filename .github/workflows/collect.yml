@@ -72,6 +72,7 @@ jobs:
             gh release upload data "collected/$file.ndjson.gz" --clobber
           done
           gh release upload data collected/stats.json --clobber
+          if [ -f collected/cards.json ]; then gh release upload data collected/cards.json --clobber; fi
 
   # Apart from collecting, so a problem here never costs any battles.
   train:
@@ -94,6 +95,9 @@ jobs:
         run: |
           gh release download data --dir collected --pattern battles.ndjson.gz
           names=$(gh release view data --json assets --jq '.assets[].name')
+          for file in battles-2v2.ndjson.gz cards.json; do
+            if grep -qx "$file" <<< "$names"; then gh release download data --dir collected --pattern "$file"; fi
+          done
           if grep -qx model.json <<< "$names"; then
             gh release download data --dir collected --pattern model.json
           elif grep -qx model-previous.json <<< "$names"; then

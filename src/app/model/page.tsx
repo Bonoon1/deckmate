@@ -2,7 +2,7 @@
 
 import { NeedPlayer, Page } from "@/components/Shell";
 import { When } from "@/components/When";
-import { rangeName, type Evaluation, type LevelCheck, type TrainingReport } from "@/engine";
+import { rangeName, type DuoCheck, type Evaluation, type LevelCheck, type TrainingReport } from "@/engine";
 import { percent, whole } from "@/lib/format";
 import { useApp, useAppState } from "@/lib/store";
 
@@ -147,6 +147,64 @@ function Levels({ check }: { check: LevelCheck }) {
   );
 }
 
+const RULES: Record<string, string> = {
+  "win-condition": "A win condition in both decks",
+  "big-spell": "A big spell in at least one deck",
+  building: "A building in at least one deck",
+  "shared-cards": "At most one shared card",
+};
+
+function Duo({ check }: { check: DuoCheck }) {
+  const { battles, accuracy, correction, rules, needed } = check;
+  /** The effect in points for two teams that are otherwise equal. */
+  const points = (odds: number) => `${odds < 0 ? "−" : "+"}${Math.abs(100 * (ahead(odds) - 0.5)).toFixed(1)}`;
+  return (
+    <section>
+      <h2>In 2v2</h2>
+      <p>
+        The model learned from 1v1 battles only. In {whole(battles)} collected 2v2 battles the team it liked best won {share(accuracy)}{" "}
+        of the time.{" "}
+        {correction.used
+          ? "It also counts which cards do better or worse in 2v2, because newer 2v2 battles confirmed that."
+          : "Whether some cards do better in 2v2 than in 1v1 is not clear enough yet, so that does not count."}
+      </p>
+      {rules.length > 0 && (
+        <>
+          <table className="card-table">
+            <thead>
+              <tr>
+                <th scope="col">Teams with</th>
+                <th scope="col">Win</th>
+                <th scope="col">Likely between</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rules.map(
+                (r) =>
+                  r.error !== null && (
+                    <tr key={r.rule}>
+                      <th scope="row">{RULES[r.rule] ?? r.rule}</th>
+                      <td>{points(r.effect)}</td>
+                      <td>
+                        {points(r.effect - 2 * r.error)} to {points(r.effect + 2 * r.error)}
+                      </td>
+                    </tr>
+                  ),
+              )}
+            </tbody>
+          </table>
+          <p className="note">
+            Points of win rate against teams without it.{" "}
+            {battles < needed
+              ? `From ${whole(needed)} battles on, the app says whether this is proven.`
+              : `Proven: ${rules.filter((r) => r.confirmed).length} of ${rules.length}.`}
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
 function State() {
   const { predictions, training, engine, estimateBattles } = useApp();
   const { model } = engine;
@@ -201,6 +259,11 @@ function State() {
   );
 }
 
+function InDuo() {
+  const { predictions, training } = useApp();
+  return predictions === "model" && training?.duo ? <Duo check={training.duo} /> : null;
+}
+
 function Limits() {
   const { engine } = useApp();
   return (
@@ -227,6 +290,7 @@ export default function ModelPage() {
       ) : (
         <>
           <State />
+          <InDuo />
           <Limits />
         </>
       )}

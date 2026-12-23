@@ -1,7 +1,7 @@
 import { pairKey } from "./model.ts";
 import type { Catalog } from "./levels.ts";
 import { addDecks, type HeightStats } from "./heights.ts";
-import type { CardId, Form, MetaDeck, ModelFile, Weights } from "./types.ts";
+import type { CardId, Deck, Form, MetaDeck, ModelFile, Weights } from "./types.ts";
 
 export const GAME_MODES = ["ranked", "ladder"] as const;
 export type GameMode = (typeof GAME_MODES)[number];
@@ -29,6 +29,19 @@ export interface ModeStats {
   /** The same per height, from low to high. Missing in files from before 2026-12-23. */
   heights?: HeightStats[];
 }
+/** 2v2 apart from the rest, because it has rules of its own. */
+export interface DuoStats {
+  /** All collected 2v2 battles with a winner. */
+  battles: number;
+  /** The teams come from the newest `days` days, which had this many battles. */
+  days: number;
+  recent: number;
+  /** The one level every card had in those, or null when levels differed. */
+  level: number | null;
+  /** Teams as they were played. */
+  teams: [Deck, Deck][];
+  decks: DeckStat[];
+}
 /** Made by scripts/collect/collect.py from the collected battles. */
 export interface StatsFile {
   formatVersion: 1;
@@ -36,6 +49,8 @@ export interface StatsFile {
   updatedAt: string;
   collectingSince: string;
   modes: Record<GameMode, ModeStats>;
+  /** Missing in files from before 2026-12-24. */
+  duo?: DuoStats;
 }
 
 /** Below this many battles the card win rates say too little. */

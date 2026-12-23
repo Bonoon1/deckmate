@@ -43,6 +43,16 @@ export const MERGE_EXCEPTION = {
  */
 export const WAR_DECKS = 4;
 
+/**
+ * In 2v2 every card plays at this level, whatever its owner has: so it was for all
+ * 106,592 cards in the first 3,331 collected battles. Which cards and forms someone
+ * owns does count. 2v2 runs as an event, so this can change; the collector tells
+ * when it does. Assumption: the same special slots as on Trophy Road.
+ */
+export const DUO_LEVEL = 11;
+/** Two decks of one team may share this many cards, as 73% of the teams in those battles did. */
+export const TEAM_SHARED_CARDS = 1;
+
 export const RULE_SOURCES = [
   {
     rule: "Three special slots and their arenas",
@@ -64,6 +74,11 @@ export const RULE_SOURCES = [
     // Clan Trophies decide which clans race each other, not who meets whom.
     rule: "Clan War opponents have about as many trophies as the player, whatever league their clan is in",
     source: "https://support.clashroyale.com/hc/en-us/articles/49484912438811-Matchmaking",
+    checked: "2026-12-23",
+  },
+  {
+    rule: "2v2: own decks, every card at level 11",
+    source: "The collected 2v2 battles of 2026-11-26 to 2026-12-23. Supercell's news does not say.",
     checked: "2026-12-23",
   },
 ] as const;

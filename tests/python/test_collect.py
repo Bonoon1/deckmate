@@ -8,6 +8,7 @@ import unittest
 from contextlib import redirect_stdout
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parents[2] / "scripts" / "collect"))
 import collect as c  # noqa: E402
@@ -63,6 +64,8 @@ class FakeApi(c.Api):
                 return status, {}, b""
         if "/locations/" in url:
             return 200, {}, json.dumps({"items": [{"tag": t} for t in self.top]}).encode()
+        if url.endswith("/cards"):
+            return 200, {}, json.dumps({"items": [{"id": 26000000, "name": "Knight"}]}).encode()
         if "/clans" in url:
             members = next((m for tag, m in self.clans.items() if tag[1:] in url), None)
             items = [{"tag": t, "requiredTrophies": i} for i, t in enumerate(self.clans)] if members is None else members
@@ -142,6 +145,33 @@ class Duos(unittest.TestCase):
         text = json.dumps(c.read_duo(duo([side("#SECRET1", 1, 0), self.b], [self.x, side("#SECRET2", 0, 30)]), KEY))
         self.assertNotIn("SECRET", text)
         self.assertNotIn("Name of", text)
+
+
+class DuoStats(unittest.TestCase):
+    def read(self, minutes, one=(0, 10), two=(20, 30), crowns=(1, 0)):
+        sides = lambda starts, crown: [side(f"#{crown}{s}", crown, s, form=1) for s in starts]  # noqa: E731
+        return c.read_duo(duo(sides(one, crowns[0]), sides(two, crowns[1]), minutes), KEY)
+
+    def test_teams_and_decks(self):
+        day = 24 * 60
+        old = self.read(9 * day, two=(40, 50))
+        # The same team in six games is one opponent; a draw says nothing.
+        same = [self.read(10 + i, two=(20, 30 + 10 * (i % 2))) for i in range(6)]
+        stats = c.duo_stats([old, *same, self.read(5, crowns=(1, 1))], NOW)
+        self.assertEqual((stats["battles"], stats["recent"], stats["level"]), (7, 6, 12))
+        first = lambda team: tuple(d["cards"][0] % 100 for d in team)  # noqa: E731
+        self.assertEqual(sorted(map(first, stats["teams"])), [(0, 10), (20, 30), (20, 40)])
+        self.assertEqual(stats["teams"][0][0]["forms"], {str(stats["teams"][0][0]["cards"][0]): "evolution"})
+        self.assertEqual([(d["cards"][0] % 100, d["games"], d["wins"]) for d in stats["decks"]], [(0, 7, 7), (10, 7, 7), (20, 6, 0)])
+
+    def test_says_when_levels_differ(self):
+        b = self.read(10)
+        b["a"][0]["k"][0][1] = 13
+        self.assertIsNone(c.duo_stats([b], NOW)["level"])
+
+    def test_no_more_teams_than_needed(self):
+        with mock.patch.object(c, "DUO_TEAMS", 3):
+            self.assertEqual(len(c.duo_stats([self.read(i + 1, one=(i, 10 + i), two=(30 + i, 45 + i)) for i in range(8)], NOW)["teams"]), 3)
 
 
 class Heights(unittest.TestCase):
@@ -257,7 +287,11 @@ class Runs(unittest.TestCase):
         self.assertIn("Stored now: 2", lines[-1])
         # The 1v1 battles and figures are what they were without 2v2.
         self.assertEqual(c.load(self.folder / "battles.ndjson.gz"), self.unzip(before["battles.ndjson.gz"]))
-        self.assertEqual((self.folder / "stats.json").read_bytes(), before["stats.json"])
+        stats, was = json.loads((self.folder / "stats.json").read_text()), json.loads(before["stats.json"])
+        self.assertEqual(stats["modes"], was["modes"])
+        self.assertEqual((was["duo"]["battles"], was["duo"]["teams"], was["duo"]["level"]), (0, [], None))
+        self.assertEqual((stats["duo"]["battles"], len(stats["duo"]["teams"])), (2, 4))
+        self.assertEqual(json.loads((self.folder / "cards.json").read_text()), {"26000000": "Knight"})
         # A second run keeps them once, and they leave after the same number of days.
         self.go(logs=logs)
         self.assertEqual(c.load(self.folder / "battles-2v2.ndjson.gz"), duos)

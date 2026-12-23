@@ -6,10 +6,11 @@ import { CardPicker } from "@/components/CardPicker";
 import { CardGrid, CardTile } from "@/components/CardTile";
 import { Choice } from "@/components/Choice";
 import { DeckCard, predictionSource } from "@/components/DeckCard";
+import { LinkForm, Rows } from "@/components/DeckSource";
 import { HeightPicker } from "@/components/HeightPicker";
 import { NeedPlayer, Page } from "@/components/Shell";
 import {
-  DECK_SIZE, PRIORITIES, readDeckLink, type BuildFailure, type CardId, type Deck, type Priority, type PriorityKey, type TestedSwap,
+  DECK_SIZE, PRIORITIES, type BuildFailure, type CardId, type Deck, type Priority, type PriorityKey, type TestedSwap,
 } from "@/engine";
 import { currentDeck, deckName, playedDeck, type App } from "@/lib/app";
 import { dateTime, readTime } from "@/lib/format";
@@ -25,58 +26,6 @@ const signed = (n: number) => `${n < 0 ? "−" : "+"}${Math.abs(n).toFixed(1)}`;
 /** The cards in slot order, with the special forms the player can use. Forms that are there already stay. */
 const arrangeMine = ({ engine, collection, slots }: App, cards: readonly CardId[], keep: Deck["forms"]): Deck =>
   engine.arrange(cards, collection, slots, keep) ?? { cards, forms: {} };
-
-function LinkForm({ onDeck }: { onDeck: (cards: CardId[]) => void }) {
-  const [text, setText] = useState("");
-  const [wrong, setWrong] = useState(false);
-  return (
-    <form
-      className="link-form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const cards = readDeckLink(text);
-        setWrong(!cards);
-        if (!cards) return;
-        setText("");
-        onDeck(cards);
-      }}
-    >
-      <input
-        aria-label="Deck link"
-        placeholder="Paste a deck link"
-        value={text}
-        autoComplete="off"
-        onChange={(e) => {
-          setText(e.target.value);
-          setWrong(false);
-        }}
-      />
-      <button className="button" type="submit" disabled={!text.trim()}>
-        Load
-      </button>
-      {wrong && (
-        <p className="error" role="alert">
-          There is no deck in this text. In the game, tap Share under a deck and copy the link.
-        </p>
-      )}
-    </form>
-  );
-}
-
-function Rows({ rows }: { rows: { key: string; title: string; detail?: string; onTap: () => void }[] }) {
-  return (
-    <ul className="rows">
-      {rows.map((r) => (
-        <li key={r.key}>
-          <button type="button" onClick={r.onTap}>
-            <span>{r.title}</span>
-            {r.detail && <small>{r.detail}</small>}
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 const FAILURES: Record<BuildFailure, (cards: string) => string> = {
   "not-owned": (cards) => `You do not own ${cards} yet, so this deck cannot be finished with your cards.`,

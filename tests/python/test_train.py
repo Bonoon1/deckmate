@@ -161,6 +161,81 @@ class Levels(unittest.TestCase):
         self.assertLess(error, 0.03)
 
 
+def duo_world(count, edge, seed=3, days=4):
+    """Made-up 2v2 battles in which cards have the given log-odds for their team."""
+    r = random.Random(seed)
+    out = []
+    for i in range(count):
+        teams = [[r.sample(sorted(edge), 8) for _ in "xy"] for _ in "ab"]
+        odds = sum(edge[x] for deck in teams[0] for x in deck) - sum(edge[x] for deck in teams[1] for x in deck)
+        won = r.random() < 1 / (1 + np.exp(-odds))
+        a, b = ([{"p": "x", "c": crowns, "k": [[x, 11, 0] for x in deck], "s": None} for deck in team] for team, crowns in zip(teams, (won, not won)))
+        when = datetime(2026, 12, 1) + timedelta(seconds=int(i * days * 86400 / count))
+        out.append({"t": when.strftime(c.TIME_FORMAT), "m": "2v2", "a": a, "b": b})
+    return out
+
+
+class Duo(unittest.TestCase):
+    CARDS = [26000000 + i for i in range(30)]
+    MODEL = {"members": [{"share": 1, "cards": {}}]}
+
+    def check(self, edge, count=3000, model=None):
+        with mock.patch.multiple(t, MIN_TEST=300, DUO_PENALTY=30), redirect_stdout(io.StringIO()):
+            return t.check_duo(model or self.MODEL, duo_world(count, edge), {})
+
+    def test_corrects_cards_only_when_new_battles_agree(self):
+        r = random.Random(1)
+        report, weights = self.check({x: r.gauss(0, 0.3) for x in self.CARDS})
+        self.assertTrue(report["correction"]["used"])
+        self.assertGreater(len(weights), 20)
+        report, weights = self.check(dict.fromkeys(self.CARDS, 0))
+        self.assertFalse(report["correction"]["used"])
+        self.assertIsNone(weights)
+        json.dumps(report, allow_nan=False)
+
+    def test_a_model_that_knows_it_all_needs_no_correction(self):
+        r = random.Random(1)
+        edge = {x: r.gauss(0, 0.3) for x in self.CARDS}
+        # One card of a team is half of what the average of four deck pairs sees.
+        report, weights = self.check(edge, model={"members": [{"share": 1, "cards": {str(x): 2 * w for x, w in edge.items()}}]})
+        self.assertGreater(report["accuracy"], 0.7)
+        self.assertIsNone(weights)
+
+    def test_too_few_battles_say_nothing(self):
+        self.assertEqual(self.check(dict.fromkeys(self.CARDS, 0), count=200), (None, None))
+
+    def test_a_rule_needs_enough_battles(self):
+        # Every card without strength, but teams that share at most one card win 4 out of 5.
+        r = random.Random(2)
+        battles = duo_world(3000, dict.fromkeys(self.CARDS, 0))
+        few = lambda team: len({*c.deck_key(team[0])} & {*c.deck_key(team[1])}) <= 1  # noqa: E731
+        for b in battles:
+            if few(b["a"]) != few(b["b"]):
+                upset = r.random() < 0.2
+                for team in "ab":
+                    for side in b[team]:
+                        side["c"] = int(few(b[team]) != upset)
+        for needed, confirmed in ((10_000, False), (2000, True)):
+            with mock.patch.multiple(t, MIN_TEST=300, MIN_DUO_RULES=needed), redirect_stdout(io.StringIO()):
+                rules = {r["rule"]: r for r in t.check_duo(self.MODEL, battles, {})[0]["rules"]}
+            self.assertEqual(rules["shared-cards"]["confirmed"], confirmed)
+            self.assertGreater(rules["shared-cards"]["effect"], 1)
+
+    def test_goes_live_with_the_model(self):
+        few = [{"cards": 30, "pairs": None, "matchups": None}]
+        r = random.Random(1)
+        duos = duo_world(3000, {x: r.gauss(0, 0.3) for x in self.CARDS})
+        with mock.patch.multiple(t, MIN_BATTLES=3000, MIN_TEST=300, CANDIDATES=few, SUSPICIOUS_ACCURACY=0.9, DUO_PENALTY=30), redirect_stdout(io.StringIO()):
+            battles = world(4000)
+            model, report = t.build(battles, duos=duos)
+            self.assertTrue(report["duo"]["correction"]["used"])
+            self.assertTrue(model["duo"]["cards"])
+            # A live model that stays is not changed, so it has no correction either.
+            with mock.patch.object(t, "verdict", return_value="worse-than-live"):
+                _, report = t.build(battles, {k: v for k, v in model.items() if k != "duo"}, duos=duos)
+            self.assertFalse(report["duo"]["correction"]["used"])
+
+
 class GoingLive(unittest.TestCase):
     GOOD = {"testGames": 5000, "accuracy": 0.56, "baselineAccuracy": 0.53, "logLoss": 0.68, "baselineLogLoss": 0.69}
 
@@ -211,6 +286,8 @@ class Parity(unittest.TestCase):
         fixture = json.loads(PARITY.read_text())
         for x in fixture["battles"]:
             self.assertAlmostEqual(1 / (1 + np.exp(-t.score(fixture["model"], x["a"], x["b"]))), x["chance"], places=9)
+        for x in fixture["teams"]:
+            self.assertAlmostEqual(1 / (1 + np.exp(-t.score_teams(fixture["model"], x["a"], x["b"]))), x["chance"], places=9)
 
 
 if __name__ == "__main__":

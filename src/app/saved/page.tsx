@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { DeckCard } from "@/components/DeckCard";
 import { Page } from "@/components/Shell";
+import { TeamCard } from "@/components/TeamCard";
 import type { Block } from "@/chat/respond";
 import { useJob } from "@/lib/useJob";
 import {
@@ -16,6 +17,7 @@ import {
   useAppState,
   type SavedIdea,
   type SavedKind,
+  type SavedTeam,
 } from "@/lib/store";
 
 function Item({ kind, id, name, children }: { kind: SavedKind; id: string; name: string; children: React.ReactNode }) {
@@ -119,6 +121,11 @@ function Idea({ idea: { prompt, blocks, basis } }: { idea: SavedIdea }) {
   );
 }
 
+function Team({ team: { decks } }: { team: SavedTeam }) {
+  const team = useJob<"team">(useApp(), { type: "team", decks });
+  return team ? <TeamCard team={team} /> : <p className="loading" role="status">Working out this team…</p>;
+}
+
 function Section({ title, empty, children }: { title: string; empty: string; children: React.ReactNode[] }) {
   return (
     <section>
@@ -155,13 +162,20 @@ export default function SavedPage() {
   const input = useRef<HTMLInputElement>(null);
   const [note, setNote] = useState("");
   if (!state) return <Page title="Saved">{null}</Page>;
-  const { decks, ideas, chats } = state.saved;
+  const { decks, teams, ideas, chats } = state.saved;
   return (
     <Page title="Saved">
       <Section title="Decks" empty="No decks yet. Tap Save under a deck to keep it here.">
         {decks.map((d) => (
           <Item key={d.id} kind="decks" id={d.id} name={d.name}>
             <DeckCard deck={d.deck} title={d.name} experimental={d.experimental} />
+          </Item>
+        ))}
+      </Section>
+      <Section title="2v2 teams" empty="No teams yet. Tap Save team under 2v2 on the Decks screen.">
+        {teams.map((d) => (
+          <Item key={d.id} kind="teams" id={d.id} name={d.name}>
+            <Team team={d} />
           </Item>
         ))}
       </Section>

@@ -5,36 +5,19 @@ import { useState } from "react";
 import { TEXT } from "@/chat/text";
 import { Choice } from "@/components/Choice";
 import { DeckCard } from "@/components/DeckCard";
+import { DuoTeams } from "@/components/DuoTeams";
 import { HeightPicker } from "@/components/HeightPicker";
+import { PreferencesLink } from "@/components/PreferencesLink";
 import { NeedPlayer, Page } from "@/components/Shell";
 import { MAX_GAME_LEVEL, placeName, type Suggestion } from "@/engine";
 import { deckName, myDecks, opponentsNote, warApp } from "@/lib/app";
 import { whole } from "@/lib/format";
-import type { Settings } from "@/lib/settings";
-import { changeTools, update, useApp, useAppState, type DeckTab } from "@/lib/store";
+import { update, useApp, useAppState, type DeckTab } from "@/lib/store";
 import { useJob } from "@/lib/useJob";
 
-const TABS: [DeckTab, string][] = [["you", "For you"], ["war", "Clan War"], ["upgrades", "Upgrades"]];
-const TITLES: Record<DeckTab, string> = { you: "Decks for you", war: "Clan War decks", upgrades: "Best upgrades" };
+const TABS: [DeckTab, string][] = [["you", "For you"], ["war", "Clan War"], ["duo", "2v2"], ["upgrades", "Upgrades"]];
+const TITLES: Record<DeckTab, string> = { you: "Decks for you", war: "Clan War decks", duo: "2v2 decks", upgrades: "Best upgrades" };
 const t = TEXT.en;
-
-function chosen({ excluded, priorities }: Settings): string {
-  const wishes = Object.values(priorities).filter((p) => p !== "none").length;
-  const parts = [
-    ...(excluded.length ? [`${excluded.length} ${excluded.length === 1 ? "card" : "cards"} excluded`] : []),
-    ...(wishes ? [`${wishes} ${wishes === 1 ? "priority" : "priorities"} set`] : []),
-  ];
-  return parts.length ? `Preferences: ${parts.join(", ")}` : "Exclude cards or set priorities";
-}
-
-function Preferences() {
-  const { settings } = useApp();
-  return (
-    <Link className="button" href="/tools" onClick={() => changeTools({ tab: "preferences" })}>
-      {chosen(settings)}
-    </Link>
-  );
-}
 
 const Working = ({ text }: { text: string }) => (
   <p className="loading" role="status">
@@ -52,7 +35,7 @@ function ForYou() {
   return (
     <>
       <HeightPicker />
-      <Preferences />
+      <PreferencesLink />
       {!result ? (
         <Working text="Comparing decks from your cards…" />
       ) : (
@@ -85,7 +68,7 @@ function War() {
           why your own trophies count here, and not the medals of your clan. {opponentsNote(war)}
         </p>
       </div>
-      <Preferences />
+      <PreferencesLink />
       {!result ? (
         <Working text="Building four decks from your cards…" />
       ) : "short" in result ? (
@@ -200,7 +183,7 @@ export default function DecksPage() {
       ) : (
         <>
           <Choice label="Decks" value={tab} options={TABS} onChange={(decks) => update(() => ({ decks }))} />
-          {tab === "you" ? <ForYou /> : tab === "war" ? <War /> : <Upgrades />}
+          {tab === "you" ? <ForYou /> : tab === "war" ? <War /> : tab === "duo" ? <DuoTeams /> : <Upgrades />}
         </>
       )}
     </Page>

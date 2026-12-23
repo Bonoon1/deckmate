@@ -2,8 +2,9 @@
 
 import { useSyncExternalStore } from "react";
 import { EMPTY_CONTEXT, type Block, type ChatContext, type Idea } from "../chat/respond.ts";
-import { GAME_MODES, type Deck } from "../engine/index.ts";
+import { GAME_MODES, isWholeTeam, type Deck, type Team } from "../engine/index.ts";
 import { appFor, type App } from "./app.ts";
+import { readPartner, type Partner } from "./duo.ts";
 import { forgetStored, readStored, writeStored } from "./device.ts";
 import { DEFAULT_SETTINGS, isDefault, readSettings, type Settings } from "./settings.ts";
 import { isErrorCode, readLive, type Known, type LiveData, type LiveErrorCode } from "./live.ts";
@@ -20,10 +21,13 @@ interface Item {
   savedAt: string;
 }
 export type SavedDeck = Item & { deck: Deck; experimental: boolean };
+/** The player's deck first, then that of the partner. Says nothing about who that was. */
+export type SavedTeam = Item & { decks: Team };
 export type SavedIdea = Item & Idea;
 export type SavedChat = Item & { chat: Chat };
 export interface Saved {
   decks: SavedDeck[];
+  teams: SavedTeam[];
   ideas: SavedIdea[];
   chats: SavedChat[];
 }
@@ -39,12 +43,14 @@ export interface Tools {
   rivals: Deck[];
 }
 
-export const DECK_TABS = ["you", "war", "upgrades"] as const;
+export const DECK_TABS = ["you", "war", "duo", "upgrades"] as const;
 export type DeckTab = (typeof DECK_TABS)[number];
 
 export interface AppState {
   version: 1;
   player: "live" | null;
+  /** Who the player plays 2v2 with. */
+  partner: Partner | null;
   saved: Saved;
   chat: Chat;
   settings: Settings;
@@ -64,7 +70,8 @@ const EMPTY: AppState = {
   decks: "you",
   version: 1,
   player: null,
-  saved: { decks: [], ideas: [], chats: [] },
+  partner: null,
+  saved: { decks: [], teams: [], ideas: [], chats: [] },
   chat: EMPTY_CHAT,
 };
 
@@ -114,6 +121,8 @@ export function readSaved(x: unknown): Saved | null {
   if (!isObject(x) || !Array.isArray(x.decks) || !Array.isArray(x.ideas) || !Array.isArray(x.chats)) return null;
   return {
     decks: x.decks.filter((d) => isItem(d) && isDeck(d.deck) && typeof d.experimental === "boolean"),
+    // Missing in what was saved or exported before there was 2v2.
+    teams: Array.isArray(x.teams) ? x.teams.filter((d) => isItem(d) && Array.isArray(d.decks) && d.decks.every(isDeck) && isWholeTeam(d.decks)) : [],
     ideas: x.ideas.filter((d) => isItem(d) && typeof d.prompt === "string" && isBlocks(d.blocks)).map(({ basis, ...d }) => (isBasis(basis) ? { ...d, basis } : d)),
     chats: x.chats.filter((d) => isItem(d) && isChat(d.chat)),
   };
@@ -135,6 +144,7 @@ function load(): AppState {
     return {
       version: 1,
       player: raw.player === "live" ? "live" : null,
+      partner: readPartner(raw.partner),
       saved: readSaved(raw.saved) ?? EMPTY.saved,
       chat: isChat(raw.chat) ? raw.chat : EMPTY_CHAT,
       settings: readSettings(raw.settings),
@@ -205,11 +215,11 @@ export function showLive(data: LiveData) {
   });
 }
 
-/** Removes the player and all collected data, for when those make a screen fail. Saved items stay. */
+/** Removes the player, the partner and all collected data, for when those make a screen fail. Saved items stay. */
 export async function forgetPlayer() {
   await forgetStored();
   live = null;
-  update(() => ({ player: null }));
+  update(() => ({ player: null, partner: null }));
 }
 
 /** Longer than the server itself may take, so this only ends a connection that is lost. */
@@ -232,13 +242,16 @@ export async function post(path: string, body: unknown): Promise<{ data: unknown
   }
 }
 
+/** One server can still hold the previous stats while another gave out the new ones already. */
+const isOlder = (stats: LiveData["stats"], before: LiveData["stats"] | undefined) =>
+  !!stats && !!before && Date.parse(stats.updatedAt) < Date.parse(before.updatedAt);
 /**
  * The server leaves out what this device has already, and what it could not read just
  * now. Either way the collected data that is here stays in use.
  */
 export const withKept = (data: LiveData, before: LiveData | null): LiveData => ({
   ...data,
-  stats: data.stats ?? before?.stats ?? null,
+  stats: (isOlder(data.stats, before?.stats) ? null : data.stats) ?? before?.stats ?? null,
   model: data.model ?? before?.model ?? null,
   training: data.training ?? before?.training ?? null,
 });
@@ -256,6 +269,27 @@ export async function lookUp(tag: string): Promise<LiveErrorCode | null> {
   showLive(withKept(data, before));
   return null;
 }
+/**
+ * Fetches the person someone plays 2v2 with. The newest collected battles come along,
+ * and those are what a team is scored against; the player here stays as it is.
+ */
+export async function lookUpPartner(tag: string): Promise<LiveErrorCode | null> {
+  const mine = getLive();
+  if (tag === mine?.player.tag) return "own-tag";
+  const known: Known = { stats: mine?.stats?.updatedAt, model: mine?.model?.version };
+  const result = await post("/api/player", { tag, known });
+  if ("error" in result) return result.error;
+  const data = readLive(result.data);
+  if (!data) return "unexpected";
+  const { fetchedAt, player } = data;
+  update(() => ({ partner: { fetchedAt, player } }));
+  // By now this can be another player than when the request began.
+  const shown = getLive();
+  if (shown) showLive(withKept({ ...data, fetchedAt: shown.fetchedAt, player: shown.player, battles: shown.battles }, shown));
+  return null;
+}
+export const forgetPartner = () => update(() => ({ partner: null }));
+
 /** After this long, a screen that needs recent battles fetches the player again. */
 const STALE_MS = 15 * 60_000;
 export const isStale = (fetchedAt: string) => !(Date.now() - Date.parse(fetchedAt) < STALE_MS);
@@ -291,6 +325,8 @@ export const saveDeck = (name: string, deck: Deck, experimental: boolean) =>
   update((s) => ({
     saved: { ...s.saved, decks: [{ ...newItem(name), deck, experimental }, ...s.saved.decks] },
   }));
+export const saveTeam = (name: string, decks: Team) =>
+  update((s) => ({ saved: { ...s.saved, teams: [{ ...newItem(name), decks }, ...s.saved.teams] } }));
 export const saveIdea = ({ prompt, ...rest }: Idea) =>
   update((s) => ({
     saved: { ...s.saved, ideas: [{ ...newItem(prompt), prompt, ...rest }, ...s.saved.ideas] },
@@ -333,6 +369,7 @@ export function importSaved(text: string): { added: number; settings: boolean } 
     ...(settings ? { settings: theirs } : {}),
     saved: {
       decks: merge(s.saved.decks, saved.decks),
+      teams: merge(s.saved.teams, saved.teams),
       ideas: merge(s.saved.ideas, saved.ideas),
       chats: merge(s.saved.chats, saved.chats),
     },

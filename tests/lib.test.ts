@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { samplePlayer } from "../src/lib/sample.ts";
 import { parseTag } from "../src/lib/tag.ts";
 
 const memory = new Map<string, string>();
@@ -16,7 +17,7 @@ describe("player tag", () => {
 });
 
 describe("saving", () => {
-  beforeEach(() => store.update(() => ({ saved: { decks: [], ideas: [], chats: [] } })));
+  beforeEach(() => store.update(() => ({ saved: { decks: [], teams: [], ideas: [], chats: [] } })));
 
   it("saves, renames, exports, deletes and imports", () => {
     store.saveDeck("First", deck, false);
@@ -36,11 +37,41 @@ describe("saving", () => {
     store.saveIdea({ prompt: "hog", blocks, basis: { model: "trained-1", mode: "ranked", wins: [55.5] } });
     store.saveIdea({ prompt: "old", blocks });
     const file = store.exportSaved();
-    store.update(() => ({ saved: { decks: [], ideas: [], chats: [] } }));
+    store.update(() => ({ saved: { decks: [], teams: [], ideas: [], chats: [] } }));
     expect(store.importSaved(file)).toEqual({ added: 2, settings: false });
     expect(store.getState().saved.ideas.map((i) => i.basis)).toEqual([undefined, { model: "trained-1", mode: "ranked", wins: [55.5] }]);
     const broken = store.readSaved(JSON.parse(file.replace("[\n            55.5\n          ]", '["high"]')).saved)!;
     expect(broken.ideas.map((i) => i.basis)).toEqual([undefined, undefined]);
+  });
+
+  it("keeps 2v2 teams, and leaves the partner out of an export", () => {
+    const other = { cards: [11, 12, 13, 14, 15, 16, 17, 18], forms: {} };
+    store.update(() => ({ partner: { fetchedAt: "2026-12-23T21:00:00Z", player: { ...samplePlayer, tag: "#2PYLL", name: "Someone Else" } } }));
+    store.saveTeam("Us", [deck, other]);
+    expect(JSON.parse(memory.get("deckmate")!).partner.player.tag).toBe("#2PYLL");
+    const file = store.exportSaved();
+    expect(file).not.toMatch(/2PYLL|Someone Else/);
+    store.deleteItem("teams", store.getState().saved.teams[0]!.id);
+    expect(store.importSaved(file)).toEqual({ added: 1, settings: false });
+    expect(store.getState().saved.teams[0]).toMatchObject({ name: "Us", decks: [deck, other] });
+    // An import does not touch who is set as partner.
+    expect(store.getState().partner?.player.tag).toBe("#2PYLL");
+    store.forgetPartner();
+    expect(memory.get("deckmate")).not.toMatch(/2PYLL|Someone Else/);
+  });
+
+  it("reads exports from before there was 2v2, and drops half teams", () => {
+    store.saveDeck("First", deck, false);
+    store.saveTeam("Us", [deck, deck]);
+    const file = JSON.parse(store.exportSaved());
+    store.update(() => ({ saved: { decks: [], teams: [], ideas: [], chats: [] } }));
+    const [team] = file.saved.teams;
+    const older = { ...file.saved };
+    delete older.teams;
+    expect(store.importSaved(JSON.stringify({ ...file, saved: older }))).toEqual({ added: 1, settings: false });
+    for (const decks of [null, [deck], [deck, deck, deck], [deck, { cards: [1], forms: {} }]])
+      expect(store.importSaved(JSON.stringify({ ...file, saved: { ...file.saved, decks: [], teams: [{ ...team, id: "x", decks }] } }))).toEqual({ added: 0, settings: false });
+    expect(store.getState().saved.teams).toEqual([]);
   });
 
   it("takes preferences along, but never over those already set here", () => {
