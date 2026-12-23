@@ -7,7 +7,7 @@ A free, phone-first web app that builds, rates and discusses decks for a well-kn
 ## How it works
 
 1. You enter a player tag. The app's own server asks the official game API for that player, through a public proxy, because a free host has no fixed IP address.
-2. Twice a day a GitHub workflow collects battles, trains a prediction model on them and tests it. The results are files in one GitHub release.
+2. Four times a day a GitHub workflow collects battles. After two of those runs it also trains a prediction model on them and tests it. The results are files in one GitHub release.
 3. Your phone gets the player, the collected figures and the model. From there on it works out every deck and every figure itself.
 4. Gemini is optional. It understands questions and explains; the app checks what it says and works out all figures.
 
@@ -49,9 +49,17 @@ No service here has payment details, so none of them can send a bill.
 
 ## The data and the model
 
-**Collect battles** reads the logs of top players, of players around the seed, and of clan members at every trophy height and Ranked league. It keeps the battles of the last 30 days and the stats made from them. Battles from 2v2 go to a file of their own. They are what 2v2 teams are scored against, and the 1v1 figures never use them.
+**Collect battles** reads the logs of top players, of players around the seed, and of clan members at every trophy height and Ranked league. Ranked leagues 1 to 5 come first, because predictions were worst there. It keeps the battles of the last 30 days and the stats made from them. Battles from 2v2 go to a file of their own. They are what 2v2 teams are scored against, and the 1v1 figures never use them.
 
-After collecting, the same workflow trains a model (`scripts/train/train.py`) and tests it on the newest days, which it never trains on. The model learns which cards win, which work together, which beat each other, and that decks full of unusual card pairs do worse. It gives a chance for deck A against deck B; both chances always add up to 100%.
+After two of the four runs the same workflow trains a model (`scripts/train/train.py`) and tests it on the newest days, which it never trains on. The model learns:
+
+- which cards win, which work together and which beat each other
+- what kinds of cards do against each other, which helps for two cards that hardly ever met
+- what cards do differently in Ranked than on Trophy Road
+- that decks full of unusual card pairs do worse
+- what a level is worth, per card, when newer battles confirm it
+
+It gives a chance for deck A against deck B; both chances always add up to 100%. Where unseen battles show that the model is too sure of itself in a mode, its predictions there are toned down. Win rates on a deck are at equal levels. Only the upgrade advice and the battle log count levels.
 
 The model learns from 1v1 only. For 2v2 the app averages its predictions over the four pairs of decks. After every run the trainer checks how often that is right in 2v2, and whether some cards do better or worse there. That correction only goes live once newer 2v2 battles confirm it.
 
