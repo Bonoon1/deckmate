@@ -1,9 +1,10 @@
 import { NextRequest } from "next/server.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { plainText, problemWith, readChoice, soundPart } from "../src/chat/ai.ts";
-import { allData, battleLines, deckLine, matchupLines } from "../src/chat/data.ts";
+import { plainText, problemWith, readChoice, soundPart, wronglyCheaper } from "../src/chat/ai.ts";
+import { allData, battleLines, cardLines, deckLine, matchupLines } from "../src/chat/data.ts";
 import { readIdeas, testIdeas, type Idea } from "../src/chat/ideas.ts";
-import type { Deck } from "../src/engine/index.ts";
+import { TEXT } from "../src/chat/text.ts";
+import { createSearch, type Deck } from "../src/engine/index.ts";
 import { EMPTY_CONTEXT, type Reply } from "../src/chat/respond.ts";
 import { appFor, currentDeck } from "../src/lib/app.ts";
 import { askAi, type Post } from "../src/lib/ask.ts";
@@ -167,6 +168,55 @@ describe("ideas of the AI", () => {
     const missing = [...app.engine.catalog.keys()].find((c) => !app.search.owns(c));
     if (missing) expect(testIdeas(app, base, [{ ...fine, add: [missing] }], options)).toEqual([]);
     for (const { built } of testIdeas(app, base, all, { ...options, cheaper: true })) expect(built.metrics.averageElixir).toBeLessThan(base.metrics.averageElixir);
+  });
+});
+
+describe("card levels", () => {
+  /** The sample player with some cards at another level in the game. */
+  const at = (change: (id: number, level: number) => number) =>
+    createSearch(app.engine, { collection: new Map([...app.collection].map(([id, c]) => [id, { ...c, level: change(id, c.level) }])), slots: app.slots });
+  const fireball = ids("Fireball")[0]!;
+  const search = at((id) => (id === fireball ? 10 : 14));
+  const weak = { ...app, search };
+  const base = search.measure({ cards: ids("Hog Rider, Tesla, Knight, Goblin Barrel, Bats, The Log, Dart Goblin, Golden Knight"), forms: {} });
+  const swap = [{ remove: ids("Golden Knight"), add: [fireball], explanation: "" }];
+  const options = { locked: [], excluded: [], cheaper: false };
+
+  it("keep a card that lags far behind out of every suggestion", () => {
+    expect([search.tooLow(fireball), search.tooLow(ids("Hog Rider")[0]!), at(() => 10).tooLow(fireball)]).toEqual([true, false, false]);
+    expect(testIdeas(weak, base, swap, options)).toEqual([]);
+    expect(search.pool()).not.toContain(fireball);
+    const found = [...search.recommend().decks, search.improve(base), search.cheaper(base), search.without(base, ids("Golden Knight")), search.buildAround({ locked: ids("Hog Rider") })];
+    for (const x of found) if (x && "deck" in x) expect(x.deck.cards).not.toContain(fireball);
+  });
+  it("still show a low card that the player asks for", () => {
+    expect(testIdeas(weak, base, swap, { ...options, named: [fireball] })).toHaveLength(1);
+    // Asking to replace a card is not asking for a weak one.
+    expect(testIdeas(weak, base, swap, { ...options, replace: ids("Golden Knight") })).toEqual([]);
+    const built = search.buildAround({ locked: [fireball] });
+    expect("deck" in built && built.deck.cards).toContain(fireball);
+  });
+  it("leave enough cards for a deck when only a few are high, best first", () => {
+    const high = new Set([...app.collection.keys()].slice(0, 12));
+    const few = at((id) => (id === fireball ? 5 : high.has(id) ? 15 : 10));
+    const { decks } = few.recommend();
+    expect(decks.length).toBeGreaterThan(0);
+    for (const { deck } of decks) expect(deck.cards).not.toContain(fireball);
+  });
+  it("are told to the AI", () => {
+    expect(cardLines(weak, [fireball])[0]).toMatch(/TOO LOW to use now/);
+    expect(cardLines(weak, ids("Hog Rider"))[0]).not.toMatch(/TOO LOW/);
+  });
+  it("never lets a swap be called cheaper when it is not", () => {
+    const same = { ...base.metrics };
+    const less = { ...same, averageElixir: same.averageElixir - 0.25 };
+    for (const text of ["Lowering your cost helps you cycle back to Hog Rider faster.", "This makes the deck cheaper.", "Zo wordt je deck goedkoper.", "Je cyclet sneller naar Hog Rider."]) {
+      expect(wronglyCheaper(text, same, same)).toBe(true);
+      expect(wronglyCheaper(text, same, less)).toBe(false);
+    }
+    expect(wronglyCheaper("Fireball finishes low towers.", same, same)).toBe(false);
+    expect(TEXT.en.figures("Your deck", same, same)).toMatch(/Average elixir stays \d\.\d\d\.$/);
+    expect(TEXT.nl.figures("Jouw deck", same, less)).toMatch(/gaat van \d\.\d\d naar \d\.\d\d\.$/);
   });
 });
 

@@ -17,7 +17,7 @@ TypeScript blijft onder 6.1 en ESLint op 9: `eslint-config-next` ondersteunt nie
 
 ## Commando's
 `npm run dev`, `build`, `typecheck`, `lint`, `test` (10 s), `test:e2e` (eerst `build`; screenshots in `screenshots/`), `sample-data`.
-`python -m unittest discover -s tests/python` test verzamelaar en trainer (eerst `pip install -r scripts/train/requirements.txt`). Draai unit tests en `test:e2e` niet tegelijk: dan haalt een chattest zijn limiet van 5 s niet.
+`python -m unittest discover -s tests/python` test verzamelaar en trainer (eerst `pip install -r scripts/train/requirements.txt`).
 Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oude shell.
 
 ## Waar staat wat
@@ -45,7 +45,7 @@ Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oud
 - De regel "1 spell" vraagt een kleine of grote schadespell. Rage, Clone, Mirror, Freeze en Tornado tellen niet.
 - Score = win rate min maximaal 12 punten voor onzekerheid. Een variant heet pas beter vanaf +0,3 score en een win rate die niet daalt.
 - Een variant houdt genoemde kaarten eerst vast. Lukt dat niet, dan mag er één weg, en dat zegt de chat erbij.
-- Voorgestelde decks vermijden kaarten die meer dan 3 levels achterlopen op je beste 8 (tenzij er dan minder dan 45 kaarten overblijven). Bekende decks onder 47% voorspelde win rate worden niet voorgesteld. "Goedkoper" betekent minder elixir (minstens 2 in totaal), niet makkelijker te upgraden.
+- Kaarten die meer dan 3 levels achterlopen op je beste 8 zijn te laag (`search.tooLow`): geen wissel van app of Gemini voegt ze toe, tenzij de speler de kaart zelf noemt. Voor hele decks zakt de grens tot er 45 kaarten zijn. Zijn er minder dan 3 decks, dan vullen decks met te lage kaarten aan, met de melding wat eerst omhoog moet. De win rate telt levels niet mee; dat staat erbij. Bekende decks onder 47% voorspelde win rate worden niet voorgesteld. "Goedkoper" betekent minder elixir (minstens 2 in totaal), niet makkelijker te upgraden.
 - Voorlopige schatting tot fase 3 (vanaf 500 Ranked-potjes): gemiddelde win rate van de 8 kaarten, bijgestuurd door echte uitslagen van precies dat deck. Overal "early estimate" genoemd. Daaronder blijven voorspellingen voorbeelddata, met label.
 - Verzamelen: alleen `pathOfLegend` en gewone `PvP`. `trail` is een evenement met kunstmatig hoge levels. Winnaar volgt uit de kronen; gelijkspel telt niet in win rates.
 - Dubbele potjes herken je aan tijd, decks en kronen, dus zonder tags. Spelercodes wisselen per dag, zodat niemand te volgen is.

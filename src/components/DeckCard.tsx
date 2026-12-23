@@ -125,7 +125,8 @@ export function DeckCard({
   const [open, setOpen] = useState(false);
   const state = useAppState();
   const app = useApp();
-  const { engine, collection, slots } = app;
+  const { engine, collection, slots, search } = app;
+  const low = deck.cards.filter(search.tooLow);
   const complete = deck.cards.length === DECK_SIZE;
   const issues = engine.check(deck, { collection, slots });
   const saved = state?.saved.decks.some((d) => sameDeck(d.deck, deck)) ?? false;
@@ -151,6 +152,13 @@ export function DeckCard({
             ))}
           </ul>
         </div>
+      )}
+      {low.length > 0 && (
+        <p className="issues">
+          {low.map((id) => `${engine.cardName(id)} (level ${collection.get(id)!.level})`).join(", ")}{" "}
+          {low.length === 1 ? "is" : "are"} far behind your best cards in level. The win rate does not count that, so upgrade
+          first.
+        </p>
       )}
       {complete && <Figures metrics={engine.metrics(deck, collection)} app={app} />}
       {complete && (

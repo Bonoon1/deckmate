@@ -39,12 +39,13 @@ export function readIdeas(x: unknown, read: (text: string) => Token[]): Idea[] {
 /**
  * The engine builds and measures every idea; one that breaks a rule is dropped.
  * A rule the deck already broke does not count, and a swap the player asks for may break the app's own rules.
+ * A card that is far too low in level is only tested when the player named it.
  */
 export function testIdeas(
   { engine, search, collection, slots }: AppData,
   base: BuiltDeck,
   ideas: readonly Idea[],
-  { locked, excluded, cheaper, replace = [] }: { locked: readonly CardId[]; excluded: readonly CardId[]; cheaper: boolean; replace?: readonly CardId[] },
+  { locked, excluded, cheaper, replace = [], named = [] }: { locked: readonly CardId[]; excluded: readonly CardId[]; cheaper: boolean; replace?: readonly CardId[]; named?: readonly CardId[] },
 ): TestedIdea[] {
   const banned = new Set(excluded);
   const broken = new Set(engine.check(base.deck).map((i) => i.code));
@@ -52,6 +53,7 @@ export function testIdeas(
   return ideas.flatMap((idea) => {
     const { remove, add } = idea;
     if (remove.some((id) => !base.deck.cards.includes(id) || locked.includes(id)) || add.some((id) => base.deck.cards.includes(id))) return [];
+    if (add.some((id) => search.tooLow(id) && !named.includes(id))) return [];
     const cards = base.deck.cards.map((id) => (remove.includes(id) ? add[remove.indexOf(id)]! : id));
     const key = cards.toSorted((a, b) => a - b).join();
     const built = seen.has(key) ? null : search.build(cards);

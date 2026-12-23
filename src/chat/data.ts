@@ -130,7 +130,7 @@ export function battleLines(app: AppData, now = Date.now()): string[] {
 }
 
 /** What each card does, whether the player has it, and how it does in the collected battles. */
-export function cardLines({ engine, collection, stats }: AppData, ids: Iterable<CardId>): string[] {
+export function cardLines({ engine, collection, search, stats }: AppData, ids: Iterable<CardId>): string[] {
   const seen = COLLECTED.flatMap(([mode, name]) => {
     const longest = stats?.modes[mode].periods.reduce((a, b) => (b.days > a.days ? b : a));
     return longest && longest.battles >= MIN_BATTLES ? [{ name, longest, cards: new Map(longest.cards.map(([id, uses, wins]) => [id, { uses, wins }])) }] : [];
@@ -149,7 +149,7 @@ export function cardLines({ engine, collection, stats }: AppData, ids: Iterable<
       [
         `${card.name}: ${card.elixir ?? "variable"} elixir`,
         TEXT.en.roles(card.roles) || "role unknown",
-        level ? `player has it at level ${level}` : "player does not own it",
+        level ? `player has it at level ${level}${search.tooLow(id) ? ", TOO LOW to use now" : ""}` : "player does not own it",
         ...results,
       ].join("; ") + ".",
     ];
@@ -157,11 +157,11 @@ export function cardLines({ engine, collection, stats }: AppData, ids: Iterable<
 }
 
 /** Which cards of a deck the player still has to unlock or upgrade. */
-function readiness({ engine, collection }: AppData, cards: readonly CardId[]): string {
+function readiness({ engine, collection, search }: AppData, cards: readonly CardId[]): string {
   const missing = cards.filter((id) => !collection.has(id)).map(engine.cardName);
   const low = cards.flatMap((id) => {
     const level = collection.get(id)?.level;
-    return level && level < MAX_GAME_LEVEL ? [`${engine.cardName(id)} at level ${level}`] : [];
+    return level && level < MAX_GAME_LEVEL ? [`${engine.cardName(id)} at level ${level}${search.tooLow(id) ? " (TOO LOW to use now)" : ""}`] : [];
   });
   if (!missing.length && !low.length) return `The player has all 8 cards at level ${MAX_GAME_LEVEL}.`;
   return [...(missing.length ? [`The player does not own ${missing.join(", ")}.`] : []), ...(low.length ? [`Not at level ${MAX_GAME_LEVEL} yet: ${low.join(", ")}.`] : [])].join(" ");

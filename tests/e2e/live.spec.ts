@@ -174,6 +174,24 @@ test("a trained model is used everywhere, and says how good it is", async ({ pag
   await expect(page.getByText("Live, tested model")).toBeVisible();
 });
 
+test("a card that is far too low in level gets a warning, and is not suggested", async ({ page }) => {
+  await pictures(page);
+  await page.route("**/api/player", async (route) => {
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const live = await response.json();
+    // Level 8 in the game, while the rest is at 12 to 15.
+    for (const c of live.player.cards) if (c.name === "Fireball") c.level = 8 - (16 - c.maxLevel);
+    await route.fulfill({ response, json: live });
+  });
+  await open(page);
+  await expect(page.locator(".deck").first()).toContainText("Fireball (level 8) is far behind your best cards in level");
+  await page.locator(".deck").first().screenshot({ path: "screenshots/live-low-level.png" });
+  await page.getByRole("link", { name: "Decks", exact: true }).click();
+  await expect(page.locator(".deck").first()).toBeVisible();
+  await expect(page.locator(".deck").getByRole("listitem", { name: /^Fireball/ })).toHaveCount(0);
+});
+
 test("without a player every screen leads to the tag, also after the old sample player", async ({ page }) => {
   await pictures(page);
   await page.addInitScript(() => {
