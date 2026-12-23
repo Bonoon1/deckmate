@@ -14,12 +14,13 @@ import hashlib
 import hmac
 import json
 import os
+import random
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections import Counter
+from collections import Counter, defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -27,11 +28,27 @@ BASE = "https://proxy.royaleapi.dev/v1"
 TOP_PLAYERS = 300
 LADDER_PLAYERS = 200
 DUO_PLAYERS = 200
+# The rankings only lead to the top, so clans lead to players at every other height.
+CLAN_SEARCHES = 12
+CLANS = 36
+WIDE_PLAYERS = 600
+HEIGHT_PLAYERS = 60
+"""At most this many players are read for one height, or empty heights would use up the rest."""
+HEIGHT_TARGET = 1500
+"""Played decks per height after which one run looks elsewhere."""
+ACTIVE_DAYS = 2
 REQUESTS_PER_SECOND = 5
 KEEP_DAYS = 30
 PERIODS = (1, 7, 30)
 MAX_DECKS = 200
 MIN_DECK_GAMES = 5
+HEIGHT_DECKS = 60
+HEIGHT_DECK_GAMES = 2
+# Where one height ends and the next begins: trophies, and the rating of the
+# highest Ranked league. The six leagues below it have no rating.
+TROPHY_STEPS = (0, 3000, 5000, 6000, 7000, 8000, 9000, 10000, 11000, 12000, 13000)
+RATING_STEPS = (0, 2000, 2400)
+TOP_LEAGUE = 7
 GAME_LEVELS = 16
 TIME_FORMAT = "%Y%m%dT%H%M%S"
 # A battle counts as Trophy Road only in the normal ladder mode.
@@ -152,7 +169,21 @@ def read_battle(battle, secret):
         return None
     # The order may not show whose log this came from, or a model could learn that.
     a, b = sorted(sides, key=lambda s: (deck_key(s), s["p"]))
-    return {"t": when, "m": mode, "a": a, "b": b}
+    # Outside Ranked the game always sends league 1, which means nothing.
+    league = battle.get("leagueNumber") if mode == "ranked" else None
+    return {"t": when, "m": mode, **({"l": league} if league else {}), "a": a, "b": b}
+
+
+def height(battle, side):
+    """Where a deck was played, as (mode, league, lowest trophies or rating), or None when unknown."""
+    rating = side["r"]
+    if battle["m"] == "ladder":
+        return None if rating is None else ("ladder", None, max(step for step in TROPHY_STEPS if step <= rating))
+    # Battles from before 2026-12-23 have no league, but only the highest one has a rating.
+    league = battle.get("l") or (TOP_LEAGUE if rating else None)
+    if league is None or (league == TOP_LEAGUE and not rating):
+        return None
+    return "ranked", league, max(step for step in RATING_STEPS if step <= rating) if league == TOP_LEAGUE else 0
 
 
 def is_duo(battle):
@@ -184,6 +215,21 @@ def read_duo(battle, secret):
     a, b = sorted((sorted(team, key=order) for team in teams), key=lambda team: [order(side) for side in team])
     # The event decides the rules, such as a minimum card level, so it is kept.
     return {"t": when, "m": "2v2", "k": battle.get("type"), "e": battle.get("eventTag"), "a": a, "b": b}
+
+
+# Every height there is, from low to high.
+HEIGHTS = [
+    *(("ladder", None, step) for step in TROPHY_STEPS),
+    *(("ranked", league, 0) for league in range(1, TOP_LEAGUE)),
+    *(("ranked", TOP_LEAGUE, step) for step in RATING_STEPS),
+]
+
+
+def place(where):
+    """One height as the app reads it: from `from` up to but not including `to`."""
+    mode, league, low = where
+    steps = TROPHY_STEPS if mode == "ladder" else RATING_STEPS if league == TOP_LEAGUE else (0,)
+    return {"league": league, "from": low, "to": next((step for step in steps if step > low), None)}
 
 
 def deck_key(side):
@@ -221,13 +267,83 @@ def merge(old, new, now, key=battle_key):
     first = (now - timedelta(days=KEEP_DAYS)).strftime(TIME_FORMAT)
     last = (now + timedelta(hours=1)).strftime(TIME_FORMAT)
     unique = {}
-    for battle in [*old, *new]:
+    # The newest copy first: it can hold more than one stored by an earlier version.
+    for battle in [*new, *old]:
         if first <= battle["t"] <= last:
             unique.setdefault(key(battle), battle)
     return sorted(unique.values(), key=lambda b: (b["t"], key(b)))
 
 
-def collect(api, seed, secret):
+def find_players(api, now, pick):
+    """Recently active clan members as (tag, trophies). Clans hold players of very different heights."""
+    clans = {}
+    for size in pick.sample(range(15, 51), CLAN_SEARCHES):
+        try:
+            answer = api.get(f"/clans?minMembers={size}&maxMembers={size}&limit=30")
+        except Skip:
+            continue
+        clans.update({c["tag"]: c.get("requiredTrophies") or 0 for c in answer.get("items", []) if c.get("tag")})
+    # Evenly from clans that let everyone in to clans that ask for the most trophies.
+    ordered = sorted(clans, key=lambda tag: (clans[tag], tag))
+    step = max(1, len(ordered) / CLANS)
+    since = (now - timedelta(days=ACTIVE_DAYS)).strftime(TIME_FORMAT)
+    players = []
+    for clan in [ordered[int(i * step)] for i in range(min(CLANS, len(ordered)))]:
+        try:
+            answer = api.get(f"/clans/{urllib.parse.quote(clan, safe='')}/members")
+        except Skip:
+            continue
+        for member in answer.get("items", []):
+            if member.get("tag") and member.get("trophies") and member.get("lastSeen", "")[:15] >= since:
+                players.append((member["tag"], member["trophies"]))
+    pick.shuffle(players)
+    return players
+
+
+def widen(api, secret, now, found, visited):
+    """Adds battles from the heights that have the fewest. Returns how many logs were read."""
+    counts, visits = Counter(), Counter()
+    waiting = defaultdict(deque)
+    queued = set(visited)
+
+    def count(battle):
+        for side in "ab":
+            counts[height(battle, battle[side])] += 1
+
+    def offer(where, tag):
+        if where and tag and tag not in queued:
+            queued.add(tag)
+            waiting[where].append(tag)
+
+    for battle in found:
+        count(battle)
+    try:
+        for tag, trophies in find_players(api, now, random.Random(now.isoformat())):
+            offer(("ladder", None, max(step for step in TROPHY_STEPS if step <= trophies)), tag)
+        while sum(visits.values()) < WIDE_PLAYERS:
+            open_heights = [h for h, tags in waiting.items() if tags and counts[h] < HEIGHT_TARGET and visits[h] < HEIGHT_PLAYERS]
+            if not open_heights:
+                break
+            where = min(open_heights, key=lambda h: (counts[h], str(h)))
+            tag = waiting[where].popleft()
+            visits[where] += 1
+            visited.add(tag)
+            try:
+                log = api.battle_log(tag)
+            except Skip:
+                continue
+            for raw in log if isinstance(log, list) else []:
+                if battle := read_battle(raw, secret):
+                    found.append(battle)
+                    count(battle)
+                    # An opponent is as high as the player, so this leads to more of the same height.
+                    offer(height(battle, battle["a"]), raw["opponent"][0].get("tag"))
+    except Stop as problem:
+        print(f"Search at other heights stopped early: {problem}")
+    return sum(visits.values())
+
+
+def collect(api, seed, secret, now):
     found, duos, failed = [], [], 0
     visited = set()
     queue = [seed] if seed else []
@@ -298,7 +414,8 @@ def collect(api, seed, secret):
                 keep_duos(log if isinstance(log, list) else [])
     except Stop as problem:
         print(f"2v2 stopped early: {problem}")
-    return found, duos, players, failed
+    wider = widen(api, secret, now, found, visited)
+    return found, duos, players, failed, wider
 
 
 def iso(when):
@@ -333,19 +450,36 @@ def mode_stats(battles, now, since):
             games[key] += 1
             won[key] += me["c"] > other["c"]
             layouts.setdefault(key, Counter())[tuple((c[0], c[2]) for c in me["k"])] += 1
-    decks = []
-    for key, count in sorted(games.items(), key=lambda x: (-x[1], x[0]))[:MAX_DECKS]:
-        if count < MIN_DECK_GAMES:
-            break
-        layout = min(layouts[key].items(), key=lambda x: (-x[1], x[0]))[0]
-        forms = {str(i): "evolution" if form == 1 else "hero" for i, form in layout if form in (1, 2)}
-        decks.append({"cards": [i for i, _ in layout], "forms": forms, "games": count, "wins": won[key]})
+
+    def popular(games, won, most, fewest):
+        """The most played decks, in the layout they have most often in this mode."""
+        decks = []
+        for key, count in sorted(games.items(), key=lambda x: (-x[1], x[0]))[:most]:
+            if count < fewest:
+                break
+            layout = min(layouts[key].items(), key=lambda x: (-x[1], x[0]))[0]
+            forms = {str(i): "evolution" if form == 1 else "hero" for i, form in layout if form in (1, 2)}
+            decks.append({"cards": [i for i, _ in layout], "forms": forms, "games": count, "wins": won[key]})
+        return decks
+
+    played, beaten = defaultdict(Counter), defaultdict(Counter)
+    for battle in battles:
+        for me, other in ((battle["a"], battle["b"]), (battle["b"], battle["a"])):
+            if where := height(battle, me):
+                played[where][deck_key(me)] += 1
+                beaten[where][deck_key(me)] += me["c"] > other["c"]
     return {
         "battles": len(battles),
         "from": iso(battles[0]["t"]) if battles else None,
         "to": iso(battles[-1]["t"]) if battles else None,
         "periods": periods,
-        "decks": decks,
+        "decks": popular(games, won, MAX_DECKS, MIN_DECK_GAMES),
+        # What is played differs by height. "games" counts played decks, two per battle.
+        "heights": [
+            {**place(where), "games": played[where].total(), "decks": popular(played[where], beaten[where], HEIGHT_DECKS, HEIGHT_DECK_GAMES)}
+            for where in HEIGHTS
+            if where in played
+        ],
     }
 
 
@@ -378,18 +512,20 @@ def run(folder, key, seed, now=None, api=None):
     old, old_duos = load(battle_file), load(duo_file)
     since = first_run(stats_file, bool(old), now)
     api = api or Api(key)
-    found, new_duos, players, failed = collect(api, seed, key)
+    found, new_duos, players, failed, wider = collect(api, seed, key, now)
     battles = merge(old, found, now)
     duos = merge(old_duos, new_duos, now, duo_key)
     save(battle_file, battles)
     save(duo_file, duos)
     stats_file.write_text(json.dumps(build_stats(battles, now, since), separators=(",", ":")), encoding="utf-8")
+    heights = Counter(height(b, b[side]) for b in battles for side in "ab")
     unique = len({battle_key(b) for b in battles})
     counts = Counter(b["m"] for b in battles)
     lines = [
-        f"Requests: {api.requests}. Player logs read: {players - failed}, failed: {failed}.",
+        f"Requests: {api.requests}. Player logs read: {players - failed}, failed: {failed}. Read at other heights: {wider}.",
         f"Battles before: {len(old)}. Found: {len(found)}. Stored now: {len(battles)}, of which unique: {unique}.",
         f"Ranked: {counts['ranked']}. Trophy Road: {counts['ladder']}.",
+        "Played decks per height: " + ", ".join(f"{m} {league or ''} {low}+: {heights[(m, league, low)]}" for m, league, low in HEIGHTS) + f", unknown: {heights[None]}.",
         f"2v2 before: {len(old_duos)}. Found: {len(new_duos)}. Stored now: {len(duos)}, by event or not: {dict(Counter(d['k'] for d in duos))}.",
     ]
     if unique != len(battles):

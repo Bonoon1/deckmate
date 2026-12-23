@@ -34,6 +34,11 @@ def battle(me, other, minutes=10, kind="pathOfLegend", **extra):
     return {"type": kind, "battleTime": when, "gameMode": {"id": mode}, "deckSelection": "collection", "team": [me], "opponent": [other], **extra}
 
 
+def at(trophies, b):
+    """The same battle between two players with this many trophies, or this rating."""
+    return {**b, **{t: [{**b[t][0], "startingTrophies": trophies}] for t in ("team", "opponent")}}
+
+
 def flipped(b):
     return {**b, "team": b["opponent"], "opponent": b["team"]}
 
@@ -41,8 +46,9 @@ def flipped(b):
 class FakeApi(c.Api):
     """Answers from a dictionary of logs, through the real request code."""
 
-    def __init__(self, logs, top, statuses=()):
+    def __init__(self, logs, top, statuses=(), clans=None):
         self.logs, self.top, self.statuses, self.slept = logs, top, list(statuses), []
+        self.clans, self.asked = clans or {}, []
         self.time = 0.0
         super().__init__(KEY, get=self.answer, sleep=self.pause, clock=lambda: self.time)
 
@@ -57,7 +63,12 @@ class FakeApi(c.Api):
                 return status, {}, b""
         if "/locations/" in url:
             return 200, {}, json.dumps({"items": [{"tag": t} for t in self.top]}).encode()
+        if "/clans" in url:
+            members = next((m for tag, m in self.clans.items() if tag[1:] in url), None)
+            items = [{"tag": t, "requiredTrophies": i} for i, t in enumerate(self.clans)] if members is None else members
+            return 200, {}, json.dumps({"items": items}).encode()
         tag = url.split("/players/")[1].split("/")[0].replace("%23", "#")
+        self.asked.append(tag)
         return (200, {}, json.dumps(self.logs[tag]).encode()) if tag in self.logs else (404, {}, b"")
 
 
@@ -131,6 +142,48 @@ class Duos(unittest.TestCase):
         text = json.dumps(c.read_duo(duo([side("#SECRET1", 1, 0), self.b], [self.x, side("#SECRET2", 0, 30)]), KEY))
         self.assertNotIn("SECRET", text)
         self.assertNotIn("Name of", text)
+
+
+class Heights(unittest.TestCase):
+    def where(self, b):
+        read = c.read_battle(b, KEY)
+        return c.height(read, read["a"])
+
+    def test_height_of_a_deck(self):
+        ladder = battle(side("#A", 1, 0), side("#B", 0, 20), kind="PvP", leagueNumber=1)
+        ranked = battle(side("#A", 1, 0), side("#B", 0, 20), leagueNumber=3)
+        for trophies, low in ((0, 0), (2999, 0), (3000, 3000), (7999, 7000), (13999, 13000), (15000, 13000)):
+            self.assertEqual(self.where(at(trophies, ladder)), ("ladder", None, low))
+        self.assertNotIn("l", c.read_battle(ladder, KEY))
+        # Below the highest league there is no rating, so the league is all there is.
+        self.assertEqual(self.where(at(None, ranked)), ("ranked", 3, 0))
+        for rating, low in ((1151, 0), (2399, 2000), (3019, 2400)):
+            self.assertEqual(self.where(at(rating, {**ranked, "leagueNumber": 7})), ("ranked", 7, low))
+            # Battles stored earlier have a rating but no league.
+            self.assertEqual(self.where(at(rating, {**ranked, "leagueNumber": None})), ("ranked", 7, low))
+        self.assertIsNone(self.where(at(None, {**ranked, "leagueNumber": None})))
+        self.assertIsNone(self.where(at(None, {**ranked, "leagueNumber": 7})))
+        self.assertIsNone(self.where(at(None, ladder)))
+
+    def test_heights_join_up(self):
+        for mode in ("ladder", "ranked"):
+            all_of = [c.place(h) for h in c.HEIGHTS if h[0] == mode]
+            for one, two in zip(all_of, all_of[1:]):
+                self.assertEqual(two["from"], one["to"] or 0)
+            self.assertIsNone(all_of[-1]["to"])
+
+    def test_a_newer_copy_adds_the_league(self):
+        b = battle(side("#A", 1, 0), side("#B", 0, 20), leagueNumber=3)
+        old = {k: v for k, v in c.read_battle(b, KEY).items() if k != "l"}
+        self.assertEqual([x["l"] for x in c.merge([old], [c.read_battle(b, KEY)], NOW)], [3])
+
+    def test_decks_are_counted_per_height(self):
+        low = [at(5500, battle(side("#A", 1, 0), side("#B", 0, 20), i, "PvP")) for i in range(1, 4)]
+        high = [at(12500, battle(side("#A", 0, 40), side("#B", 2, 20), i, "PvP")) for i in range(11, 13)]
+        read = sorted((c.read_battle(b, KEY) for b in low + high), key=lambda b: b["t"])
+        heights = c.mode_stats(read, NOW, NOW)["heights"]
+        self.assertEqual([(h["from"], h["to"], h["games"]) for h in heights], [(5000, 6000, 6), (12000, 13000, 4)])
+        self.assertEqual([[(d["cards"][0] % 100, d["games"], d["wins"]) for d in h["decks"]] for h in heights], [[(0, 3, 3), (20, 3, 0)], [(20, 2, 2), (40, 2, 0)]])
 
 
 class Requests(unittest.TestCase):
@@ -209,6 +262,27 @@ class Runs(unittest.TestCase):
         self.go(logs=logs)
         self.assertEqual(c.load(self.folder / "battles-2v2.ndjson.gz"), duos)
         self.assertEqual(c.merge(duos, [], NOW + timedelta(days=c.KEEP_DAYS + 1), c.duo_key), [])
+
+    def test_clans_lead_to_other_heights(self):
+        seen = lambda hours: (NOW - timedelta(hours=hours)).strftime("%Y%m%dT%H%M%S.000Z")  # noqa: E731
+        clans = {"#CLAN": [{"tag": "#LOW", "trophies": 4000, "lastSeen": seen(3)}, {"tag": "#GONE", "trophies": 4000, "lastSeen": seen(24 * 9)}]}
+        first = at(4010, battle(side("#LOW", 1, 0), side("#NEXT", 0, 20), 40, "PvP"))
+        second = battle(side("#NEXT", 1, 20), side("#LAST", 0, 10), 50, leagueNumber=2)
+        logs = {**self.logs, "#LOW": [first], "#NEXT": [flipped(first), at(None, second)], "#LAST": [], "#GONE": [at(1, first)]}
+        api = FakeApi(logs, ["#A", "#B"], clans=clans)
+        lines = c.run(self.folder, KEY, "#SEED", NOW, api)
+        self.assertEqual(api.asked[-3:], ["#LOW", "#NEXT", "#LAST"])
+        self.assertEqual(len(api.asked), len(set(api.asked)))
+        stats = json.loads((self.folder / "stats.json").read_text())["modes"]
+        self.assertEqual([(h["from"], h["games"]) for h in stats["ladder"]["heights"]], [(3000, 2), (7000, 6)])
+        self.assertEqual([(h["league"], h["games"]) for h in stats["ranked"]["heights"]], [(2, 2), (7, 4)])
+        self.assertNotIn("#", "".join(lines))
+
+    def test_trouble_at_other_heights_keeps_the_rest(self):
+        with redirect_stdout(io.StringIO()) as out:
+            self.go(statuses=[200] * 7 + [503])
+        self.assertIn("other heights stopped early", out.getvalue())
+        self.assertEqual(len(c.load(self.folder / "battles.ndjson.gz")), 5)
 
     @staticmethod
     def unzip(data):
