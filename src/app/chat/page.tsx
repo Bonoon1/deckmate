@@ -60,7 +60,7 @@ function Blocks({ blocks }: { blocks: Block[] }) {
         {b.text}
       </p>
     ) : (
-      <DeckCard key={i} deck={b.deck} title={b.title} folded={b.folded} inChat />
+      <DeckCard key={i} deck={b.deck} title={b.title} folded={b.folded} war={b.war} inChat />
     ),
   );
 }

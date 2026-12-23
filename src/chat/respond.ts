@@ -1,6 +1,7 @@
 import {
   autoName,
   DECK_SIZE,
+  WAR_DECKS,
   readDeckLink,
   type BuiltDeck,
   type CardId,
@@ -22,7 +23,7 @@ import { TEXT } from "./text.ts";
 /** Deck blocks hold cards only; the app always recalculates the numbers. */
 export type Block =
   | { type: "text"; text: string }
-  | { type: "deck"; title: string; deck: Deck; /** In a list only the cards show at first. */ folded?: boolean };
+  | { type: "deck"; title: string; deck: Deck; /** In a list only the cards show at first. */ folded?: boolean; /** One of the decks for a Clan War, which has opponents of its own. */ war?: boolean };
 
 /** What follow-up questions build on. Plain JSON, so a chat can be saved. */
 export interface ChatContext {
@@ -48,6 +49,8 @@ export interface ChatPlayer {
   collection?: Collection;
   slots?: readonly SlotRule[];
   settings?: Settings;
+  /** The search for Clan War decks, and which opponents it counts with. */
+  war?: () => { search: Search; range: string | null };
 }
 
 /** A saved answer, and what the model said about its decks at that time. */
@@ -108,6 +111,7 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
     return deck && { message: message.replace(/\S*deck=\S*/, " ").trim(), context: { ...EMPTY_CONTEXT, lang: context.lang, deck } };
   }
 
+  const forWar = () => player.war?.() ?? { search, range: null };
   const nameOf = (d: Suggestion) => d.name ?? autoName(d.deck.cards, engine.catalog);
 
   /** One tool of the app: the engine does the work, and this only puts it into words. */
@@ -124,7 +128,7 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
     /** Several decks: a list with one figure each, then the cards. The chat goes on with the first. */
     const show = (title: string, decks: readonly Suggestion[], win: (d: Suggestion, i: number) => number, ...after: string[]) => {
       say(title, ...bullets(decks.map((d, i) => t.deckLine(nameOf(d), win(d, i), d.experimental))), ...(decks.some((d) => d.experimental) ? [t.madeUp] : []), ...after);
-      for (const d of decks) blocks.push({ type: "deck", title: nameOf(d), deck: d.deck, folded: true });
+      for (const d of decks) blocks.push({ type: "deck", title: nameOf(d), deck: d.deck, folded: true, ...(intent === "war" ? { war: true } : {}) });
       if (decks[0]) context = { ...EMPTY_CONTEXT, lang, deck: decks[0].deck, locked: intent === "finish" ? cards : [] };
     };
     const predicted = (d: Suggestion) => d.metrics.winRate;
@@ -256,9 +260,9 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
         break;
       }
       case "war": {
-        const found = search.war();
+        const found = forWar().search.war();
         if ("short" in found) say(t.warShort, ...bullets(found.short.map(t.shortage)), ...(found.withoutExcluded ? [t.warExcluded] : []));
-        else show(t.war, found.decks, predicted);
+        else show(t.war(forWar().range), found.decks, predicted);
         break;
       }
     }
@@ -449,14 +453,17 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
   function renew({ prompt, blocks, basis }: Idea, mode: GameMode): Block[] {
     const lang = detectLanguage(blocks.map((b) => (b.type === "text" ? b.text : "")).join(" "));
     const t = TEXT[lang];
-    // Win rates against other opponents cannot be compared.
-    const wins = basis?.mode === mode ? basis.wins : [];
     const decks = blocks
       .flatMap((b) => (b.type === "deck" ? [b] : []))
-      .map(({ title, deck }, i) => ({ title, deck, before: wins[i] ?? null }))
+      // Win rates against other opponents cannot be compared. For a Clan War those do not depend on the mode.
+      .map(({ title, deck, war }, i) => ({ title, deck, war, before: (war || basis?.mode === mode ? basis?.wins[i] : null) ?? null }))
       .filter(({ deck }) => deck.cards.length === DECK_SIZE && deck.cards.every((id) => engine.catalog.has(id)))
-      .map((d) => ({ ...d, built: search.measure(d.deck) }));
+      .map((d) => ({ ...d, built: (d.war ? forWar().search : search).measure(d.deck) }));
     if (!decks.length) return [{ type: "text", text: t.nothingToRenew }];
+    const now: Block = { type: "text", text: [t.renewed, ...bullets(decks.map((d) => t.nowWas(d.title, d.built.metrics.winRate, d.before)))].join("\n") };
+    // Four decks that share no card are chosen together, so one alone cannot be improved.
+    if (decks.length === WAR_DECKS && decks.every((d) => d.war))
+      return [now, ...runTool("war", { lang, intent: "war", cards: [], excluded: [] }, { ...EMPTY_CONTEXT, lang }, []).blocks];
     const best = decks.reduce((a, b) => (b.built.metrics.score > a.built.metrics.score ? b : a));
     const wish = parseMessage(prompt, read, { lang, hasDeck: true });
     const { deck } = best;
@@ -466,7 +473,7 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
     );
     const weak = engine.weaknesses(deck).map(t.weak);
     return [
-      { type: "text", text: [t.renewed, ...bullets(decks.map((d) => t.nowWas(d.title, d.built.metrics.winRate, d.before)))].join("\n") },
+      now,
       { type: "text", text: [...(decks.length > 1 ? [t.goesOn(best.title)] : []), ...(weak.length ? [t.weakTitle, ...bullets(weak)] : [t.noWeak])].join("\n") },
       ...improved.blocks,
     ];

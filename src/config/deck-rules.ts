@@ -60,6 +60,12 @@ export const RULE_SOURCES = [
     source: "https://support.clashroyale.com/hc/en-us/articles/49484904440987-War-Decks",
     checked: "2026-12-23",
   },
+  {
+    // Clan Trophies decide which clans race each other, not who meets whom.
+    rule: "Clan War opponents have about as many trophies as the player, whatever league their clan is in",
+    source: "https://support.clashroyale.com/hc/en-us/articles/49484912438811-Matchmaking",
+    checked: "2026-12-23",
+  },
 ] as const;
 
 /** The highest card level in the game; used to normalise levels per rarity. */

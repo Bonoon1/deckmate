@@ -7,8 +7,8 @@ import { Choice } from "@/components/Choice";
 import { DeckCard } from "@/components/DeckCard";
 import { HeightPicker } from "@/components/HeightPicker";
 import { NeedPlayer, Page } from "@/components/Shell";
-import { MAX_GAME_LEVEL, type Suggestion } from "@/engine";
-import { deckName, myDecks } from "@/lib/app";
+import { MAX_GAME_LEVEL, placeName, type Suggestion } from "@/engine";
+import { deckName, myDecks, opponentsNote, warApp } from "@/lib/app";
 import { whole } from "@/lib/format";
 import type { Settings } from "@/lib/settings";
 import { changeTools, update, useApp, useAppState, type DeckTab } from "@/lib/store";
@@ -30,12 +30,9 @@ function chosen({ excluded, priorities }: Settings): string {
 function Preferences() {
   const { settings } = useApp();
   return (
-    <>
-      <HeightPicker />
-      <Link className="button" href="/tools" onClick={() => changeTools({ tab: "preferences" })}>
-        {chosen(settings)}
-      </Link>
-    </>
+    <Link className="button" href="/tools" onClick={() => changeTools({ tab: "preferences" })}>
+      {chosen(settings)}
+    </Link>
   );
 }
 
@@ -45,15 +42,16 @@ const Working = ({ text }: { text: string }) => (
   </p>
 );
 
-function Decks({ decks }: { decks: readonly Suggestion[] }) {
+function Decks({ decks, war }: { decks: readonly Suggestion[]; war?: boolean }) {
   const { engine } = useApp();
-  return decks.map((d) => <DeckCard key={d.deck.cards.join()} deck={d.deck} title={d.name ?? deckName(engine, d.deck)} experimental={d.experimental} />);
+  return decks.map((d) => <DeckCard key={d.deck.cards.join()} deck={d.deck} title={d.name ?? deckName(engine, d.deck)} experimental={d.experimental} war={war} />);
 }
 
 function ForYou() {
   const result = useJob<"recommend">(useApp(), { type: "recommend" });
   return (
     <>
+      <HeightPicker />
       <Preferences />
       {!result ? (
         <Working text="Comparing decks from your cards…" />
@@ -73,9 +71,20 @@ function ForYou() {
 }
 
 function War() {
-  const result = useJob<"war">(useApp(), { type: "war" });
+  const app = useApp();
+  const result = useJob<"war">(app, { type: "war" });
+  const war = warApp(app);
   return (
     <>
+      <div className="height">
+        <p className="place">
+          You have <strong>{placeName(war.place)}</strong>
+        </p>
+        <p className="note">
+          In a Clan War you mostly meet players with about as many trophies as you, whatever league their clan is in. That is
+          why your own trophies count here, and not the medals of your clan. {opponentsNote(war)}
+        </p>
+      </div>
       <Preferences />
       {!result ? (
         <Working text="Building four decks from your cards…" />
@@ -96,9 +105,11 @@ function War() {
             levels, so cards that are far behind are only used when there is nothing better.
           </p>
           <p className="note">
-            No Clan War battles are collected. The figures are against the same decks as under For you.
+            No Clan War battles are collected, so the figures are against Trophy Road decks. In a Clan War everyone needs four
+            different decks, so you will also meet less popular ones. The game also looks at how well you do in Clan Wars, but
+            Supercell does not say how much.
           </p>
-          <Decks decks={result.decks} />
+          <Decks decks={result.decks} war />
         </>
       )}
     </>

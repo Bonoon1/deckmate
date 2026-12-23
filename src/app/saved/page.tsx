@@ -84,7 +84,7 @@ const Blocks = ({ blocks }: { blocks: readonly Block[] }) =>
         {b.text}
       </p>
     ) : (
-      <DeckCard key={i} deck={b.deck} title={b.title} folded={b.folded} />
+      <DeckCard key={i} deck={b.deck} title={b.title} folded={b.folded} war={b.war} />
     ),
   );
 

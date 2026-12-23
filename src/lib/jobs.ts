@@ -1,7 +1,7 @@
 import type { ParsedMessage } from "../chat/parse.ts";
 import type { Block, ChatContext, Idea, Reply } from "../chat/respond.ts";
 import type { CardId, Deck, Search } from "../engine/index.ts";
-import type { App } from "./app.ts";
+import { warApp, type App } from "./app.ts";
 
 /** Everything that takes a search. It runs off the main thread, so the screen never freezes. */
 export type Job =
@@ -31,7 +31,7 @@ export function runJob(app: App, job: Job): JobResult<JobType> {
     case "counter":
       return app.search.counter(job.rivals);
     case "war":
-      return app.search.war();
+      return warApp(app).search.war();
     case "respond":
       return app.chat.respond(job.message, job.context, job.saved);
     case "answer":

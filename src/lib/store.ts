@@ -88,7 +88,7 @@ const isBlocks = (x: unknown): x is Block[] =>
     (b) =>
       isObject(b) &&
       ((b.type === "text" && typeof b.text === "string") ||
-        (b.type === "deck" && typeof b.title === "string" && isDeck(b.deck) && ["undefined", "boolean"].includes(typeof b.folded))),
+        (b.type === "deck" && typeof b.title === "string" && isDeck(b.deck) && [b.folded, b.war].every((x) => x === undefined || typeof x === "boolean"))),
   );
 const isChat = (x: unknown): x is Chat =>
   isObject(x) &&

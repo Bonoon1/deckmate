@@ -59,7 +59,21 @@ for (const width of [375, 430])
     const cards = await page.locator(".deck .tile-name").allTextContents();
     expect(cards).toHaveLength(32);
     expect(new Set(cards).size).toBe(32);
+    // The own trophies decide, so there is no mode to choose, and the mode elsewhere changes nothing.
+    await expect(page.getByRole("button", { name: "Trophy Road" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Ranked" })).toHaveCount(0);
+    await expect(page.getByText("You have 7,630 trophies")).toBeVisible();
     await shot(page, `${width}-war`);
+    const rates = () => page.locator(".deck").evaluateAll((all) => all.map((d) => d.querySelector(".figure-value")!.textContent));
+    const before = await rates();
+    await page.locator(".deck").first().getByRole("button", { name: "Win rate" }).click();
+    await expect(page.locator(".explain").first()).toContainText(/played most at .* trophies/);
+    await tab(page, "For you").click();
+    await expect(page.getByRole("button", { name: "Ranked" })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Trophy Road" }).click();
+    await tab(page, "Clan War").click();
+    await expect(page.locator(".deck")).toHaveCount(4);
+    expect(await rates()).toEqual(before);
     await check(page);
 
     await tab(page, "Upgrades").click();

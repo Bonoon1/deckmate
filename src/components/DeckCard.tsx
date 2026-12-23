@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { deckLink, DECK_SIZE, type CardId, type Deck, type DeckMetrics } from "@/engine";
-import { deckName, testedHere, type App } from "@/lib/app";
+import { deckName, testedHere, warApp, type App } from "@/lib/app";
 import { changeTools, sameDeck, saveDeck, update, useApp, useAppState } from "@/lib/store";
 import { CardGrid, CardTile } from "./CardTile";
 
@@ -119,6 +119,7 @@ export function DeckCard({
   inChat = false,
   facts,
   folded = false,
+  war = false,
   onCard,
 }: {
   deck: Deck;
@@ -131,13 +132,16 @@ export function DeckCard({
   facts?: string;
   /** For long lists: only the cards show, the rest opens with a tap. */
   folded?: boolean;
+  /** For a Clan War, where the opponents do not depend on the chosen mode. */
+  war?: boolean;
   /** On the Tools screen a tap on a card takes it out. */
   onCard?: (id: CardId) => void;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const state = useAppState();
-  const app = useApp();
+  const chosen = useApp();
+  const app = war ? warApp(chosen) : chosen;
   const { engine, collection, slots, search } = app;
   const low = deck.cards.filter(search.tooLow);
   const complete = deck.cards.length === DECK_SIZE;
@@ -147,7 +151,7 @@ export function DeckCard({
   const discuss = () => {
     update((s) => ({
       chat: {
-        messages: [...s.chat.messages, { from: "app", blocks: [{ type: "deck", title, deck }] }],
+        messages: [...s.chat.messages, { from: "app", blocks: [{ type: "deck", title, deck, ...(war ? { war } : {}) }] }],
         context: { lang: s.chat.context.lang, deck, locked: [], excluded: [] },
       },
     }));

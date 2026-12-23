@@ -38,6 +38,10 @@ const LEVEL: Record<Lang, Record<Priority, string>> = {
   nl: { none: "geen", low: "laag", medium: "gemiddeld", high: "hoog" },
 };
 
+/** "8,000 to 9,000 trophies" */
+const inDutch = (range: string) =>
+  range.replaceAll(",", ".").replace("below", "minder dan").replace(" to ", " tot ").replace("trophies and up", "trofeeën en hoger").replace("trophies", "trofeeën").replace("every height", "elke hoogte");
+
 /** What the tools of the app listen to. */
 const TOOLS: Record<Lang, string> = {
   en: "I also have the tools of the app: best decks for me, finish a deck with Hog and Tesla, swap Cannon, matchups, what beats this deck, which card should I upgrade, clan war decks, never use Wizard, and cycle priority high.",
@@ -184,7 +188,8 @@ const en = {
   allHighest: "Every card in your decks is at the highest level already.",
   noLevels: "I cannot give upgrade advice yet. The model does not reliably know what a card level is worth, so it would be a guess.",
   noOwnDeck: "Use a full deck in the game, or save one here. Then I can see which upgrade helps most.",
-  war: "Four Clan War decks without a shared card, with their predicted win rate:",
+  war: (range: string | null) =>
+    `Four Clan War decks without a shared card, with their predicted win rate${range ? ` against what is played on Trophy Road at ${range}. In a Clan War you mostly meet players with about as many trophies as you` : ""}:`,
   warShort: "Four decks without a shared card are not possible yet. This is what is missing:",
   shortage: (s: Shortage) => `${s.want} ${NEED.en[s.need]}: you have ${s.have}`,
   warExcluded: "With the cards you excluded it would be possible.",
@@ -313,7 +318,8 @@ const nl: typeof en = {
   allHighest: "Elke kaart in je decks staat al op het hoogste level.",
   noLevels: "Ik kan nog geen upgradeadvies geven. Het model weet niet betrouwbaar wat een level waard is, dus het zou gokken zijn.",
   noOwnDeck: "Zet een volledig deck klaar in het spel, of bewaar er hier een. Dan kan ik zien welke upgrade het meest helpt.",
-  war: "Vier decks voor Clan War zonder dubbele kaarten, met hun voorspelde win rate:",
+  war: (range) =>
+    `Vier decks voor Clan War zonder dubbele kaarten, met hun voorspelde win rate${range ? ` tegen wat er op Trophy Road gespeeld wordt bij ${inDutch(range)}. In een Clan War tref je vooral spelers met ongeveer evenveel trofeeën als jij` : ""}:`,
   warShort: "Vier decks zonder dubbele kaarten lukt nog niet. Dit ontbreekt:",
   shortage: (s) => `${s.want} ${NEED.nl[s.need]}: je hebt er ${s.have}`,
   warExcluded: "Met de kaarten die je hebt uitgesloten zou het wel kunnen.",
