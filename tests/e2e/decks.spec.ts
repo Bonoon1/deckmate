@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { noSidewaysScroll, shot, tilesReadable, touchTargets } from "./checks";
+import { noSidewaysScroll, shot, stored, tilesReadable, touchTargets } from "./checks";
 
 const read = (name: string) => JSON.parse(readFileSync(`data/sample/${name}.json`, "utf8"));
 const part = { games: 1400, accuracy: 0.557 };
@@ -179,7 +179,7 @@ test("a saved idea is worked out again after a new model", async ({ page }) => {
   world.model = newer;
   await page.goto("/");
   await page.getByRole("button", { name: "Refresh" }).click();
-  await page.waitForFunction(() => localStorage.getItem("deckmate-live")?.includes("trained-2026-12-23"));
+  await expect.poll(() => stored(page)).toContain("trained-2026-12-23");
   await page.getByRole("link", { name: "Saved" }).click();
   await idea.locator("summary").first().click();
   await expect(page.getByRole("heading", { name: "With the newest model" })).toBeVisible();

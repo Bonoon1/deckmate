@@ -17,15 +17,18 @@ import { parseTag } from "@/lib/tag";
 
 function TagForm({
   intro = "Enter your player tag to see your cards and get decks you can play. You find it under your name in the game.",
+  locked,
   onDone,
 }: {
   intro?: string;
+  /** The tag of a player whose refresh needs the PIN again. */
+  locked?: string;
   /** Closes the form; without it there is no player to go back to. */
   onDone?: () => void;
 }) {
-  const [tag, setTag] = useState("");
+  const [tag, setTag] = useState(locked ?? "");
   const [pin, setPin] = useState("");
-  const [askPin, setAskPin] = useState(false);
+  const [askPin, setAskPin] = useState(!!locked);
   const [error, setError] = useState<LiveErrorCode | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -172,13 +175,15 @@ function Tally({ foresights }: { foresights: (Foresight | null)[] }) {
 }
 
 /** Fetches a live player again when asked, or when what is shown is old. */
-function Refresh({ tag, fetchedAt }: { tag: string; fetchedAt: string }) {
+function Refresh({ tag, fetchedAt, onLocked }: { tag: string; fetchedAt: string; onLocked: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<LiveErrorCode | null>(null);
   const run = async () => {
     setBusy(true);
-    setError(await lookUp(tag));
+    const problem = await lookUp(tag);
+    setError(problem);
     setBusy(false);
+    if (problem === "locked") onLocked();
   };
   useEffect(() => {
     if (!isStale(fetchedAt)) return;
@@ -205,7 +210,7 @@ function Profile() {
   const app = useApp();
   const { player, collection, engine, battles } = app;
   const [all, setAll] = useState(false);
-  const [changing, setChanging] = useState(false);
+  const [changing, setChanging] = useState<"player" | "pin" | null>(null);
   const cards = [...collection.values()].sort(
     (a, b) => b.level - a.level || engine.cardName(a.id).localeCompare(engine.cardName(b.id)),
   );
@@ -214,13 +219,18 @@ function Profile() {
   const tower = player.supportCards[0]?.name;
   return (
     <>
-      {app.fetchedAt && <Refresh key={player.tag} tag={player.tag} fetchedAt={app.fetchedAt} />}
+      {app.fetchedAt && <Refresh key={player.tag} tag={player.tag} fetchedAt={app.fetchedAt} onLocked={() => setChanging("pin")} />}
       {changing ? (
         <section className="own-tag">
-          <TagForm intro="Enter another player tag. It replaces the player you see now." onDone={() => setChanging(false)} />
+          <TagForm
+            key={changing}
+            intro={changing === "pin" ? "Live data is locked again on this device." : "Enter another player tag. It replaces the player you see now."}
+            locked={changing === "pin" ? player.tag : undefined}
+            onDone={() => setChanging(null)}
+          />
         </section>
       ) : (
-        <button className="button small change" type="button" onClick={() => setChanging(true)}>
+        <button className="button small change" type="button" onClick={() => setChanging("player")}>
           Change player
         </button>
       )}
@@ -284,22 +294,23 @@ function Profile() {
   );
 }
 
-export default function PlayerPage() {
-  const state = useAppState();
+function KnownPlayer() {
   const { player } = useApp();
-  const ready = !!state?.player;
   return (
     <Page
-      title={ready ? player.name : "Your player"}
+      title={player.name}
       action={
-        ready && (
-          <Link className="button primary" href="/decks">
-            Get decks for these cards
-          </Link>
-        )
+        <Link className="button primary" href="/decks">
+          Get decks for these cards
+        </Link>
       }
     >
-      {state && (ready ? <Profile /> : <TagForm />)}
+      <Profile />
     </Page>
   );
+}
+
+export default function PlayerPage() {
+  const state = useAppState();
+  return state?.player ? <KnownPlayer /> : <Page title="Your player">{state && <TagForm />}</Page>;
 }

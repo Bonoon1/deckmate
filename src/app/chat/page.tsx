@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { Block } from "@/chat/respond";
 import { DeckCard } from "@/components/DeckCard";
+import { Notices } from "@/components/Notices";
 import { NeedPlayer } from "@/components/Shell";
 import { basisOf } from "@/lib/app";
 import { askAi } from "@/lib/ask";
 import { inBackground } from "@/lib/useJob";
-import { changeSettings, EMPTY_CHAT, freshApp, getState, post, saveChat, saveIdea, update, useApp, useAppState, type Message } from "@/lib/store";
+import { changeSettings, EMPTY_CHAT, freshApp, getState, post, saveChat, saveIdea, update, useApp, useAppState, type AppState, type Message } from "@/lib/store";
 
 const STARTERS = ["Best decks for me", "Build something around Hog and Tesla", "I like to play defensive", "Clan War decks", "Which card should I upgrade first?"];
 const FOLLOW_UPS = ["Cheaper", "Better", "What is weak about it?", "Which swaps are there?", "Show the matchups", "What beats this deck?", "Why these cards?"];
@@ -60,7 +61,7 @@ function Blocks({ blocks }: { blocks: Block[] }) {
         {b.text}
       </p>
     ) : (
-      <DeckCard key={i} deck={b.deck} title={b.title} folded={b.folded} war={b.war} inChat />
+      <DeckCard key={i} deck={b.deck} title={b.title} folded={b.folded} war={b.war} heading="h2" inChat />
     ),
   );
 }
@@ -82,8 +83,7 @@ function promptBefore(messages: Message[], index: number): string | null {
   return before?.from === "me" ? before.text : null;
 }
 
-export default function ChatPage() {
-  const state = useAppState();
+function Conversation({ state }: { state: AppState }) {
   const app = useApp();
   const { ai, ask } = useAi();
   /** What the AI is doing now, or "" when it is not. */
@@ -93,7 +93,7 @@ export default function ChatPage() {
   const [note, setNote] = useState("");
   const start = useRef<HTMLLIElement>(null);
   useVisibleHeight();
-  const messages = state?.chat.messages ?? [];
+  const { messages } = state.chat;
   const total = messages.length;
   // Start reading at the newest question, or at the deck that was just added.
   const anchor = messages[total - 2]?.from === "me" ? total - 2 : total - 1;
@@ -111,10 +111,19 @@ export default function ChatPage() {
     const asked = getState().chat;
     const saved = getState().saved.decks.map((d) => d.deck);
     setStep(ai === null ? "Connecting…" : "Calculating…");
-    const { reply, note } = (ai ?? (await ask()))
-      ? await askAi(await freshApp(() => setStep("Getting your latest battles…")), clean, before, post, { onStep: setStep, work: inBackground, saved })
-      : { reply: await inBackground(app, { type: "respond", message: clean, context: before.context, saved }), note: "" };
+    const answer = async () =>
+      (ai ?? (await ask()))
+        ? askAi(await freshApp(() => setStep("Getting your latest battles…")), clean, before, post, { onStep: setStep, work: inBackground, saved })
+        : { reply: await inBackground(app, { type: "respond", message: clean, context: before.context, saved }), note: "" };
+    const result = await answer().catch(() => null);
     setStep("");
+    if (!result) {
+      // The question comes back, so nobody has to type it again.
+      if (getState().chat === asked) update(() => ({ chat: before }));
+      setText(clean);
+      return setNote("Something went wrong with this question. Try again, or ask it in another way.");
+    }
+    const { reply, note } = result;
     // Someone started a new chat, or opened another one, in the meantime.
     if (getState().chat !== asked) return;
     update(() => ({
@@ -124,21 +133,13 @@ export default function ChatPage() {
     setNote(note);
   };
 
-  if (state && !state.player)
-    return (
-      <main className="page">
-        <h1>Chat</h1>
-        <NeedPlayer reason="The chat builds decks from the cards a player owns." />
-      </main>
-    );
-
   const first = messages.find((m) => m.from === "me");
   return (
     <main className="chat">
       <div className="chat-bar">
         <h1>Chat</h1>
         <p>{ai === null ? "Connecting…" : ai ? "With Gemini AI" : "Simple chat: fixed rules, no AI"}</p>
-        {state && total > 0 && (
+        {total > 0 && (
           <div className="chat-tools">
             <button
               type="button"
@@ -163,8 +164,9 @@ export default function ChatPage() {
           </div>
         )}
       </div>
+      <Notices brief={total > 0} />
       <ol className="messages">
-        {state && total === 0 && (
+        {total === 0 && (
           <li className="from-app">
             <p className="bubble">
               Name cards or a play style, in English or Dutch. I will work out a deck, tell you what is weak about it, and look
@@ -198,7 +200,7 @@ export default function ChatPage() {
           {note}
         </p>
         <div className="chips">
-          {(state?.chat.context.deck ? FOLLOW_UPS : STARTERS).map((s) => (
+          {(state.chat.context.deck ? FOLLOW_UPS : STARTERS).map((s) => (
             <button key={s} type="button" className="chip" disabled={busy} onClick={() => void send(s)}>
               {s}
             </button>
@@ -227,6 +229,22 @@ export default function ChatPage() {
           </button>
         </form>
       </div>
+    </main>
+  );
+}
+
+export default function ChatPage() {
+  const state = useAppState();
+  if (state?.player) return <Conversation state={state} />;
+  return (
+    <main className="page">
+      <h1>Chat</h1>
+      {state && (
+        <>
+          <Notices />
+          <NeedPlayer reason="The chat builds decks from the cards a player owns." />
+        </>
+      )}
     </main>
   );
 }

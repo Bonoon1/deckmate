@@ -18,12 +18,18 @@ export interface LiveData {
   player: ApiPlayer;
   battles: ApiBattle[];
   cards: ApiCard[];
-  /** null until enough battles have been collected, or when they cannot be read. */
+  /** null until enough battles have been collected. From the server also null when it is not new, or cannot be read. */
   stats: StatsFile | null;
   /** The trained model, once one has passed its test. */
   model: ModelFile | null;
   /** What the last training run found. */
   training: TrainingReport | null;
+}
+
+/** What a device has already, so the server does not send it again: it is by far the largest part. */
+export interface Known {
+  stats?: string;
+  model?: string;
 }
 
 /** Every error has one clear text; raw API messages are never shown. */

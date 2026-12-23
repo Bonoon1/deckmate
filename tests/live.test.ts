@@ -237,6 +237,10 @@ describe("routes", () => {
     expect(live.battles).toHaveLength(sampleBattles.length);
     expect(live.stats).toEqual(stats());
     expect((await player.POST(post("/api/player", { tag: "hello" }, cookie))).status).toBe(400);
+    // What the device has already is not sent again; anything odd in the question changes nothing.
+    const again = async (known: unknown) => (await (await player.POST(post("/api/player", { tag: "2pylq", known }, cookie))).json()) as { stats: unknown };
+    expect((await again({ stats: stats().updatedAt })).stats).toBeNull();
+    for (const known of [{ stats: "older" }, { stats: 5 }, "x", null]) expect((await again(known)).stats).toEqual(stats());
   });
 
   it("passes on what went wrong, and works without collected battles", async () => {

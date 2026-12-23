@@ -11,11 +11,15 @@ export default defineConfig({
   fullyParallel: !ci,
   workers: ci ? 1 : 4,
   use: {
+    // A step that cannot be done fails soon, instead of using up the time of the whole test.
+    actionTimeout: 15_000,
     ...devices["iPhone 15"],
     // Chromium at iPhone size. Real Safari behaviour still needs a real iPhone.
     browserName: "chromium",
     channel: ci ? undefined : "chrome",
     baseURL: "http://localhost:3100",
+    // Tests replace answers of the server, which a service worker would hide. Only the offline tests allow it.
+    serviceWorkers: "block",
   },
   webServer: [
     // The app without keys, as anyone who copies the project gets it.

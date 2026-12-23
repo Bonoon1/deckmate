@@ -114,30 +114,34 @@ function Mode({ stats }: { stats: ModeStats }) {
   );
 }
 
-export default function MetaPage() {
-  const state = useAppState();
+function Collected() {
   const { stats } = useApp();
   const [mode, setMode] = useState<GameMode>("ranked");
+  if (!stats)
+    return <p>The collected battles could not be read, or there are none yet. Tap Refresh on the Player screen to try again.</p>;
+  return (
+    <>
+      <p>
+        These are counts of real battles, but only the ones this app collected: top players and their opponents, and clan
+        members at every height. They cover all heights together.
+      </p>
+      <Choice label="Game mode" value={mode} options={MODES} onChange={setMode} />
+      <Mode key={mode} stats={stats.modes[mode]} />
+      <p className="note">
+        Updated <When date={new Date(stats.updatedAt)} />.
+      </p>
+      <Link className="button wide" href="/model">
+        How good are the predictions?
+      </Link>
+    </>
+  );
+}
+
+export default function MetaPage() {
+  const state = useAppState();
   return (
     <Page title="Meta">
-      {!state ? null : !state.player ? (
-        <NeedPlayer reason="The collected battles open together with your player." />
-      ) : stats ? (
-        <>
-          <p>
-            These are counts of real battles, but only the ones this app collected: top players and their opponents, and
-            clan members at every height. They cover all heights together.
-          </p>
-          <Choice label="Game mode" value={mode} options={MODES} onChange={setMode} />
-          <Mode key={mode} stats={stats.modes[mode]} />
-          <p className="note">Updated <When date={new Date(stats.updatedAt)} />.</p>
-          <Link className="button wide" href="/model">
-            How good are the predictions?
-          </Link>
-        </>
-      ) : (
-        <p>No battles have been collected yet, so there is nothing real to show here.</p>
-      )}
+      {!state ? null : !state.player ? <NeedPlayer reason="The collected battles open together with your player." /> : <Collected />}
     </Page>
   );
 }

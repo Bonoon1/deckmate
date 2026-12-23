@@ -120,6 +120,7 @@ export function DeckCard({
   facts,
   folded = false,
   war = false,
+  heading: Heading = "h3",
   onCard,
 }: {
   deck: Deck;
@@ -134,6 +135,8 @@ export function DeckCard({
   folded?: boolean;
   /** For a Clan War, where the opponents do not depend on the chosen mode. */
   war?: boolean;
+  /** One level below the heading it stands under, so a screen reader can jump through the page. */
+  heading?: "h2" | "h3";
   /** On the Tools screen a tap on a card takes it out. */
   onCard?: (id: CardId) => void;
 }) {
@@ -218,7 +221,7 @@ export function DeckCard({
   return (
     <article className="deck">
       <header className="deck-head">
-        <h3>{title}</h3>
+        <Heading>{title}</Heading>
         {experimental && <span className="tag">Experimental</span>}
       </header>
       {experimental && app.predictions === "model" && (

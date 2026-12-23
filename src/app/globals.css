@@ -126,6 +126,11 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .note { color: var(--muted); font-size: 14.5px; }
 .note:empty { display: none; }
 .banner { padding: 12px 14px; border-radius: 6px; background: var(--sunken); border: 1px solid var(--line); }
+.notices { display: grid; gap: 8px; }
+.notices:empty { display: none; }
+.chat > .notices { margin: 10px 12px 0; padding: 8px 12px; font-size: 14.5px; line-height: 1.4; }
+@media (display-mode: standalone) { .browser-only { display: none; } }
+[data-keyboard] .notices { display: none; }
 .empty { display: grid; gap: 14px; }
 .loading { padding: 40px 0; text-align: center; color: var(--muted); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
@@ -156,6 +161,7 @@ input::placeholder { color: var(--muted); opacity: 1; }
 /* Deck */
 .deck { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); padding: 14px 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); }
 .deck-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.deck-head h2 { margin: 0; font-size: 21px; }
 .deck-facts { margin-top: -8px; color: var(--muted); font-size: 14.5px; }
 .deck-more { margin: 0 -12px -14px; border-top: 1px solid var(--line); }
 .deck-more summary { display: list-item; list-style-position: inside; padding-top: 13px; font-weight: 600; }

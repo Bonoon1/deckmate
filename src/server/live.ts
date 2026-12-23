@@ -1,4 +1,4 @@
-import { readBattles, readCards, readModel, readPlayer, readStats, readTraining, type LiveData, type LiveErrorCode } from "../lib/live.ts";
+import { readBattles, readCards, readModel, readPlayer, readStats, readTraining, type Known, type LiveData, type LiveErrorCode } from "../lib/live.ts";
 import { createClashClient, LiveError, type ClashClient } from "./clash.ts";
 import { geminiKey, geminiWorks } from "./gemini.ts";
 import { configuredPin } from "./pin.ts";
@@ -37,7 +37,7 @@ export const loadStats = collected("stats.json", readStats);
 const loadModel = collected("model.json", readModel);
 const loadTraining = collected("training.json", readTraining);
 
-export async function loadPlayer(tag: string): Promise<LiveData> {
+export async function loadPlayer(tag: string, known: Known = {}): Promise<LiveData> {
   const api = clash();
   const [rawPlayer, rawBattles, rawCards, stats, model, training] = await Promise.all([
     api.player(tag),
@@ -50,7 +50,15 @@ export async function loadPlayer(tag: string): Promise<LiveData> {
   const player = readPlayer(rawPlayer);
   const cards = readCards(rawCards);
   if (!player || !cards) throw new LiveError("unexpected");
-  return { fetchedAt: new Date().toISOString(), player, battles: readBattles(rawBattles), cards, stats, model, training };
+  return {
+    fetchedAt: new Date().toISOString(),
+    player,
+    battles: readBattles(rawBattles),
+    cards,
+    stats: known.stats && stats?.updatedAt === known.stats ? null : stats,
+    model: known.model && model?.version === known.model ? null : model,
+    training,
+  };
 }
 
 export interface Service {

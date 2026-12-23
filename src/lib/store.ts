@@ -4,8 +4,9 @@ import { useSyncExternalStore } from "react";
 import { EMPTY_CONTEXT, type Block, type ChatContext, type Idea } from "../chat/respond.ts";
 import { GAME_MODES, type Deck } from "../engine/index.ts";
 import { appFor, type App } from "./app.ts";
+import { forgetStored, readStored, writeStored } from "./device.ts";
 import { DEFAULT_SETTINGS, isDefault, readSettings, type Settings } from "./settings.ts";
-import { isErrorCode, readLive, type LiveData, type LiveErrorCode } from "./live.ts";
+import { isErrorCode, readLive, type Known, type LiveData, type LiveErrorCode } from "./live.ts";
 
 export type Message = { from: "me"; text: string } | { from: "app"; blocks: Block[] };
 export interface Chat {
@@ -53,8 +54,6 @@ export interface AppState {
 }
 
 const KEY = "deckmate";
-/** Kept apart, because it is large and can always be fetched again. */
-const LIVE_KEY = "deckmate-live";
 export const EMPTY_CHAT: Chat = { messages: [], context: EMPTY_CONTEXT };
 export const NO_CARDS: Deck = { cards: [], forms: {} };
 const EMPTY_TOOLS: Tools = { tab: "deck", deck: NO_CARDS, rivals: [] };
@@ -71,6 +70,9 @@ const EMPTY: AppState = {
 
 let state: AppState | null = null;
 let live: LiveData | null = null;
+/** Reading the player takes a moment; until then the screens show nothing. */
+let ready = false;
+let reading = false;
 let saveFailed = false;
 const listeners = new Set<() => void>();
 
@@ -130,10 +132,9 @@ function load(): AppState {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null");
     if (!isObject(raw) || raw.version !== 1) return EMPTY;
-    if (raw.player === "live") live = readLive(JSON.parse(localStorage.getItem(LIVE_KEY) ?? "null"));
     return {
       version: 1,
-      player: live ? "live" : null,
+      player: raw.player === "live" ? "live" : null,
       saved: readSaved(raw.saved) ?? EMPTY.saved,
       chat: isChat(raw.chat) ? raw.chat : EMPTY_CHAT,
       settings: readSettings(raw.settings),
@@ -155,7 +156,24 @@ export function update(change: (s: AppState) => Partial<AppState>) {
   } catch {
     saveFailed = true;
   }
-  listeners.forEach((l) => l());
+  tell();
+}
+const tell = () => listeners.forEach((l) => l());
+
+/** What the screens show: null until the player is read as well. */
+function shown(): AppState | null {
+  if (ready) return getState();
+  if (getState().player !== "live") ready = true;
+  else if (!reading) {
+    reading = true;
+    void readStored().then((stored) => {
+      live ??= readLive(stored);
+      if (!live) state = { ...getState(), player: null };
+      ready = true;
+      tell();
+    });
+  }
+  return ready ? getState() : null;
 }
 
 const subscribe = (listener: () => void) => {
@@ -164,8 +182,11 @@ const subscribe = (listener: () => void) => {
 };
 
 /** null while the page is still loading what is stored on the device. */
-export const useAppState = () => useSyncExternalStore<AppState | null>(subscribe, getState, () => null);
-/** The player on screen. Without one, screens ask for a tag and must not show this made-up stand-in. */
+export const useAppState = () => useSyncExternalStore<AppState | null>(subscribe, shown, () => null);
+/**
+ * The player on screen. Only for parts that show once there is one: without a player
+ * this works out a made-up stand-in, which takes time and must never be seen.
+ */
 export function useApp(): App {
   const state = useAppState();
   return appFor(state?.player === "live" ? live : null, state?.settings);
@@ -174,14 +195,25 @@ export const getLive = (): LiveData | null => (getState().player === "live" ? li
 
 export function showLive(data: LiveData) {
   live = data;
+  ready = true;
   update(() => ({ player: "live" }));
-  try {
-    localStorage.setItem(LIVE_KEY, JSON.stringify(data));
-  } catch {
+  void writeStored(data).then((stored) => {
+    if (stored) return;
     // The player still shows; after closing the app it has to be looked up again.
-    localStorage.removeItem(LIVE_KEY);
-  }
+    saveFailed = true;
+    tell();
+  });
 }
+
+/** Removes the player and all collected data, for when those make a screen fail. Saved items stay. */
+export async function forgetPlayer() {
+  await forgetStored();
+  live = null;
+  update(() => ({ player: null }));
+}
+
+/** Longer than the server itself may take, so this only ends a connection that is lost. */
+const PATIENCE_MS = { "/api/chat": 130_000, other: 40_000 };
 
 export async function post(path: string, body: unknown): Promise<{ data: unknown } | { error: LiveErrorCode }> {
   try {
@@ -189,26 +221,39 @@ export async function post(path: string, body: unknown): Promise<{ data: unknown
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(path === "/api/chat" ? PATIENCE_MS[path] : PATIENCE_MS.other),
     });
     const data: unknown = await response.json().catch(() => null);
     if (response.ok) return { data };
     const code = isObject(data) ? data.error : null;
     return { error: isErrorCode(code) ? code : "unavailable" };
-  } catch {
-    return { error: "offline" };
+  } catch (e) {
+    return { error: e instanceof DOMException && e.name === "TimeoutError" ? "timeout" : "offline" };
   }
 }
+
+/**
+ * The server leaves out what this device has already, and what it could not read just
+ * now. Either way the collected data that is here stays in use.
+ */
+export const withKept = (data: LiveData, before: LiveData | null): LiveData => ({
+  ...data,
+  stats: data.stats ?? before?.stats ?? null,
+  model: data.model ?? before?.model ?? null,
+  training: data.training ?? before?.training ?? null,
+});
 
 /** Fetches a player and shows it. Returns what went wrong, or null. */
 export async function lookUp(tag: string): Promise<LiveErrorCode | null> {
   const before = live;
-  const result = await post("/api/player", { tag });
+  const known: Known = { stats: before?.stats?.updatedAt, model: before?.model?.version };
+  const result = await post("/api/player", { tag, known });
   if ("error" in result) return result.error;
   const data = readLive(result.data);
   if (!data) return "unexpected";
   // Someone chose another player while this refresh was under way.
   if (live !== before) return null;
-  showLive(data);
+  showLive(withKept(data, before));
   return null;
 }
 /** After this long, a screen that needs recent battles fetches the player again. */
