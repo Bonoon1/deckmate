@@ -4,6 +4,15 @@ A free, phone-first web app that builds, rates and discusses decks for a well-kn
 
 > This material is unofficial and is not endorsed by Supercell. For more information see [Supercell's Fan Content Policy](https://supercell.com/en/fan-content-policy/).
 
+## How it works
+
+1. You enter a player tag. The app's own server asks the official game API for that player, through a public proxy, because a free host has no fixed IP address.
+2. Twice a day a GitHub workflow collects battles, trains a prediction model on them and tests it. The results are files in one GitHub release.
+3. Your phone gets the player, the collected figures and the model. From there on it works out every deck and every figure itself.
+4. Gemini is optional. It understands questions and explains; the app checks what it says and works out all figures.
+
+There is no database. What you save is on your device.
+
 ## Run it
 
 You need Node.js 22.18 or newer.
@@ -13,32 +22,38 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. No keys are needed.
+Open http://localhost:3000. Without keys the app opens, but it cannot look up a player.
 
-## Live data
+## Set it up
 
-Copy `.env.example` to `.env.local` and fill in the first two values. A key for Gemini is optional. Live data stays locked behind the PIN, because the address of a deployed app is public. `/api/health` shows for each service whether it is set up and works, and nothing else.
+1. **Game API.** Make a key at https://developer.clashroyale.com and allow the IP address `45.79.218.79`, which is the [RoyaleAPI proxy](https://docs.royaleapi.com/proxy.html). Check that address there first.
+2. **App.** Import the repository in Vercel and add the values from `.env.example` as environment variables. On your own computer, copy that file to `.env.local`. `APP_PIN` locks live data, because the address of the app is public. It needs at least 8 characters.
+3. **Collecting.** Add the secrets `CR_API_KEY` and `SEED_TAG` (a player tag) to the repository, under Settings, Secrets and variables, Actions. Then start **Collect battles** once by hand from the Actions tab.
+4. **Gemini, if you want it.** Make a key in Google AI Studio and add it as `GEMINI_API_KEY`. Read [Google's terms](https://aistudio.google.com/docs/terms) first: they set a minimum age of 18, and apps for users in the EU have to use the paid service. Do not open the AI to others on a free key.
+5. **iPhone.** Open the app in Safari, tap Share, then Add to Home Screen.
 
-The workflow **Collect battles** runs twice a day in GitHub Actions. It needs the secret `CR_API_KEY`, and `SEED_TAG` (a player tag) for Trophy Road battles. It reads the logs of top players, of players around the seed, and of clan members at every trophy height and Ranked league, at no more than 5 requests per second. The result is one release called `data` with the battles of the last 30 days and the stats made from them. Battles from 2v2 go to a file of their own and are not used yet. GitHub pauses scheduled workflows after 60 days without activity in the repository.
+`/api/health` shows for each service whether it is set up and works, and nothing else.
 
-### The prediction model
+## What it costs
+
+Nothing, within these limits:
+
+| Service | Free because | Limit to know |
+| --- | --- | --- |
+| Vercel Hobby | personal use, not commercial | in a private repository only commits of the owner are built |
+| GitHub Actions | the repository is public | a private one has a monthly number of free minutes |
+| Game API and proxy | free for everyone | the collector stays at 5 requests per second |
+| Gemini | free tier, without payment details | the best models answer about 20 times a day; after that the simple chat takes over |
+
+No service here has payment details, so none of them can send a bill.
+
+## The data and the model
+
+**Collect battles** reads the logs of top players, of players around the seed, and of clan members at every trophy height and Ranked league. It keeps the battles of the last 30 days and the stats made from them. Battles from 2v2 go to a file of their own and are not used yet.
 
 After collecting, the same workflow trains a model (`scripts/train/train.py`) and tests it on the newest days, which it never trains on. The model learns which cards win, which work together, which beat each other, and that decks full of unusual card pairs do worse. It gives a chance for deck A against deck B; both chances always add up to 100%.
 
-A model only goes live (`model.json` in the release) from 20,000 battles, and only when it beats guessing, the simple average of card win rates, and the model already in use. The one before it is kept as `model-previous.json`. `training.json` tells how the last run went. The app shows all of this under Meta, "How good are the predictions?". Until a model is live the app shows early estimates, labelled "Not enough data".
-
-## Commands
-
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | Start the app for development |
-| `npm run build` | Make a production build |
-| `npm run typecheck` | Check types |
-| `npm run lint` | Check code style |
-| `npm test` | Run the unit and chat tests |
-| `python -m unittest discover -s tests/python` | Test the collector and the trainer (first `pip install -r scripts/train/requirements.txt`) |
-| `npm run test:e2e` | Test the whole route in a phone-sized browser |
-| `npm run sample-data` | Regenerate the made-up data in `data/sample` |
+A model only goes live (`model.json` in the release) from 20,000 battles, and only when it beats guessing, the simple average of card win rates, and the model already in use. `training.json` tells how the last run went. The app shows all of this under Meta, "How good are the predictions?". Until a model is live the app shows early estimates, labelled "Not enough data".
 
 ## What works now
 
@@ -55,6 +70,8 @@ A model only goes live (`model.json` in the release) from 20,000 battles, and on
 - Use every tool from the chat as well: best decks, finishing a deck, swaps, matchups, counters, upgrades, Clan War, excluding cards and priorities
 - Talk about decks in English or Dutch, with fixed rules or with Gemini. Gemini sees all statistics and thinks of its own swaps; the app works out every figure and leaves out sentences with figures or cards it does not know
 - Save decks, ideas and chats on your device, with export and import. After a new model, a saved idea is worked out again when you open it
+- Open the app without a connection: decks, tools, the simple chat and everything you saved work with the data on the device
+- Read a warning when your cards, the collected battles or the model are old
 
 ## What it will not do
 
@@ -67,10 +84,46 @@ The official API does not provide this, so the app does not pretend to have it:
 - Win rates across all players: figures only cover collected battles
 - Setting the Evolution, Hero or Tower Troop through the deck link
 
+## When something is down
+
+| What fails | What still works |
+| --- | --- |
+| Your connection | Everything except looking up a player, refreshing and Gemini. Card pictures can be replaced by coloured flags |
+| Game API or proxy | The player you looked up last, with a warning once that data is a day old |
+| Gemini, or its free limit | The simple chat answers, with all the same tools |
+| Collecting or training | The last good stats and model, with a warning after 3 and 14 days |
+
 ## Privacy
 
-There are no accounts and there is no database. Everything you save stays in your browser.
+There are no accounts, no cookies for tracking and no analytics. Everything you save stays in your browser; Export on the Saved screen makes a copy. The only cookie remembers that this device knows the PIN.
 
-A player tag is sent to this app's own server, which passes it to the game API and does not store it. Collected battles hold no names or tags: players are replaced by a one-way code that changes every day.
+A player tag is sent to this app's own server, which passes it to the game API through the proxy and does not store it. Card pictures come straight from Supercell's server.
 
-With a Gemini key, your chat messages, card levels, decks and the decks of your last battles go to Google, without names or tags. The app asks Google not to store them. Gemini is optional and only works behind the PIN.
+Collected battles are public, as this repository is. They hold no names or tags: players are replaced by a one-way code that changes every day.
+
+With a Gemini key, your chat messages, card levels, decks and the decks of your last battles go to Google, without names or tags. The app asks Google not to store them. Under [Google's terms](https://aistudio.google.com/docs/terms), what you send on a free key may be used to improve its products and read by reviewers, except in the EEA, Switzerland and the United Kingdom, where the rules for paid use apply. So leave personal things out. Gemini only works behind the PIN.
+
+## Maintenance
+
+| When | What to do |
+| --- | --- |
+| The app warns that collected battles are old | Look at **Collect battles** in the Actions tab. GitHub pauses scheduled workflows after 60 days without activity in the repository; press Enable workflow, or start it by hand |
+| "The game's API refused our key" | Make a new key for the proxy address. Replace `CR_API_KEY` in Vercel (then redeploy) and in the repository secrets |
+| A new card comes out | It shows up by itself, but is not suggested until its role is in `data/card-roles.json` |
+| Deck rules or slots change | Change `src/config/deck-rules.ts`, which holds each rule with its source and date |
+| A new model does badly | Download `model-previous.json` from the release `data`, and upload it as `model.json` |
+| Gemini models disappear | Change the list in `src/server/gemini.ts`, or set `GEMINI_MODEL` |
+| You want everyone locked out | Change `APP_PIN` in Vercel and redeploy. Every device then asks for the new one |
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Start the app for development |
+| `npm run build` | Make a production build |
+| `npm run typecheck` | Check types |
+| `npm run lint` | Check code style |
+| `npm test` | Run the unit and chat tests |
+| `python -m unittest discover -s tests/python` | Test the collector and the trainer (first `pip install -r scripts/train/requirements.txt`) |
+| `npm run test:e2e` | Test the whole route in a phone-sized browser |
+| `npm run sample-data` | Regenerate the made-up data in `data/sample` |

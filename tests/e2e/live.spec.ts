@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { noSidewaysScroll, shot, tilesReadable, touchTargets } from "./checks";
+import { noSidewaysScroll, shot, stored, tilesReadable, touchTargets } from "./checks";
 
 test.use({ baseURL: "http://localhost:3101" });
 
@@ -130,7 +130,8 @@ for (const width of [375, 430])
     await expect(page.getByRole("heading", { name: "Unfinished Deck" }).first()).toBeVisible();
     await expect(page.getByText("This deck has 5 cards. A deck needs exactly 8.")).toBeVisible();
     await expect(page.getByLabel("Player tag")).toHaveCount(0);
-    expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("2PYLQ");
+    await expect.poll(() => stored(page)).toContain("2PYLL");
+    expect((await stored(page)) + (await page.evaluate(() => JSON.stringify(localStorage)))).not.toContain("2PYLQ");
   });
 
 test("a trained model is used everywhere, and says how good it is", async ({ page }) => {

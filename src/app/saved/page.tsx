@@ -22,6 +22,12 @@ function Item({ kind, id, name, children }: { kind: SavedKind; id: string; name:
   const [mode, setMode] = useState<"view" | "rename" | "delete">("view");
   const [draft, setDraft] = useState(name);
   const [open, setOpen] = useState(false);
+  /** After renaming, or keeping an item, the keyboard and the screen reader go on where they were. */
+  const [came, setCame] = useState<"rename" | "delete" | null>(null);
+  const back = () => {
+    setCame(mode === "view" ? null : mode);
+    setMode("view");
+  };
   return (
     <li className="saved-item">
       <details onToggle={(e) => setOpen(e.currentTarget.open)}>
@@ -35,7 +41,7 @@ function Item({ kind, id, name, children }: { kind: SavedKind; id: string; name:
           onSubmit={(e) => {
             e.preventDefault();
             if (draft.trim()) renameItem(kind, id, draft.trim());
-            setMode("view");
+            back();
           }}
         >
           <label className="visually-hidden" htmlFor={`name-${id}`}>
@@ -52,7 +58,7 @@ function Item({ kind, id, name, children }: { kind: SavedKind; id: string; name:
           <button className="button danger small" type="button" onClick={() => deleteItem(kind, id)}>
             Delete
           </button>
-          <button className="button small" type="button" onClick={() => setMode("view")}>
+          <button className="button small" type="button" autoFocus onClick={back}>
             Keep
           </button>
         </div>
@@ -61,6 +67,7 @@ function Item({ kind, id, name, children }: { kind: SavedKind; id: string; name:
           <button
             className="button small"
             type="button"
+            autoFocus={came === "rename"}
             onClick={() => {
               setDraft(name);
               setMode("rename");
@@ -68,7 +75,7 @@ function Item({ kind, id, name, children }: { kind: SavedKind; id: string; name:
           >
             Rename
           </button>
-          <button className="button small" type="button" onClick={() => setMode("delete")}>
+          <button className="button small" type="button" autoFocus={came === "delete"} onClick={() => setMode("delete")}>
             Delete
           </button>
         </div>
@@ -187,6 +194,10 @@ export default function SavedPage() {
       <section>
         <h2>Move to another device</h2>
         <p>Everything here is stored on this device only. Export makes a file you can import somewhere else.</p>
+        <p className="note browser-only">
+          Safari can delete the data of a website you have not opened for 7 days. Put Deckmate on your home screen to prevent
+          that: tap Share, then Add to Home Screen. The app there starts empty, so export first and import the file in the app.
+        </p>
         <div className="pair">
           <button className="button" type="button" onClick={async () => setNote(await exportFile())}>
             Export

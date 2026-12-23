@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
+import type { AxeResults } from "axe-core";
 
 export const shot = (page: Page, name: string, fullPage = true) => page.screenshot({ path: `screenshots/${name}.png`, fullPage });
 
@@ -30,4 +32,28 @@ export async function touchTargets(page: Page) {
     }),
   );
   expect(small).toEqual([]);
+}
+
+/** What this device keeps of the player and the collected data. */
+export const stored = (page: Page) =>
+  page.evaluate(async () => {
+    const kept = await (await caches.open("deckmate-data")).match("/live.json");
+    return kept ? kept.text() : "";
+  });
+
+const AXE = readFileSync("node_modules/axe-core/axe.min.js", "utf8");
+/** Finds problems for people who use a screen reader or need contrast, as far as a program can see them. */
+export async function accessible(page: Page, where: string) {
+  const found = await page.evaluate(async (source) => {
+    const scope = window as unknown as { axe?: { run: (options: object) => Promise<AxeResults> } };
+    if (!scope.axe) (0, eval)(source);
+    const { violations } = await scope.axe!.run({ runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"], rules: {
+      // A card tile is named "Add Baby Dragon, 4 elixir, level 15", which holds every word on it in a better order.
+      "label-content-name-mismatch": { enabled: false },
+      // This counts a button half under the fixed navigation as too small; touchTargets() asks for 44 px.
+      "target-size": { enabled: false },
+    } });
+    return violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length}x) ${v.nodes.slice(0, 2).map((n) => `${n.html.slice(0, 160)} ${n.any[0]?.message ?? ""}`).join(" | ")}`);
+  }, AXE);
+  expect.soft(found, where).toEqual([]);
 }

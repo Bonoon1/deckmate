@@ -233,7 +233,7 @@ function DeckTab({ tools: { deck } }: { tools: Tools }) {
       {left === 0 ? (
         <>
           <p className="note">Tap a card to take it out. Then pick another one, or let the app find it.</p>
-          <DeckCard key={cards.join()} deck={deck} title={deckName(app.engine, deck)} own onCard={takeOut} />
+          <DeckCard key={cards.join()} deck={deck} title={deckName(app.engine, deck)} own heading="h2" onCard={takeOut} />
           <section>
             <h2>Swaps</h2>
             <Swaps key={cards.join()} deck={deck} onSwap={(s) => show(s.built.deck)} />
@@ -244,7 +244,7 @@ function DeckTab({ tools: { deck } }: { tools: Tools }) {
         <>
           <article className="deck">
             <header className="deck-head">
-              <h3>{cards.length ? `${cards.length} of ${DECK_SIZE} cards` : "New deck"}</h3>
+              <h2 aria-live="polite">{cards.length ? `${cards.length} of ${DECK_SIZE} cards` : "New deck"}</h2>
               {cards.length > 0 && (
                 <button className="button small" type="button" onClick={() => show(NO_CARDS)}>
                   Clear

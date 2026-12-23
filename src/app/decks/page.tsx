@@ -44,7 +44,7 @@ const Working = ({ text }: { text: string }) => (
 
 function Decks({ decks, war }: { decks: readonly Suggestion[]; war?: boolean }) {
   const { engine } = useApp();
-  return decks.map((d) => <DeckCard key={d.deck.cards.join()} deck={d.deck} title={d.name ?? deckName(engine, d.deck)} experimental={d.experimental} war={war} />);
+  return decks.map((d) => <DeckCard key={d.deck.cards.join()} deck={d.deck} title={d.name ?? deckName(engine, d.deck)} experimental={d.experimental} war={war} heading="h2" />);
 }
 
 function ForYou() {

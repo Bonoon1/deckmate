@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useApp, useSaveFailed } from "@/lib/store";
+import { useEffect } from "react";
+import { useApp, useAppState } from "@/lib/store";
+import { Notices } from "./Notices";
+import { Optional } from "./Optional";
 
 const TABS = [
   { href: "/", label: "Player", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9c0-4 3.6-6 8-6s8 2 8 6" },
@@ -16,7 +19,6 @@ const TABS = [
 /** One label for the whole app: what is real here and what is not? */
 function DataLabel() {
   const app = useApp();
-  if (!app.live) return null;
   const enough = app.training && app.training.reason !== "not-enough-data";
   const [text, kind] =
     app.predictions === "model"
@@ -33,9 +35,20 @@ function DataLabel() {
   );
 }
 
+/** Keeps the app on the device, so it also opens without a connection. A new build brings a new version. */
+function useOfflineCopy() {
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production") return;
+    navigator.serviceWorker?.register(`/sw.js?v=${process.env.BUILD_VERSION}`).catch(() => {
+      // Everything works without it, as long as there is a connection.
+    });
+  }, []);
+}
+
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const saveFailed = useSaveFailed();
+  const hasPlayer = !!useAppState()?.player;
+  useOfflineCopy();
   return (
     <div className="shell">
       <header className="top">
@@ -43,13 +56,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <span className="brand-flag" aria-hidden />
           Deckmate
         </span>
-        <DataLabel />
+        <Optional key={path}>{hasPlayer && <DataLabel />}</Optional>
       </header>
-      {saveFailed && (
-        <p className="banner" role="alert">
-          Your browser could not store this. Free up space or turn off private browsing, then try again.
-        </p>
-      )}
       {children}
       <nav className="nav" aria-label="Main">
         {TABS.map((t) => (
@@ -67,7 +75,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
 function DataNote() {
   const app = useApp();
-  if (!app.live) return null;
   if (app.predictions !== "sample")
     return <p>Players and battles come from the official game API. Figures cover only the battles this app collected.</p>;
   return (
@@ -88,12 +95,14 @@ export function Page({
   /** The main button, fixed above the navigation. */
   action?: React.ReactNode;
 }) {
+  const hasPlayer = !!useAppState()?.player;
   return (
     <main className={action ? "page with-action" : "page"}>
       <h1>{title}</h1>
+      <Notices />
       {children}
       <footer className="legal">
-        <DataNote />
+        <Optional>{hasPlayer && <DataNote />}</Optional>
         <p>
           This material is unofficial and is not endorsed by Supercell. For more information see{" "}
           <a href="https://supercell.com/en/fan-content-policy/" target="_blank" rel="noreferrer">

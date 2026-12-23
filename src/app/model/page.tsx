@@ -201,9 +201,25 @@ function State() {
   );
 }
 
+function Limits() {
+  const { engine } = useApp();
+  return (
+    <section>
+      <h2>What it cannot know</h2>
+      <ul className="plain">
+        <li>How well you or your opponent plays. Every prediction assumes two equal players.</li>
+        <li>
+          Your card levels. Win rates assume equal levels on both sides.
+          {engine.model.levelWeight ? " Only the upgrade advice looks at them." : ""}
+        </li>
+        <li>Players at heights with few collected battles. The top is covered best.</li>
+      </ul>
+    </section>
+  );
+}
+
 export default function ModelPage() {
   const state = useAppState();
-  const app = useApp();
   return (
     <Page title="Predictions">
       {!state ? null : !state.player ? (
@@ -211,17 +227,7 @@ export default function ModelPage() {
       ) : (
         <>
           <State />
-          <section>
-            <h2>What it cannot know</h2>
-            <ul className="plain">
-              <li>How well you or your opponent plays. Every prediction assumes two equal players.</li>
-              <li>
-                Your card levels. Win rates assume equal levels on both sides.
-                {app.engine.model.levelWeight ? " Only the upgrade advice looks at them." : ""}
-              </li>
-              <li>Players at heights with few collected battles. The top is covered best.</li>
-            </ul>
-          </section>
+          <Limits />
         </>
       )}
     </Page>

@@ -32,8 +32,15 @@ function start(): Worker | null {
 }
 
 function run(app: App, job: Job): Promise<unknown> {
-  return new Promise((done) => {
-    const direct = () => setTimeout(() => done(runJob(app, job)));
+  return new Promise((done, fail) => {
+    const direct = () =>
+      setTimeout(() => {
+        try {
+          done(runJob(app, job));
+        } catch (e) {
+          fail(e);
+        }
+      });
     const to = start();
     if (!to) return direct();
     const id = next++;
@@ -49,19 +56,24 @@ export const inBackground: Work = (app, job) => run(app, job) as never;
 /** The same question about the same data always has the same answer, so one search is enough. */
 const answers = new WeakMap<App, Map<string, unknown>>();
 
-/** The answer to a job, or null while it is being worked out. Pass null when there is nothing to work out. */
+/** The answer to a job, or null while it is being worked out. Pass null when there is nothing to work out. A job that fails ends up on the error screen. */
 export function useJob<T extends JobType>(app: App, job: JobFor<T> | null): JobResult<T> | null {
   const [, refresh] = useState(0);
+  const [failed, setFailed] = useState<{ error: unknown } | null>(null);
+  if (failed) throw failed.error;
   const key = job && JSON.stringify(job);
   const known = key ? answers.get(app)?.get(key) : undefined;
   useEffect(() => {
     if (!key || answers.get(app)?.has(key)) return;
     let here = true;
-    void run(app, JSON.parse(key) as Job).then((result) => {
-      const mine = answers.get(app) ?? new Map<string, unknown>();
-      answers.set(app, mine.set(key, result));
-      if (here) refresh((n) => n + 1);
-    });
+    run(app, JSON.parse(key) as Job).then(
+      (result) => {
+        const mine = answers.get(app) ?? new Map<string, unknown>();
+        answers.set(app, mine.set(key, result));
+        if (here) refresh((n) => n + 1);
+      },
+      (error: unknown) => here && setFailed({ error }),
+    );
     return () => {
       here = false;
     };
