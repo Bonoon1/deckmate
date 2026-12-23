@@ -43,7 +43,7 @@ function figures(m: DeckMetrics, app: App): Figure[] {
     {
       label: "Win rate",
       value: `${m.winRate.toFixed(1)}%`,
-      explain: `Win rate at equal levels: the predicted average against ${field}, weighted by how often they are played. ${source}${sourceHere(app)} There is not enough data yet to include your card levels. Ranking score: ${m.score.toFixed(1)}, which is the win rate minus a penalty for uncertainty.`,
+      explain: `Win rate at equal levels: the predicted average against ${field}, weighted by how often they are played. ${source}${sourceHere(app)} It does not count your card levels${app.engine.model.levelWeight ? "; see Upgrades on the Decks screen for those" : ""}. Ranking score: ${m.score.toFixed(1)}, which is the win rate minus a penalty for uncertainty.`,
     },
     {
       label: "Data",

@@ -4,24 +4,30 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { DeckCard } from "@/components/DeckCard";
 import { Page } from "@/components/Shell";
+import type { Block } from "@/chat/respond";
+import { useJob } from "@/lib/useJob";
 import {
   deleteItem,
   exportSaved,
   importSaved,
   renameItem,
   update,
+  useApp,
   useAppState,
+  type SavedIdea,
   type SavedKind,
 } from "@/lib/store";
 
 function Item({ kind, id, name, children }: { kind: SavedKind; id: string; name: string; children: React.ReactNode }) {
   const [mode, setMode] = useState<"view" | "rename" | "delete">("view");
   const [draft, setDraft] = useState(name);
+  const [open, setOpen] = useState(false);
   return (
     <li className="saved-item">
-      <details>
+      <details onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>{name}</summary>
-        {children}
+        {/* Worked out only when it is opened, so a long list stays fast. */}
+        {open && children}
       </details>
       {mode === "rename" ? (
         <form
@@ -68,6 +74,41 @@ function Item({ kind, id, name, children }: { kind: SavedKind; id: string; name:
         </div>
       )}
     </li>
+  );
+}
+
+const Blocks = ({ blocks }: { blocks: readonly Block[] }) =>
+  blocks.map((b, i) =>
+    b.type === "text" ? (
+      <p key={i} className="pre">
+        {b.text}
+      </p>
+    ) : (
+      <DeckCard key={i} deck={b.deck} title={b.title} folded={b.folded} />
+    ),
+  );
+
+/** A saved answer, worked out again when a newer model is live. What was saved stays as it was. */
+function Idea({ idea: { prompt, blocks, basis } }: { idea: SavedIdea }) {
+  const app = useApp();
+  const older = app.predictions !== "sample" && basis?.model !== app.engine.model.version;
+  const renewed = useJob(app, older ? { type: "renew", idea: { prompt, blocks, ...(basis ? { basis } : {}) } } : null);
+  return (
+    <>
+      <p className="note">You asked: {prompt}</p>
+      {older && (
+        <>
+          <h3>With the newest model</h3>
+          <p className="note" role="status">
+            {renewed ? "The predictions are newer than this idea, so the app worked it out again." : "The predictions are newer than this idea. Working it out again…"}
+          </p>
+          {renewed && <Blocks blocks={renewed} />}
+          <h3>The answer you saved</h3>
+          <p className="note">Figures in this text are from that moment. Figures under a deck are always the newest.</p>
+        </>
+      )}
+      <Blocks blocks={blocks} />
+    </>
   );
 }
 
@@ -120,16 +161,7 @@ export default function SavedPage() {
       <Section title="Ideas" empty="No ideas yet. Tap Save idea under a chat answer.">
         {ideas.map((d) => (
           <Item key={d.id} kind="ideas" id={d.id} name={d.name}>
-            <p className="note">You asked: {d.prompt}</p>
-            {d.blocks.map((b, i) =>
-              b.type === "text" ? (
-                <p key={i} className="pre">
-                  {b.text}
-                </p>
-              ) : (
-                <DeckCard key={i} deck={b.deck} title={b.title} />
-              ),
-            )}
+            <Idea idea={d} />
           </Item>
         ))}
       </Section>

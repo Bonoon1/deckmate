@@ -4,11 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import type { Block } from "@/chat/respond";
 import { DeckCard } from "@/components/DeckCard";
 import { NeedPlayer } from "@/components/Shell";
+import { basisOf } from "@/lib/app";
 import { askAi } from "@/lib/ask";
-import { EMPTY_CHAT, freshApp, getState, post, saveChat, saveIdea, update, useApp, useAppState, type Message } from "@/lib/store";
+import { inBackground } from "@/lib/useJob";
+import { changeSettings, EMPTY_CHAT, freshApp, getState, post, saveChat, saveIdea, update, useApp, useAppState, type Message } from "@/lib/store";
 
-const STARTERS = ["Build something around Hog and Tesla", "I like to play defensive", "Fast deck without The Log"];
-const FOLLOW_UPS = ["Cheaper", "Better", "What is weak about it?", "Why these cards?"];
+const STARTERS = ["Best decks for me", "Build something around Hog and Tesla", "I like to play defensive", "Clan War decks", "Which card should I upgrade first?"];
+const FOLLOW_UPS = ["Cheaper", "Better", "What is weak about it?", "Which swaps are there?", "Show the matchups", "What beats this deck?", "Why these cards?"];
 
 /** Keeps the chat inside the part of the screen the keyboard leaves free. */
 function useVisibleHeight() {
@@ -58,17 +60,18 @@ function Blocks({ blocks }: { blocks: Block[] }) {
         {b.text}
       </p>
     ) : (
-      <DeckCard key={i} deck={b.deck} title={b.title} inChat />
+      <DeckCard key={i} deck={b.deck} title={b.title} folded={b.folded} inChat />
     ),
   );
 }
 
 function SaveIdea({ prompt, blocks }: { prompt: string; blocks: Block[] }) {
   const state = useAppState();
+  const app = useApp();
   const key = JSON.stringify(blocks);
   const saved = state?.saved.ideas.some((x) => JSON.stringify(x.blocks) === key);
   return (
-    <button type="button" className="button small" disabled={saved} onClick={() => saveIdea(prompt, blocks)}>
+    <button type="button" className="button small" disabled={saved} onClick={() => saveIdea({ prompt, blocks, basis: basisOf(app, blocks) })}>
       {saved ? "Idea saved" : "Save idea"}
     </button>
   );
@@ -106,16 +109,18 @@ export default function ChatPage() {
     const before = getState().chat;
     update(() => ({ chat: { ...before, messages: [...before.messages, { from: "me", text: clean }] } }));
     const asked = getState().chat;
-    if (ai === null) setStep("Connecting…");
+    const saved = getState().saved.decks.map((d) => d.deck);
+    setStep(ai === null ? "Connecting…" : "Calculating…");
     const { reply, note } = (ai ?? (await ask()))
-      ? await askAi(await freshApp(() => setStep("Getting your latest battles…")), clean, before, post, setStep)
-      : { reply: app.chat.respond(clean, before.context), note: "" };
+      ? await askAi(await freshApp(() => setStep("Getting your latest battles…")), clean, before, post, { onStep: setStep, work: inBackground, saved })
+      : { reply: await inBackground(app, { type: "respond", message: clean, context: before.context, saved }), note: "" };
     setStep("");
     // Someone started a new chat, or opened another one, in the meantime.
     if (getState().chat !== asked) return;
     update(() => ({
       chat: { messages: [...asked.messages, { from: "app", blocks: reply.blocks }], context: reply.context },
     }));
+    if (reply.settings) changeSettings(reply.settings);
     setNote(note);
   };
 
@@ -163,7 +168,8 @@ export default function ChatPage() {
           <li className="from-app">
             <p className="bubble">
               Name cards or a play style, in English or Dutch. I will work out a deck, tell you what is weak about it, and look
-              for a better version.
+              for a better version. You can also ask for your best decks, swaps, matchups, counter decks, upgrades and Clan War
+              decks, or send a deck link.
               {ai && " Your messages and the calculated decks go to Google Gemini, so leave out anything personal."}
             </p>
           </li>

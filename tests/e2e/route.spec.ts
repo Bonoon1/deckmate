@@ -137,7 +137,7 @@ for (const width of WIDTHS)
     await expect(page.getByText("Items imported: 1.")).toBeVisible();
     await page.locator('input[type="file"]').setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from("{}") });
     await expect(page.getByText("This is not a Deckmate export file.")).toBeVisible();
-    await page.locator(".saved-item", { hasText: "messages" }).locator("summary").click();
+    await page.locator("section", { has: page.getByRole("heading", { name: "Chats" }) }).locator("summary").click();
     await page.getByRole("button", { name: "Open chat" }).click();
     await expect(page.locator(".from-me").first()).toContainText("Hog and Tesla");
     expect(errors).toEqual([]);

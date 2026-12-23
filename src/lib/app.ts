@@ -1,4 +1,4 @@
-import { createRuleChat } from "../chat/respond.ts";
+import { createRuleChat, type Block, type Idea } from "../chat/respond.ts";
 import {
   autoName,
   baselineModel,
@@ -135,7 +135,12 @@ function build(live: LiveData | null, settings: Settings): App {
   const collection = buildCollection(player.cards);
   // Ranked opens every slot, and so does the stand-in; on Trophy Road it depends on the arena.
   const slots = openSlots(live && mode === "ladder" ? arenaNumber(player.arena.rawName) : undefined);
-  const search = createSearch(engine, { collection, slots, excluded: settings.excluded, priorities: settings.priorities });
+  const mine = { collection, excluded: settings.excluded, priorities: settings.priorities };
+  const search = createSearch(engine, { ...mine, slots });
+  // Clan War follows the arena, also for someone who plays Ranked.
+  const warSlots = openSlots(live ? arenaNumber(player.arena.rawName) : undefined);
+  if (warSlots.length < slots.length) search.war = createSearch(engine, { ...mine, slots: warSlots }).war;
+  const ready = currentDeck({ player, slots, battles });
   return {
     live: !!live,
     source: live,
@@ -154,7 +159,7 @@ function build(live: LiveData | null, settings: Settings): App {
     collection,
     slots,
     search,
-    chat: createRuleChat(engine, search),
+    chat: createRuleChat(engine, search, { ready, collection, slots, settings }),
   };
 }
 
@@ -178,6 +183,20 @@ export function currentDeck({ player, slots, battles }: Pick<App, "player" | "sl
   for (const [id, form] of Object.entries(played ? playedDeck(played.team[0]!.cards).forms : {})) if (forms[id]) forms[id] = form;
   return { cards: cards.map((c) => c.id), forms };
 }
+
+/** The decks upgrades are for: the one in the game, and what the player saved here. */
+export function myDecks(app: App, saved: readonly { name: string; deck: Deck }[]): { name: string; deck: Deck }[] {
+  const all = [{ name: "Your current deck", deck: currentDeck(app) }, ...saved];
+  const key = (deck: Deck) => deck.cards.toSorted((a, b) => a - b).join();
+  return all.filter(({ deck }, i) => deck.cards.length === DECK_SIZE && all.findIndex((d) => key(d.deck) === key(deck)) === i);
+}
+
+/** What the model says about the decks of an answer now, to compare with after a new model. */
+export const basisOf = ({ engine, mode, collection }: App, blocks: readonly Block[]): Idea["basis"] => ({
+  model: engine.model.version,
+  mode,
+  wins: blocks.flatMap((b) => (b.type === "deck" ? [engine.metrics(b.deck, collection).winRate] : [])),
+});
 
 /** A deck from a battle, exactly as it was played. Here the game sends the form in play. */
 export function playedDeck(cards: readonly ApiPlayerCard[]): Deck {

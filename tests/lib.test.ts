@@ -31,6 +31,18 @@ describe("saving", () => {
     expect(JSON.parse(memory.get("deckmate")!).saved.decks).toHaveLength(1);
   });
 
+  it("keeps what a saved idea was based on, and drops a damaged basis", () => {
+    const blocks = [{ type: "deck" as const, title: "Your idea", deck, folded: true }];
+    store.saveIdea({ prompt: "hog", blocks, basis: { model: "trained-1", mode: "ranked", wins: [55.5] } });
+    store.saveIdea({ prompt: "old", blocks });
+    const file = store.exportSaved();
+    store.update(() => ({ saved: { decks: [], ideas: [], chats: [] } }));
+    expect(store.importSaved(file)).toEqual({ added: 2, settings: false });
+    expect(store.getState().saved.ideas.map((i) => i.basis)).toEqual([undefined, { model: "trained-1", mode: "ranked", wins: [55.5] }]);
+    const broken = store.readSaved(JSON.parse(file.replace("[\n            55.5\n          ]", '["high"]')).saved)!;
+    expect(broken.ideas.map((i) => i.basis)).toEqual([undefined, undefined]);
+  });
+
   it("takes preferences along, but never over those already set here", () => {
     store.changeSettings({ mode: "ladder", excluded: [26000000], priorities: { f2p: "high" } });
     const file = store.exportSaved();

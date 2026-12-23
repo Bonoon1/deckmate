@@ -2,7 +2,7 @@
 
 import { NeedPlayer, Page } from "@/components/Shell";
 import { When } from "@/components/When";
-import { rangeName, type Evaluation, type TrainingReport } from "@/engine";
+import { rangeName, type Evaluation, type LevelCheck, type TrainingReport } from "@/engine";
 import { percent, whole } from "@/lib/format";
 import { useApp, useAppState } from "@/lib/store";
 
@@ -74,6 +74,7 @@ function Results({ evaluation: e }: { evaluation: Evaluation }) {
           <p className="note">A height that is missing here had too few test battles to say anything.</p>
         </section>
       )}
+      {e.levels && <Levels check={e.levels} />}
       <section>
         <h2>Do the chances come true?</h2>
         <p className="note">When the model gives the favourite this chance, how often does that deck really win?</p>
@@ -97,6 +98,52 @@ function Results({ evaluation: e }: { evaluation: Evaluation }) {
         </table>
       </section>
     </>
+  );
+}
+
+/** How often the deck wins that is this much ahead, for two decks that are otherwise equal. */
+const ahead = (weight: number) => 1 / (1 + Math.exp(-weight));
+
+function Levels({ check }: { check: LevelCheck }) {
+  const { reliable, games, needed, trained, trainedError, tested, testedError } = check;
+  const row = (name: string, weight: number | null, error: number | null) =>
+    weight === null || error === null ? null : (
+      <tr key={name}>
+        <th scope="row">{name}</th>
+        <td>{share(ahead(weight))}</td>
+        <td>
+          {share(ahead(weight - 2 * error))} to {share(ahead(weight + 2 * error))}
+        </td>
+      </tr>
+    );
+  return (
+    <section>
+      <h2>What a card level is worth</h2>
+      <p>
+        {reliable
+          ? "The battles show clearly that higher levels win more, and newer battles agree. That is why the app gives upgrade advice."
+          : games < needed
+            ? `Only ${whole(games)} test battles had a clear level difference, and ${whole(needed)} are needed. Until then the app gives no upgrade advice.`
+            : "The battles do not show clearly enough what a level is worth, so the app gives no upgrade advice."}
+      </p>
+      <table className="card-table">
+        <thead>
+          <tr>
+            <th scope="col">One level ahead on all 8 cards</th>
+            <th scope="col">Wins</th>
+            <th scope="col">Likely between</th>
+          </tr>
+        </thead>
+        <tbody>
+          {row("Learned from training battles", trained, trainedError)}
+          {row("In newer battles", tested, testedError)}
+        </tbody>
+      </table>
+      <p className="note">
+        A rough guide: the game looks for opponents with equal trophies, so a player with lower cards is often the better one.
+        Every card counts the same, because there are too few battles to tell cards apart.
+      </p>
+    </section>
   );
 }
 
@@ -156,6 +203,7 @@ function State() {
 
 export default function ModelPage() {
   const state = useAppState();
+  const app = useApp();
   return (
     <Page title="Predictions">
       {!state ? null : !state.player ? (
@@ -167,7 +215,10 @@ export default function ModelPage() {
             <h2>What it cannot know</h2>
             <ul className="plain">
               <li>How well you or your opponent plays. Every prediction assumes two equal players.</li>
-              <li>Your card levels. Too few collected battles have a real level difference, so all cards count as equal.</li>
+              <li>
+                Your card levels. Win rates assume equal levels on both sides.
+                {app.engine.model.levelWeight ? " Only the upgrade advice looks at them." : ""}
+              </li>
               <li>Players at heights with few collected battles. The top is covered best.</li>
             </ul>
           </section>

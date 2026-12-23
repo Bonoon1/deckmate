@@ -177,7 +177,7 @@ const isLevelCheck = (x: unknown) =>
   isObject(x) &&
   typeof x.reliable === "boolean" &&
   [x.games, x.needed, x.trained, x.tested].every(isNumber) &&
-  (x.testedError === null || isNumber(x.testedError));
+  [x.trainedError, x.testedError].every((e) => e === null || isNumber(e));
 const isEvaluation = (x: unknown): x is Evaluation => {
   if (!isObject(x) || !isObject(x.modes)) return false;
   const { modes } = x;

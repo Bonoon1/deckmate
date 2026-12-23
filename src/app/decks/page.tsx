@@ -1,13 +1,22 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
+import { TEXT } from "@/chat/text";
+import { Choice } from "@/components/Choice";
 import { DeckCard } from "@/components/DeckCard";
 import { HeightPicker } from "@/components/HeightPicker";
 import { NeedPlayer, Page } from "@/components/Shell";
-import { deckName } from "@/lib/app";
+import { MAX_GAME_LEVEL, type Suggestion } from "@/engine";
+import { deckName, myDecks } from "@/lib/app";
+import { whole } from "@/lib/format";
 import type { Settings } from "@/lib/settings";
-import { changeTools, useApp, useAppState } from "@/lib/store";
+import { changeTools, update, useApp, useAppState, type DeckTab } from "@/lib/store";
 import { useJob } from "@/lib/useJob";
+
+const TABS: [DeckTab, string][] = [["you", "For you"], ["war", "Clan War"], ["upgrades", "Upgrades"]];
+const TITLES: Record<DeckTab, string> = { you: "Decks for you", war: "Clan War decks", upgrades: "Best upgrades" };
+const t = TEXT.en;
 
 function chosen({ excluded, priorities }: Settings): string {
   const wishes = Object.values(priorities).filter((p) => p !== "none").length;
@@ -18,45 +27,169 @@ function chosen({ excluded, priorities }: Settings): string {
   return parts.length ? `Preferences: ${parts.join(", ")}` : "Exclude cards or set priorities";
 }
 
-export default function DecksPage() {
-  const state = useAppState();
-  const app = useApp();
-  const ready = !!state?.player;
-  const result = useJob<"recommend">(app, ready ? { type: "recommend" } : null);
+function Preferences() {
+  const { settings } = useApp();
   return (
-    <Page title="Decks for you">
-      {state && !ready && <NeedPlayer reason="Decks are built from the cards a player owns." />}
-      {ready && (
+    <>
+      <HeightPicker />
+      <Link className="button" href="/tools" onClick={() => changeTools({ tab: "preferences" })}>
+        {chosen(settings)}
+      </Link>
+    </>
+  );
+}
+
+const Working = ({ text }: { text: string }) => (
+  <p className="loading" role="status">
+    {text}
+  </p>
+);
+
+function Decks({ decks }: { decks: readonly Suggestion[] }) {
+  const { engine } = useApp();
+  return decks.map((d) => <DeckCard key={d.deck.cards.join()} deck={d.deck} title={d.name ?? deckName(engine, d.deck)} experimental={d.experimental} />);
+}
+
+function ForYou() {
+  const result = useJob<"recommend">(useApp(), { type: "recommend" });
+  return (
+    <>
+      <Preferences />
+      {!result ? (
+        <Working text="Comparing decks from your cards…" />
+      ) : (
         <>
-          <HeightPicker />
-          <Link className="button" href="/tools" onClick={() => changeTools({ tab: "preferences" })}>
-            {chosen(app.settings)}
-          </Link>
-        </>
-      )}
-      {ready && !result && (
-        <p className="loading" role="status">
-          Comparing decks from your cards…
-        </p>
-      )}
-      {ready && result && (
-        <>
-          <p>
-            Known decks come first. Decks marked Experimental were put together by the app, so their figures are less sure.
-          </p>
-          {result.decks.map((d) => (
-            <DeckCard
-              key={d.deck.cards.join()}
-              deck={d.deck}
-              title={d.name ?? deckName(app.engine, d.deck)}
-              experimental={d.experimental}
-            />
-          ))}
+          <p>Known decks come first. Decks marked Experimental were put together by the app, so their figures are less sure.</p>
+          <Decks decks={result.decks} />
           {result.notes.map((n) => (
             <p key={n} className="banner">
               {n}
             </p>
           ))}
+        </>
+      )}
+    </>
+  );
+}
+
+function War() {
+  const result = useJob<"war">(useApp(), { type: "war" });
+  return (
+    <>
+      <Preferences />
+      {!result ? (
+        <Working text="Building four decks from your cards…" />
+      ) : "short" in result ? (
+        <div className="banner">
+          <p>{t.warShort}</p>
+          <ul className="plain">
+            {result.short.map((s) => (
+              <li key={s.need}>{t.shortage(s)}</li>
+            ))}
+          </ul>
+          {result.withoutExcluded && <p>{t.warExcluded}</p>}
+        </div>
+      ) : (
+        <>
+          <p>
+            Four decks without a shared card, chosen to be as strong as possible together. A Clan War uses your own card
+            levels, so cards that are far behind are only used when there is nothing better.
+          </p>
+          <p className="note">
+            No Clan War battles are collected. The figures are against the same decks as under For you.
+          </p>
+          <Decks decks={result.decks} />
+        </>
+      )}
+    </>
+  );
+}
+
+/** Why the app does not say what to upgrade. */
+function noAdvice({ predictions, training, engine }: ReturnType<typeof useApp>): string {
+  if (predictions !== "model") return "There is no tested model in use yet, so the app cannot tell what a level is worth.";
+  const levels = training?.evaluation?.levels ?? engine.model.evaluation?.levels;
+  if (!levels) return "The model in use was made before the app started to check what a level is worth. The next training run looks at that.";
+  if (levels.reliable) return "The newest check of card levels went well, but the model it belongs to is not in use yet.";
+  return levels.games < levels.needed
+    ? `Only ${whole(levels.games)} of the newest battles had a real level difference, and at least ${whole(levels.needed)} are needed to check it.`
+    : "The newest battles did not confirm what the model learned about card levels.";
+}
+
+const FIRST = 6;
+function Upgrades() {
+  const app = useApp();
+  const state = useAppState();
+  const [all, setAll] = useState(false);
+  const decks = myDecks(app, state?.saved.decks ?? []);
+  const found = app.search.upgrades(decks.map((d) => d.deck));
+  if (!found)
+    return (
+      <>
+        <p className="banner">
+          No upgrade advice yet. {noAdvice(app)} Until then any advice would be a guess.
+        </p>
+        <Link className="button" href="/model">
+          How good are the predictions?
+        </Link>
+      </>
+    );
+  if (!decks.length) return <p className="banner">{t.noOwnDeck}</p>;
+  const shown = all ? found : found.slice(0, FIRST);
+  return (
+    <>
+      <p>
+        What one level more on one card adds to the win rate, on average over {decks.length === 1 ? "this deck" : `these ${decks.length} decks`}:{" "}
+        {decks.map((d) => d.name).join(", ")}.{decks.length === 1 && " Save more decks to count them as well."}
+      </p>
+      {found.length ? (
+        <section>
+          <ul className="swaps upgrades">
+            {shown.map((u) => (
+              <li key={u.card}>
+                <span>
+                  {app.engine.cardName(u.card)}
+                  <small>
+                    Level {u.level} → {u.level + 1}
+                    {decks.length > 1 && `, in ${u.each.filter(Boolean).length} of ${decks.length} decks`}
+                  </small>
+                </span>
+                <strong className="win">+{u.mean.toFixed(1)}</strong>
+              </li>
+            ))}
+          </ul>
+          {found.length > FIRST && (
+            <button className="button wide" type="button" aria-expanded={all} onClick={() => setAll(!all)}>
+              {all ? "Show fewer cards" : `Show all ${found.length} cards`}
+            </button>
+          )}
+        </section>
+      ) : (
+        <p className="banner">Every card in these decks is at level {MAX_GAME_LEVEL}, the highest there is.</p>
+      )}
+      <section>
+        <h2>How sure is this?</h2>
+        <ul className="plain">
+          <li>The model gives a level the same worth on every card. So a card that more of your decks use helps more, and between equals the lowest level comes first, because that upgrade usually costs least.</li>
+          <li>The points come from battles between players with different levels. Those players can differ in skill as well, so see them as a rough guide.</li>
+          <li>The win rate on a deck does not count your levels. It is always at equal levels.</li>
+        </ul>
+      </section>
+    </>
+  );
+}
+
+export default function DecksPage() {
+  const state = useAppState();
+  const tab = state?.decks ?? "you";
+  return (
+    <Page title={TITLES[tab]}>
+      {!state ? null : !state.player ? (
+        <NeedPlayer reason="Decks are built from the cards a player owns." />
+      ) : (
+        <>
+          <Choice label="Decks" value={tab} options={TABS} onChange={(decks) => update(() => ({ decks }))} />
+          {tab === "you" ? <ForYou /> : tab === "war" ? <War /> : <Upgrades />}
         </>
       )}
     </Page>

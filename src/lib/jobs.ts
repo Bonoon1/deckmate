@@ -1,3 +1,5 @@
+import type { ParsedMessage } from "../chat/parse.ts";
+import type { Block, ChatContext, Idea, Reply } from "../chat/respond.ts";
 import type { CardId, Deck, Search } from "../engine/index.ts";
 import type { App } from "./app.ts";
 
@@ -6,9 +8,17 @@ export type Job =
   | { type: "recommend" }
   | { type: "finish"; cards: readonly CardId[] }
   | { type: "swaps"; deck: Deck }
-  | { type: "counter"; rivals: readonly Deck[] };
+  | { type: "counter"; rivals: readonly Deck[] }
+  | { type: "war" }
+  /** The chat: with its own understanding of a message, or with that of the AI. `saved` are the decks the player kept. */
+  | { type: "respond"; message: string; context: ChatContext; saved: readonly Deck[] }
+  | { type: "answer"; parsed: ParsedMessage; context: ChatContext; saved: readonly Deck[] }
+  | { type: "renew"; idea: Idea };
 export type JobType = Job["type"];
-export type JobResult<T extends JobType> = ReturnType<Search[T]>;
+export type JobResult<T extends JobType> = T extends keyof Search ? ReturnType<Search[T]> : T extends "renew" ? Block[] : Reply;
+export type JobFor<T extends JobType> = Extract<Job, { type: T }>;
+/** Works out a job somewhere. */
+export type Work = <T extends JobType>(app: App, job: JobFor<T>) => Promise<JobResult<T>>;
 
 export function runJob(app: App, job: Job): JobResult<JobType> {
   switch (job.type) {
@@ -20,5 +30,15 @@ export function runJob(app: App, job: Job): JobResult<JobType> {
       return app.search.swaps(job.deck);
     case "counter":
       return app.search.counter(job.rivals);
+    case "war":
+      return app.search.war();
+    case "respond":
+      return app.chat.respond(job.message, job.context, job.saved);
+    case "answer":
+      return app.chat.answer(job.parsed, job.context, job.saved);
+    case "renew":
+      return app.chat.renew(job.idea, app.mode);
   }
 }
+/** Works it out right here. */
+export const here: Work = async (app, job) => runJob(app, job) as never;

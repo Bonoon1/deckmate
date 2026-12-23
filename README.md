@@ -50,8 +50,11 @@ A model only goes live (`model.json` in the release) from 20,000 battles, and on
 - Every deck is scored against what is played at your own height: your trophies, or your league and rating in Ranked. Where too little was collected, the app uses the nearest heights and says so
 - Tools for one deck: load it from a link, let the app finish it from 1 to 7 cards, see the best swap for each card, and compare it with up to 6 other decks or find counters to them
 - Leave out cards you never want, and set priorities for elixir, cycle, consistency, confidence, balance and F2P
+- Get four Clan War decks without a shared card, or read exactly what your collection is missing for that
+- See which card to upgrade first for your current and saved decks. Only when the collected battles show clearly what a level is worth; otherwise the app says that it cannot tell
+- Use every tool from the chat as well: best decks, finishing a deck, swaps, matchups, counters, upgrades, Clan War, excluding cards and priorities
 - Talk about decks in English or Dutch, with fixed rules or with Gemini. Gemini sees all statistics and thinks of its own swaps; the app works out every figure and leaves out sentences with figures or cards it does not know
-- Save decks, ideas and chats on your device, with export and import
+- Save decks, ideas and chats on your device, with export and import. After a new model, a saved idea is worked out again when you open it
 
 ## What it will not do
 

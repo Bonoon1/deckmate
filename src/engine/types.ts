@@ -125,9 +125,11 @@ export interface LevelCheck {
   /** Test battles with a real level difference, and how many are needed at least. */
   games: number;
   needed: number;
+  /** What one level more on all 8 cards adds in log-odds, by the training battles and by the test battles. */
   trained: number;
   tested: number;
-  /** The standard error of `tested`; null when no test battle had a level difference. */
+  /** Their standard errors; null when no battle had a level difference. */
+  trainedError: number | null;
   testedError: number | null;
 }
 interface PartResult {

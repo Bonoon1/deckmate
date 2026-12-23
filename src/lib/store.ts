@@ -1,8 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { EMPTY_CONTEXT, type Block, type ChatContext } from "../chat/respond.ts";
-import type { Deck } from "../engine/index.ts";
+import { EMPTY_CONTEXT, type Block, type ChatContext, type Idea } from "../chat/respond.ts";
+import { GAME_MODES, type Deck } from "../engine/index.ts";
 import { appFor, type App } from "./app.ts";
 import { DEFAULT_SETTINGS, isDefault, readSettings, type Settings } from "./settings.ts";
 import { isErrorCode, readLive, type LiveData, type LiveErrorCode } from "./live.ts";
@@ -19,7 +19,7 @@ interface Item {
   savedAt: string;
 }
 export type SavedDeck = Item & { deck: Deck; experimental: boolean };
-export type SavedIdea = Item & { prompt: string; blocks: Block[] };
+export type SavedIdea = Item & Idea;
 export type SavedChat = Item & { chat: Chat };
 export interface Saved {
   decks: SavedDeck[];
@@ -38,6 +38,9 @@ export interface Tools {
   rivals: Deck[];
 }
 
+export const DECK_TABS = ["you", "war", "upgrades"] as const;
+export type DeckTab = (typeof DECK_TABS)[number];
+
 export interface AppState {
   version: 1;
   player: "live" | null;
@@ -45,6 +48,8 @@ export interface AppState {
   chat: Chat;
   settings: Settings;
   tools: Tools;
+  /** What the Decks screen shows. */
+  decks: DeckTab;
 }
 
 const KEY = "deckmate";
@@ -57,6 +62,7 @@ export const MAX_RIVALS = 6;
 const EMPTY: AppState = {
   settings: DEFAULT_SETTINGS,
   tools: EMPTY_TOOLS,
+  decks: "you",
   version: 1,
   player: null,
   saved: { decks: [], ideas: [], chats: [] },
@@ -82,7 +88,7 @@ const isBlocks = (x: unknown): x is Block[] =>
     (b) =>
       isObject(b) &&
       ((b.type === "text" && typeof b.text === "string") ||
-        (b.type === "deck" && typeof b.title === "string" && isDeck(b.deck))),
+        (b.type === "deck" && typeof b.title === "string" && isDeck(b.deck) && ["undefined", "boolean"].includes(typeof b.folded))),
   );
 const isChat = (x: unknown): x is Chat =>
   isObject(x) &&
@@ -98,12 +104,15 @@ const isChat = (x: unknown): x is Chat =>
 const isItem = (x: unknown): x is Record<string, unknown> & Item =>
   isObject(x) && typeof x.id === "string" && typeof x.name === "string" && typeof x.savedAt === "string";
 
+const isBasis = (x: unknown): x is NonNullable<Idea["basis"]> =>
+  isObject(x) && typeof x.model === "string" && GAME_MODES.some((m) => m === x.mode) && Array.isArray(x.wins) && x.wins.every((n) => Number.isFinite(n));
+
 /** Keeps only well-formed items, so a damaged file can never break the app. */
 export function readSaved(x: unknown): Saved | null {
   if (!isObject(x) || !Array.isArray(x.decks) || !Array.isArray(x.ideas) || !Array.isArray(x.chats)) return null;
   return {
     decks: x.decks.filter((d) => isItem(d) && isDeck(d.deck) && typeof d.experimental === "boolean"),
-    ideas: x.ideas.filter((d) => isItem(d) && typeof d.prompt === "string" && isBlocks(d.blocks)),
+    ideas: x.ideas.filter((d) => isItem(d) && typeof d.prompt === "string" && isBlocks(d.blocks)).map(({ basis, ...d }) => (isBasis(basis) ? { ...d, basis } : d)),
     chats: x.chats.filter((d) => isItem(d) && isChat(d.chat)),
   };
 }
@@ -129,6 +138,7 @@ function load(): AppState {
       chat: isChat(raw.chat) ? raw.chat : EMPTY_CHAT,
       settings: readSettings(raw.settings),
       tools: readTools(raw.tools),
+      decks: DECK_TABS.find((t) => t === raw.decks) ?? "you",
     };
   } catch {
     return EMPTY;
@@ -236,9 +246,9 @@ export const saveDeck = (name: string, deck: Deck, experimental: boolean) =>
   update((s) => ({
     saved: { ...s.saved, decks: [{ ...newItem(name), deck, experimental }, ...s.saved.decks] },
   }));
-export const saveIdea = (prompt: string, blocks: Block[]) =>
+export const saveIdea = ({ prompt, ...rest }: Idea) =>
   update((s) => ({
-    saved: { ...s.saved, ideas: [{ ...newItem(prompt), prompt, blocks }, ...s.saved.ideas] },
+    saved: { ...s.saved, ideas: [{ ...newItem(prompt), prompt, ...rest }, ...s.saved.ideas] },
   }));
 export const saveChat = (name: string, chat: Chat) =>
   update((s) => ({ saved: { ...s.saved, chats: [{ ...newItem(name), chat }, ...s.saved.chats] } }));
