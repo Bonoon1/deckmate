@@ -4,11 +4,10 @@ Engelstalige web-app die decks maakt, beoordeelt en bespreekt. De volledige opdr
 
 ## Stand
 - Repo: https://github.com/Bonoon1/deckmate (openbaar). De GitHub CLI staat niet op de pc; pushen gaat met gewone git.
-- **Fase 1 is af**: akkoord van de eigenaar op 22-12-2026, na een geslaagde controle op een echte iPhone. Gemerged via https://github.com/Bonoon1/deckmate/pull/1.
 - App: https://deckmate-phi.vercel.app (openbaar, bouwt vanaf `main`; `deckmate-bonoon` vraagt een Vercel-login). Elke andere branch krijgt een eigen preview: `deckmate-git-<branch>-bonoon.vercel.app`.
-- **Fase 2 is af**: akkoord van de eigenaar op 23-12-2026, na controle op een echte iPhone. Gemerged via https://github.com/Bonoon1/deckmate/pull/2. API-koppeling met PIN, `/api/health` (nooit om een key in de chat vragen), kaartplaatjes, battle log, Meta-scherm, verzamelworkflow en Gemini-chat. Gemini is getest met ongeveer 40 echte Nederlandse vragen; meestal 10 tot 25 s per antwoord. Niet getest: echte Engelse vragen, en deckideeën van Helium met `minimal`.
+- **Fase 1 en 2 zijn af**: akkoord op 22 en 23-12-2026, na controle op een echte iPhone. Gemerged via https://github.com/Bonoon1/deckmate/pull/1 en https://github.com/Bonoon1/deckmate/pull/2. Fase 2: API-koppeling met PIN, `/api/health` (nooit om een key in de chat vragen), kaartplaatjes, battle log, Meta-scherm, verzamelworkflow en Gemini-chat. Gemini is getest met ongeveer 40 echte Nederlandse vragen; meestal 10 tot 25 s per antwoord. Niet getest: echte Engelse vragen, en deckideeën van Helium met `minimal`.
 - **Fase 3 is af**: de eigenaar bekeek modelpagina, battle log en chat op een echte iPhone en wilde op 23-12-2026 door naar fase 4. Gemerged naar `main` (`819fbe3`, 2v2 verzamelen `887b817`). Het eerste echte model is live: 57,8% goed op 5.095 nieuwe potjes, simpel model 52,2%, uit 20.149 potjes. Na elke verzameling traint het opnieuw. Stand: `training.json` in release `data`. Nakijken: de geplande verzameling (05:17 en 17:17 UTC) was op 23-12-2026 nog nooit vanzelf gestart; met de hand kan via Actions > Collect battles > Run workflow.
-- **Huidige fase: 4** (branch `phase-4`, nog niets gebouwd): decktools, zie PLAN.md. **Extra eis van de eigenaar (23-12-2026): decks moeten echt rekening houden met het aantal trofeeën en, als de speler Ranked speelt, met de rank.** Nu niet zo: `baseline.ts` rekent voor iedereen tegen de populaire decks uit Ranked, en de data dekt alleen de top (Ranked: logs van de 300 beste spelers, rating 1.856 tot 3.019; Trophy Road: 11.188 tot 13.999 trofeeën). Te doen: (1) meten of decks en win rates per hoogte echt verschillen; (2) breder verzamelen en `leagueNumber` bewaren (1 = Master I, 7 = Ultimate Champion; `collect.py` bewaart nu alleen `r`, de trofeeën of rating); (3) `currentPathOfLegendSeasonResult` van de speler lezen (league 1 met 0 trofeeën betekent meestal: dit seizoen niet gespeeld; `rank` kan leeg zijn); (4) decks doorrekenen tegen wat op die hoogte gespeeld wordt, en het eerlijk zeggen als daar te weinig potjes van zijn.
+- **Huidige fase: 4**, gebouwd en getest op branch `phase-4`, wacht op controle op een echte iPhone en akkoord van de eigenaar. Scherm Tools: deck analyseren (ook via decklink), afmaken vanaf 1 kaart, wissels, matchups, counterdecks, uitsluiten, prioriteiten. **Eis van de eigenaar (23-12-2026): decks houden rekening met trofeeën en, bij Ranked, met de rank.** Dat werkt voor de hoogtes waar potjes van zijn: Ultimate Champion en 11.000+ trofeeën. De verzamelaar op deze branch haalt ook lagere hoogtes op, maar heeft nog nooit echt gedraaid: Actions > Collect battles > Run workflow. Tot dan zegt de app zelf dat er op jouw hoogte te weinig is. Kijk na de eerste keer in het log bij "By height".
 - PR openen: geef de eigenaar een vooraf ingevulde GitHub-link, of gebruik Chrome als de eigenaar dat goedvindt. Mergen met gewone git (`--no-ff`), zodat de auteur neutraal blijft.
 
 ## Stack
@@ -21,21 +20,20 @@ TypeScript blijft onder 6.1 en ESLint op 9: `eslint-config-next` ondersteunt nie
 Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oude shell.
 
 ## Waar staat wat
-- `src/engine/`: rekenkern, enige bron van cijfers. `engine.ts` cijfers, `search.ts` decks zoeken, `validate.ts` regels, `slots.ts`, `model.ts`, `baseline.ts` (voorlopige schatting en vorm van `stats.json`)
+- `src/engine/`: rekenkern, enige bron van cijfers. `engine.ts` cijfers, `search.ts` decks zoeken en alle tools, `heights.ts` tegenstanders per hoogte, `preferences.ts` prioriteiten, `validate.ts` regels, `slots.ts`, `model.ts`, `baseline.ts` (voorlopige schatting en vorm van `stats.json`)
 - `src/config/deck-rules.ts`: spelregels met bron en datum
 - `src/chat/`: chat op vaste regels. `cards.ts` afkortingen, `parse.ts` bedoeling en taal, `respond.ts` antwoord, `text.ts` alle zinnen EN/NL. AI: `ai.ts` keuze lezen en antwoord controleren, `data.ts` alles wat Gemini te zien krijgt, `ideas.ts` wissels van Gemini narekenen; `src/lib/ask.ts` is het hele verloop
-- `src/lib/`: `app.ts` (één App per gekozen speler), `store.ts` (localStorage, `useApp`), `live.ts` (API-antwoorden lezen, foutteksten), `sample.ts`, `recommend.worker.ts`
+- `src/lib/`: `app.ts` (één App per speler, modus en voorkeuren), `settings.ts`, `jobs.ts` met `jobs.worker.ts` en `useJob.ts` (zwaar rekenwerk buiten het scherm), `store.ts` (localStorage, `useApp`), `live.ts` (API-antwoorden lezen, foutteksten), `sample.ts`
 - `src/server/`: `clash.ts` (API), `pin.ts` (slot), `gemini.ts` (AI en opdrachten), `live.ts` (alles samen). Routes in `src/app/api/`
 - `scripts/collect/collect.py` en `.github/workflows/collect.yml`: verzamelen naar release `data`. `tests/e2e/mock-api.ts`: nagemaakte API
 - `scripts/train/train.py`: trainen, testen en beslissen of een model live mag. `score()` daar en `predict()` in `model.ts` moeten gelijk blijven; `tests/fixtures/parity.json` wordt door beide kanten getest
-- `src/app/`: schermen Player, Decks, Meta (met `/model`), Chat, Saved. `src/components/`: DeckCard, CardTile, Shell
+- `src/app/`: schermen Player, Decks, Tools, Meta (met `/model`), Chat, Saved. `src/components/`: DeckCard, CardTile, CardPicker, HeightPicker, Choice, Shell
 - `data/card-roles.json`: kaartrollen, met de hand bijhouden. `data/sample/`: verzonnen data
 
 ## Afspraken
 - App, code en commits Engels; uitleg aan de eigenaar, dit bestand en PLAN.md Nederlands. Kaartnamen nooit vertalen.
 - Schermen en chat rekenen nooit zelf. Deckblokken in de chat bewaren alleen kaarten; de app rekent de cijfers opnieuw uit.
-- **De repo wordt openbaar: nooit persoonlijke gegevens** in bestanden, commits, PR's of screenshots. Dus geen naam, school, e-mailadres, lokale map of player tag. Commits krijgen een neutrale auteur via `git config --local`, niet de globale instelling.
-- `docs/PLAN.md` is letterlijk de opdracht, op één zin met persoonlijke gegevens na.
+- **De repo wordt openbaar: nooit persoonlijke gegevens** in bestanden, commits, PR's of screenshots. Dus geen naam, school, e-mailadres, lokale map of player tag. Commits krijgen een neutrale auteur via `git config --local`, niet de globale instelling. `docs/PLAN.md` is letterlijk de opdracht, op één zin met persoonlijke gegevens na.
 - Geen keys in code, logs of chat. Geen `NEXT_PUBLIC_`.
 - Tests: alleen relevante tijdens het bouwen, de hele set één keer per fase.
 
@@ -56,16 +54,18 @@ Op Windows staat `C:\Program Files\nodejs` soms nog niet in het PATH van een oud
 - Model: één model op Ranked en Trophy Road samen, getest per modus. Trophy Road erbij kost Ranked bijna niets en helpt Trophy Road veel (50% naar 56%). Het simpele model is het gemiddelde van de kaarten.
 - Test = nieuwste hele dagen (minstens 15%). Het geteste model gaat zelf live, zonder die dagen alsnog te leren. Daardoor is elk potje na `trainedTo` een eerlijke test in de battle log. Instellingen worden gekozen op de dagen vóór de test.
 - Kenmerk "ongewone paren": decks met veel paren die bijna nooit samen gespeeld worden, wonnen 6 tot 21 punten minder dan voorspeld. Zonder dit zocht de app juist zulke decks. De vorm is gekozen op 20, 21 en 22 december, dus de cijfers over die dagen zijn iets te gunstig.
-- Zelfbedachte decks komen op 62 tot 65%, hoger dan enig getoetst deckgemiddelde (tot ongeveer 56% klopt het). Dat staat erbij op de deckkaart; het cijfer wordt niet verlaagd.
+- Zelfbedachte decks komen op 62 tot 70%, hoger dan enig getoetst deckgemiddelde (tot ongeveer 56% klopt het). Dat staat erbij op de deckkaart; het cijfer wordt niet verlaagd. Counterdecks zijn gezocht op de hoogste voorspelling, vaak 75 tot 82%. Tot ongeveer 75% klopt het model op nieuwe potjes; daarboven zijn er maar 36. Daarom staat er "expect less in real games".
 - Vier modellen in het bestand: gemiddeld precies de volledige training, onderling zo verschillend als losse steekproeven. Alleen voor Confidence.
+- Hoogtes: Trophy Road met grenzen bij 3.000, 5.000 en dan elke 1.000; Ranked per league, en bij Ultimate Champion met grenzen bij 2.000 en 2.400 rating (`collect.py`). Decks worden doorgerekend tegen de 60 meest gespeelde decks op jouw hoogte. Zijn daar minder dan 1.000 gespeelde decks van, dan komen de dichtstbijzijnde hoogtes erbij, en dat staat erbij. De modus volgt uit je laatste potjes en is zelf te kiezen. League 1 zonder rating: de app zegt dat ze niet zeker weet of je Ranked speelt.
+- Gemeten op 20.146 potjes: Ranked en Trophy Road verschillen 41% in gekozen kaarten (toeval 3%), hoog en laag binnen één modus 10 tot 13%. Een deck scoort op Trophy Road gemiddeld 4,7 punt anders dan in Ranked. De winkans van een kaart zelf verschilt niet per hoogte, dus er blijft één model; alleen de tegenstanders wisselen.
+- Prioriteiten veranderen alleen welke decks bovenaan komen, nooit een cijfer. Een te zwak deck komt er ook met High niet door. Uitgesloten kaarten komen in geen enkel deck van app, chat of Gemini. Alleen een kaart die de speler zelf in het deck zet, blijft staan.
 - Stijl: seinvlaggen. Vlag per functie: rood-wit win condition, blauw-wit troep, geel-zwart gebouw, geel-rood spell.
 
 ## Gecontroleerde feiten (22-12-2026)
 - **Gemini-voorwaarden** (https://aistudio.google.com/docs/terms, geldig sinds 23-03-2026): 18+ (eigenaar bevestigd). Apps voor gebruikers in de EU mogen alleen de betaalde dienst gebruiken; of dat geldt als de eigenaar de enige gebruiker is, staat er niet. De eigenaar weet dit en koos gratis. Zet de AI dus nooit open voor anderen.
 - **Gemini-API**: Interactions API (`/v1beta/interactions`), `store: false`, geen `temperature`. Gratis gemeten: `gemini-helium` en `gemini-3-flash-preview` elk 20 verzoeken per dag, opnieuw vanaf ongeveer 09:00. Helium met `low` denkt 18 tot 55 s, met `minimal` 2 s. `gemini-4-hydrogen`, `gemini-3.6-flash` en `gemini-3.8-flash` waren steeds overbelast.
 - Proxy-IP 45.79.218.79: bevestigd door twee openbare projecten; docs.royaleapi.com blokkeert automatisch lezen, dus de eigenaar kijkt zelf.
-- API-vorm: https://github.com/jthingelstad/cr-agent-api-docs. GitHub stopt geplande workflows na 60 dagen zonder activiteit. `currentDeck` geeft de vormen die iemand **bezit**; alleen potjes geven de gespeelde vorm. Het Evo-plaatje van Archer Queen staat in de API maar geeft 404; dan toont de app het gewone plaatje.
-- GitHub Actions is gratis op standaard-runners voor openbare repo's.
+- API-vorm: https://github.com/jthingelstad/cr-agent-api-docs. GitHub stopt geplande workflows na 60 dagen zonder activiteit. `currentDeck` geeft de vormen die iemand **bezit**; alleen potjes geven de gespeelde vorm. Het Evo-plaatje van Archer Queen staat in de API maar geeft 404; dan toont de app het gewone plaatje. GitHub Actions is gratis op standaard-runners voor openbare repo's.
 - Vercel Hobby blokkeert in **privé**-repo's commits waarvan de auteur niet de eigenaar is; er zijn meldingen dat ook een co-auteur-regel van Claude dit veroorzaakt. Bij een **openbare** repo is samenwerken gratis. Dus: openbare repo. Getest: een commit met neutrale auteur en co-auteur-regel wordt gewoon gebouwd.
 - `vercel.json` zet het framework op Next.js, omdat het project in Vercel op "Other" staat (`main` was leeg bij het importeren).
 - Linux (CI) tekent tekst iets breder dan Windows. Een overlaptest kan dus hier slagen en in de CI falen; laat een paar pixels ruimte.

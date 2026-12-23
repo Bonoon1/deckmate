@@ -9,6 +9,11 @@
   "name": "Magic Academy",
   "rawName": "Arena_L15"
  },
+ "currentPathOfLegendSeasonResult": {
+  "leagueNumber": 4,
+  "trophies": 0,
+  "rank": null
+ },
  "cards": [
   {
    "name": "Knight",

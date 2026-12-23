@@ -4,7 +4,7 @@ import { MODES as BATTLE_MODES, percent, readTime, whole } from "../lib/format.t
 import { TEXT } from "./text.ts";
 
 /** The parts of the app the AI gets to see. Names and tags of players are not among them. */
-export type AppData = Pick<App, "engine" | "collection" | "search" | "slots" | "predictions" | "stats" | "battles">;
+export type AppData = Pick<App, "engine" | "collection" | "search" | "slots" | "predictions" | "stats" | "battles" | "mode" | "opponents" | "settings">;
 
 const COLLECTED: [GameMode, string][] = [["ranked", "Ranked"], ["ladder", "Trophy Road"]];
 /** Below this a win rate is mostly luck. */
@@ -185,18 +185,21 @@ function upgradeLine({ engine, collection, stats }: AppData): string[] {
 /** Everything the app knows, as text. Every figure is counted or predicted by the app. */
 export function allData(app: AppData, deck: Deck | null, title: string): string {
   const { engine, stats } = app;
-  const lines = [sourceNote(app)];
+  const lines = [sourceNote(app), ...(app.opponents ? [`The player plays ${COLLECTED.find(([m]) => m === app.mode)![1]}, at ${app.opponents.own}. Scores and matchups are against the most played decks at ${app.opponents.range}.`] : [])];
   if (deck) {
     lines.push("", "THE DECK BEING DISCUSSED", deckLine(app, title, deck));
     lines.push(...engine.weaknesses(deck).map((w) => `Weak spot: ${TEXT.en.weak(w)}`), ...matchupLines(app, title, deck));
   }
   for (const [mode, name] of COLLECTED) {
-    const found = stats?.modes[mode];
-    if (!found?.decks.length || found.battles < MIN_BATTLES) continue;
-    lines.push("", `POPULAR DECKS IN ${name.toUpperCase()}, from ${whole(found.battles)} battles`);
+    const all = stats?.modes[mode];
+    if (!all?.decks.length || all.battles < MIN_BATTLES) continue;
+    // In the mode someone plays, what is popular at the top matters less than what they meet.
+    const near = mode === app.mode ? app.opponents : null;
+    const { decks, games } = near ?? { decks: all.decks, games: 2 * all.battles };
+    lines.push("", `POPULAR DECKS IN ${name.toUpperCase()}${near ? `, at ${near.range}` : ""}, from ${whole(Math.round(games / 2))} battles`);
     lines.push(
-      ...found.decks.slice(0, 12).map(
-        (d) => `${d.cards.map(engine.cardName).join(", ")}: win rate ${percent(d.wins, d.games)} over ${whole(d.games)} games, used in ${percent(d.games, 2 * found.battles)} of decks. ${readiness(app, d.cards)}`,
+      ...decks.slice(0, 12).map(
+        (d) => `${d.cards.map(engine.cardName).join(", ")}: win rate ${percent(d.wins, d.games)} over ${whole(d.games)} games, used in ${percent(d.games, games)} of decks. ${readiness(app, d.cards)}`,
       ),
     );
   }

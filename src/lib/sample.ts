@@ -24,6 +24,8 @@ export interface ApiBattleSide {
 export interface ApiBattle {
   type: string;
   battleTime: string;
+  /** Only means something in Ranked: 1 = Master I, 7 = Ultimate Champion. */
+  leagueNumber?: number;
   team: ApiBattleSide[];
   opponent: ApiBattleSide[];
 }
@@ -33,6 +35,8 @@ export interface ApiPlayer {
   trophies: number;
   bestTrophies: number;
   arena: { name: string; rawName?: string };
+  /** This Ranked season. Every season starts in league 1, and only league 7 has a rating (`trophies`). */
+  currentPathOfLegendSeasonResult?: { leagueNumber: number; trophies: number } | null;
   cards: ApiPlayerCard[];
   supportCards: ApiPlayerCard[];
   currentDeck: ApiPlayerCard[];

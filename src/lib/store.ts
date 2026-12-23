@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { EMPTY_CONTEXT, type Block, type ChatContext } from "../chat/respond.ts";
 import type { Deck } from "../engine/index.ts";
 import { appFor, type App } from "./app.ts";
+import { DEFAULT_SETTINGS, isDefault, readSettings, type Settings } from "./settings.ts";
 import { isErrorCode, readLive, type LiveData, type LiveErrorCode } from "./live.ts";
 
 export type Message = { from: "me"; text: string } | { from: "app"; blocks: Block[] };
@@ -27,18 +28,35 @@ export interface Saved {
 }
 export type SavedKind = keyof Saved;
 
+export const TOOL_TABS = ["deck", "matchups", "preferences"] as const;
+export type ToolTab = (typeof TOOL_TABS)[number];
+/** What is on the Tools screen, so it is still there after a look at another screen. */
+export interface Tools {
+  tab: ToolTab;
+  /** May have fewer than 8 cards. */
+  deck: Deck;
+  rivals: Deck[];
+}
+
 export interface AppState {
   version: 1;
   player: "live" | null;
   saved: Saved;
   chat: Chat;
+  settings: Settings;
+  tools: Tools;
 }
 
 const KEY = "deckmate";
 /** Kept apart, because it is large and can always be fetched again. */
 const LIVE_KEY = "deckmate-live";
 export const EMPTY_CHAT: Chat = { messages: [], context: EMPTY_CONTEXT };
+export const NO_CARDS: Deck = { cards: [], forms: {} };
+const EMPTY_TOOLS: Tools = { tab: "deck", deck: NO_CARDS, rivals: [] };
+export const MAX_RIVALS = 6;
 const EMPTY: AppState = {
+  settings: DEFAULT_SETTINGS,
+  tools: EMPTY_TOOLS,
   version: 1,
   player: null,
   saved: { decks: [], ideas: [], chats: [] },
@@ -90,6 +108,15 @@ export function readSaved(x: unknown): Saved | null {
   };
 }
 
+function readTools(x: unknown): Tools {
+  if (!isObject(x)) return EMPTY_TOOLS;
+  return {
+    tab: TOOL_TABS.find((t) => t === x.tab) ?? "deck",
+    deck: isDeck(x.deck) ? x.deck : NO_CARDS,
+    rivals: Array.isArray(x.rivals) ? x.rivals.filter(isDeck).slice(0, MAX_RIVALS) : [],
+  };
+}
+
 function load(): AppState {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null");
@@ -100,6 +127,8 @@ function load(): AppState {
       player: live ? "live" : null,
       saved: readSaved(raw.saved) ?? EMPTY.saved,
       chat: isChat(raw.chat) ? raw.chat : EMPTY_CHAT,
+      settings: readSettings(raw.settings),
+      tools: readTools(raw.tools),
     };
   } catch {
     return EMPTY;
@@ -128,8 +157,8 @@ const subscribe = (listener: () => void) => {
 export const useAppState = () => useSyncExternalStore<AppState | null>(subscribe, getState, () => null);
 /** The player on screen. Without one, screens ask for a tag and must not show this made-up stand-in. */
 export function useApp(): App {
-  const player = useAppState()?.player;
-  return appFor(player === "live" ? live : null);
+  const state = useAppState();
+  return appFor(state?.player === "live" ? live : null, state?.settings);
 }
 export const getLive = (): LiveData | null => (getState().player === "live" ? live : null);
 
@@ -182,12 +211,15 @@ export async function freshApp(onFetch: () => void = () => {}): Promise<App> {
     onFetch();
     await lookUp(shown.player.tag);
   }
-  return appFor(getLive());
+  return appFor(getLive(), getState().settings);
 }
 export async function unlock(pin: string): Promise<LiveErrorCode | null> {
   const result = await post("/api/unlock", { pin });
   return "error" in result ? result.error : null;
 }
+
+export const changeSettings = (change: Partial<Settings>) => update((s) => ({ settings: { ...s.settings, ...change } }));
+export const changeTools = (change: Partial<Tools>) => update((s) => ({ tools: { ...s.tools, ...change } }));
 
 export const useSaveFailed = () => useSyncExternalStore(subscribe, () => saveFailed, () => false);
 
@@ -219,10 +251,13 @@ export const deleteItem = (kind: SavedKind, id: string) =>
   update((s) => ({ saved: { ...s.saved, [kind]: s.saved[kind].filter((x) => x.id !== id) } }));
 
 export const exportSaved = () =>
-  JSON.stringify({ app: "deckmate", version: 1, exportedAt: new Date().toISOString(), saved: getState().saved }, null, 2);
+  JSON.stringify({ app: "deckmate", version: 1, exportedAt: new Date().toISOString(), saved: getState().saved, settings: getState().settings }, null, 2);
 
-/** Adds items from an export file; items you already have stay as they are. */
-export function importSaved(text: string): { added: number } | { error: string } {
+/**
+ * Adds items from an export file; items you already have stay as they are.
+ * Preferences come along only when none were set on this device.
+ */
+export function importSaved(text: string): { added: number; settings: boolean } | { error: string } {
   let file: unknown;
   try {
     file = JSON.parse(text);
@@ -237,12 +272,15 @@ export function importSaved(text: string): { added: number } | { error: string }
     added += fresh.length;
     return [...mine, ...fresh];
   };
+  const theirs = readSettings((file as Record<string, unknown>).settings);
+  const settings = isDefault(getState().settings) && !isDefault(theirs);
   update((s) => ({
+    ...(settings ? { settings: theirs } : {}),
     saved: {
       decks: merge(s.saved.decks, saved.decks),
       ideas: merge(s.saved.ideas, saved.ideas),
       chats: merge(s.saved.chats, saved.chats),
     },
   }));
-  return { added };
+  return { added, settings };
 }

@@ -1,0 +1,109 @@
+import type { DeckStat, GameMode, StatsFile } from "./baseline.ts";
+
+/**
+ * Decks differ by height: how many trophies someone has on Trophy Road, or which
+ * league they are in when they play Ranked. A deck is therefore judged against
+ * what is played around the player, not against what the top plays.
+ */
+export interface Height {
+  /** Ranked league 1-7; null on Trophy Road. */
+  league: number | null;
+  /** Trophies, or the rating in the highest Ranked league. The leagues below it have no rating. */
+  from: number;
+  /** Not included; null for the highest. */
+  to: number | null;
+}
+export interface HeightStats extends Height {
+  /** Played decks, two per battle. */
+  games: number;
+  decks: DeckStat[];
+}
+/** Where a player stands in one mode. */
+export interface Place {
+  mode: GameMode;
+  league: number | null;
+  /** Trophies on Trophy Road, otherwise the Ranked rating (0 below the highest league). */
+  rating: number;
+}
+
+/** Source: game-modes.md in https://github.com/jthingelstad/cr-agent-api-docs, checked 2026-12-23. */
+export const LEAGUES = ["Master I", "Master II", "Master III", "Champion", "Grand Champion", "Royal Champion", "Ultimate Champion"] as const;
+const TOP_LEAGUE = LEAGUES.length;
+export const leagueName = (league: number): string => LEAGUES[league - 1] ?? `League ${league}`;
+
+/** From this many played decks, how popular each deck is says enough. */
+export const ENOUGH_GAMES = 1000;
+
+export interface Opponents {
+  decks: DeckStat[];
+  /** Played decks behind them. */
+  games: number;
+  /** The heights they come from, in words. */
+  range: string;
+  /** The player's own height in words, and how many played decks were collected there. */
+  own: string;
+  ownGames: number;
+  /** Whether the player's own height alone had enough. */
+  exact: boolean;
+}
+
+const whole = (n: number) => n.toLocaleString("en-US");
+function between({ from, to }: Pick<Height, "from" | "to">, unit: string): string {
+  if (to === null) return from ? `${whole(from)}${unit} and up` : `any number of${unit}`;
+  return from ? `${whole(from)} to ${whole(to)}${unit}` : `below ${whole(to)}${unit}`;
+}
+
+/** The part from one height up to and including another. */
+export function rangeName(low: Height, high: Height = low): string {
+  if (low.league === null) return between({ from: low.from, to: high.to }, " trophies");
+  if (low.league !== high.league) return `${leagueName(low.league)} to ${leagueName(high.league!)}`;
+  const name = leagueName(low.league);
+  return low.league < TOP_LEAGUE || (!low.from && high.to === null) ? name : `${name}, rating ${between({ from: low.from, to: high.to }, "")}`;
+}
+
+export const placeName = ({ mode, league, rating }: Place): string =>
+  mode === "ladder" ? `${whole(rating)} trophies` : `${leagueName(league ?? 1)}${rating ? `, rating ${whole(rating)}` : ""}`;
+
+/** How far a height is from a player; 0 is the player's own. A league counts for more than any rating. */
+function distance(height: Height, place: Place): number {
+  const leagues = Math.abs((height.league ?? 0) - (place.league ?? 0));
+  if (leagues) return leagues * 100_000 + (height.league! > place.league! ? height.from : 0);
+  if (place.rating < height.from) return height.from - place.rating;
+  return height.to !== null && place.rating >= height.to ? place.rating - height.to + 1 : 0;
+}
+
+export const isAt = (height: Height, place: Place) => distance(height, place) === 0;
+
+/** Adds up the same decks from several heights, most played first. */
+export function addDecks(lists: readonly (readonly DeckStat[])[]): DeckStat[] {
+  const all = new Map<string, DeckStat>();
+  for (const deck of lists.flat()) {
+    const key = deck.cards.toSorted((a, b) => a - b).join();
+    const known = all.get(key);
+    all.set(key, known ? { ...known, games: known.games + deck.games, wins: known.wins + deck.wins } : deck);
+  }
+  return [...all.values()].sort((a, b) => b.games - a.games);
+}
+
+/**
+ * The decks a player meets. When too little was collected at the player's own
+ * height, the nearest heights join until there is enough, and the result says so.
+ */
+export function opponentsFor(stats: StatsFile, place: Place): Opponents | null {
+  const { battles, decks, heights = [] } = stats.modes[place.mode];
+  if (!decks.length) return null;
+  const own = heights.find((h) => isAt(h, place));
+  const nearest = heights.toSorted((a, b) => distance(a, place) - distance(b, place));
+  const used: HeightStats[] = [];
+  for (const height of nearest) {
+    if (used.reduce((n, h) => n + h.games, 0) >= ENOUGH_GAMES) break;
+    used.push(height);
+  }
+  const found = { own: own ? rangeName(own) : placeName(place), ownGames: own?.games ?? 0 };
+  const merged = addDecks(used.map((h) => h.decks));
+  // Statistics from before heights were counted, or hardly any battles with a known height.
+  if (!merged.length) return { ...found, decks, games: 2 * battles, range: "every height", exact: false };
+  used.sort((a, b) => (a.league ?? 0) - (b.league ?? 0) || a.from - b.from);
+  const games = used.reduce((n, h) => n + h.games, 0);
+  return { ...found, decks: merged, games, range: rangeName(used[0]!, used.at(-1)), exact: used.length === 1 && used[0] === own && games >= ENOUGH_GAMES };
+}

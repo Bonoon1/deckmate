@@ -19,7 +19,7 @@ Open http://localhost:3000. No keys are needed.
 
 Copy `.env.example` to `.env.local` and fill in the first two values. A key for Gemini is optional. Live data stays locked behind the PIN, because the address of a deployed app is public. `/api/health` shows for each service whether it is set up and works, and nothing else.
 
-The workflow **Collect battles** runs twice a day in GitHub Actions. It needs the secret `CR_API_KEY`, and `SEED_TAG` (a player tag) for Trophy Road battles. It reads the logs of top players and of players around the seed, at no more than 5 requests per second. The result is one release called `data` with the battles of the last 30 days and the stats made from them. Battles from 2v2 go to a file of their own and are not used yet. GitHub pauses scheduled workflows after 60 days without activity in the repository.
+The workflow **Collect battles** runs twice a day in GitHub Actions. It needs the secret `CR_API_KEY`, and `SEED_TAG` (a player tag) for Trophy Road battles. It reads the logs of top players, of players around the seed, and of clan members at every trophy height and Ranked league, at no more than 5 requests per second. The result is one release called `data` with the battles of the last 30 days and the stats made from them. Battles from 2v2 go to a file of their own and are not used yet. GitHub pauses scheduled workflows after 60 days without activity in the repository.
 
 ### The prediction model
 
@@ -47,6 +47,9 @@ A model only goes live (`model.json` in the release) from 20,000 battles, and on
 - See for each Ranked and Trophy Road battle what was predicted and what happened
 - See how good the predictions are on battles the model never saw
 - Get up to 5 decks, each with 8 figures that explain themselves when tapped
+- Every deck is scored against what is played at your own height: your trophies, or your league and rating in Ranked. Where too little was collected, the app uses the nearest heights and says so
+- Tools for one deck: load it from a link, let the app finish it from 1 to 7 cards, see the best swap for each card, and compare it with up to 6 other decks or find counters to them
+- Leave out cards you never want, and set priorities for elixir, cycle, consistency, confidence, balance and F2P
 - Talk about decks in English or Dutch, with fixed rules or with Gemini. Gemini sees all statistics and thinks of its own swaps; the app works out every figure and leaves out sentences with figures or cards it does not know
 - Save decks, ideas and chats on your device, with export and import
 

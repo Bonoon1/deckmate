@@ -178,8 +178,8 @@ export default function SavedPage() {
             setNote(
               "error" in result
                 ? result.error
-                : result.added
-                  ? `Items imported: ${result.added}.`
+                : result.added || result.settings
+                  ? `Items imported: ${result.added}.${result.settings ? " Your preferences came along too." : ""}`
                   : "Nothing new in this file.",
             );
           }}

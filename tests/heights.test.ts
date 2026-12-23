@@ -1,0 +1,149 @@
+import { describe, expect, it } from "vitest";
+import { ENOUGH_GAMES, opponentsFor, placeName, rangeName, type DeckStat, type HeightStats, type Place, type StatsFile } from "../src/engine/index.ts";
+import { appFor, leagueDoubt, opponentsNote, placeOf, testedHere, usualMode } from "../src/lib/app.ts";
+import { readBattles, readLive, readModel, readPlayer, readStats, type LiveData } from "../src/lib/live.ts";
+import { DEFAULT_SETTINGS, isDefault, readSettings } from "../src/lib/settings.ts";
+import { allData } from "../src/chat/data.ts";
+import { sampleBattles, sampleEngineData, samplePlayer, sampleStats } from "../src/lib/sample.ts";
+import { id, ids } from "./helpers.ts";
+
+const deck = (first: number, games: number): DeckStat => ({ cards: Array.from({ length: 8 }, (_, i) => first + i), forms: {}, games, wins: games / 2 });
+const height = (league: number | null, from: number, to: number | null, games: number, ...decks: DeckStat[]): HeightStats => ({ league, from, to, games, decks });
+const stats = (mode: "ranked" | "ladder", heights?: HeightStats[]): StatsFile => ({
+  ...sampleStats,
+  modes: { ...sampleStats.modes, [mode]: { ...sampleStats.modes[mode], heights } },
+});
+const ladder = (rating: number): Place => ({ mode: "ladder", league: null, rating });
+const ranked = (league: number, rating = 0): Place => ({ mode: "ranked", league, rating });
+
+describe("opponents at the player's height", () => {
+  const all = stats("ladder", [
+    height(null, 6000, 7000, 300, deck(1, 30), deck(20, 10)), height(null, 7000, 8000, 800, deck(1, 5), deck(40, 60)),
+    height(null, 8000, 9000, 5000, deck(60, 200)), height(null, 13000, null, 9000, deck(80, 500)),
+  ]);
+  it("uses only that height when it has enough", () => {
+    expect(opponentsFor(all, ladder(8000))).toMatchObject({ exact: true, games: 5000, range: "8,000 to 9,000 trophies", decks: [{ games: 200 }] });
+    expect(opponentsFor(all, ladder(13999))).toMatchObject({ exact: true, range: "13,000 trophies and up" });
+  });
+  it("adds the nearest heights until there is enough, and says so", () => {
+    const found = opponentsFor(all, ladder(7100))!;
+    expect(found).toMatchObject({ exact: false, ownGames: 800, games: 1100, own: "7,000 to 8,000 trophies", range: "6,000 to 8,000 trophies" });
+    // The same deck from two heights counts once, with all its games.
+    expect(found.decks.map((d) => [d.cards[0], d.games])).toEqual([[40, 60], [1, 35], [20, 10]]);
+    // Someone at the upper end is closer to the next height.
+    expect(opponentsFor(all, ladder(7900))!.range).toBe("7,000 to 9,000 trophies");
+    expect(opponentsFor(all, ladder(1000))).toMatchObject({ exact: false, ownGames: 0, own: "1,000 trophies", range: "6,000 to 8,000 trophies" });
+  });
+  it("keeps the leagues of Ranked apart", () => {
+    const some = stats("ranked", [height(1, 0, null, 400, deck(1, 9)), height(2, 0, null, 700, deck(2, 9)), height(7, 0, 2000, 100, deck(3, 9)), height(7, 2000, 2400, 5000, deck(4, 9)), height(7, 2400, null, 9000, deck(5, 9))]);
+    expect(opponentsFor(some, ranked(1))).toMatchObject({ range: "Master I to Master II", exact: false, games: 1100 });
+    expect(opponentsFor(some, ranked(7, 2150))).toMatchObject({ range: "Ultimate Champion, rating 2,000 to 2,400", exact: true });
+    expect(opponentsFor(some, ranked(7, 1900))).toMatchObject({ range: "Ultimate Champion, rating below 2,400", games: 5100, exact: false });
+    expect(opponentsFor(some, ranked(6))!.range).toBe("Ultimate Champion, rating below 2,400");
+  });
+  it("still works with statistics from before heights were counted", () => {
+    for (const old of [undefined, []]) expect(opponentsFor(stats("ladder", old), ladder(7000))).toMatchObject({ range: "every height", exact: false, games: 18000 });
+    expect(opponentsFor({ ...sampleStats, modes: { ...sampleStats.modes, ladder: { battles: 0, from: null, to: null, periods: [], decks: [] } } }, ladder(7000))).toBeNull();
+  });
+  it("names heights in words", () => {
+    expect(rangeName(height(null, 0, 3000, 0))).toBe("below 3,000 trophies");
+    expect(rangeName(height(7, 0, 2000, 0), height(7, 2400, null, 0))).toBe("Ultimate Champion");
+    expect(rangeName(height(5, 0, null, 0))).toBe("Grand Champion");
+    expect([placeName(ladder(7630)), placeName(ranked(3)), placeName(ranked(7, 2150))]).toEqual(["7,630 trophies", "Master III", "Ultimate Champion, rating 2,150"]);
+  });
+});
+
+const live = (extra: Partial<LiveData> = {}): LiveData => ({
+  fetchedAt: "2026-12-21T21:00:00Z", player: samplePlayer, battles: sampleBattles, cards: [...sampleEngineData.cards],
+  stats: { ...sampleStats, sample: false }, model: null, training: null, ...extra,
+});
+const settings = (change: object) => ({ ...DEFAULT_SETTINGS, ...change });
+
+describe("the app for one player", () => {
+  it("reads the league from the API, also when there is none", () => {
+    const raw = { tag: "#2PYLQ", name: "x", cards: [], trophies: 9000 };
+    const league = (x: unknown) => readPlayer({ ...raw, currentPathOfLegendSeasonResult: x })!.currentPathOfLegendSeasonResult;
+    expect(league({ leagueNumber: 7, trophies: 2150, rank: null })).toEqual({ leagueNumber: 7, trophies: 2150 });
+    for (const none of [null, undefined, {}, "7", { leagueNumber: null }]) expect(league(none)).toBeNull();
+    expect(readBattles([{ ...sampleBattles[0], leagueNumber: 6 }])[0]!.leagueNumber).toBe(6);
+    // What is stored on the device comes back the same.
+    const stored = readLive(JSON.parse(JSON.stringify(live())))!;
+    expect(stored.player.currentPathOfLegendSeasonResult).toEqual({ leagueNumber: 4, trophies: 0 });
+    expect(stored.stats!.modes.ladder.heights).toHaveLength(3);
+  });
+  it("follows the mode that is played most, unless the player chooses", () => {
+    expect(usualMode(sampleBattles)).toBe("ranked");
+    expect(usualMode([])).toBe("ladder");
+    const data = live();
+    expect(appFor(data)).toMatchObject({ mode: "ranked", place: { league: 4 }, opponents: { exact: true, range: "Champion" } });
+    const road = appFor(data, settings({ mode: "ladder" }));
+    expect(road).toMatchObject({ mode: "ladder", place: { rating: 7630 }, opponents: { exact: false, ownGames: 300, range: "7,000 to 9,000 trophies" } });
+    expect(opponentsNote(road)).toContain("Too little was collected at your own height (7,000 to 8,000 trophies: 300 played decks)");
+    expect(opponentsNote(appFor(data))).toBe("Every deck is scored against what is played most around you: Champion, from 3,000 played decks.");
+    expect(opponentsNote(appFor(null))).toBe("");
+  });
+  it("gives another score when other decks are played at that height, and the same one everywhere in the app", () => {
+    const data = live();
+    const [a, b] = [appFor(data), appFor(data, settings({ mode: "ladder" }))];
+    const hog = ids("Hog Rider, Musketeer, Ice Golem, Ice Spirit, Skeletons, Cannon, Fireball, The Log");
+    const of = (app: typeof a) => app.search.build(hog)!.metrics;
+    expect(a.engine.field.map((d) => d.meta.name)).not.toEqual(b.engine.field.map((d) => d.meta.name));
+    expect(of(a).consistency).not.toBe(of(b).consistency);
+    for (const app of [a, b]) {
+      const suggested = app.search.recommend().decks[0]!;
+      const { blocks } = app.chat.respond("how good is it", { lang: "en", deck: suggested.deck, locked: [], excluded: [] });
+      expect(JSON.stringify(blocks)).toContain(suggested.metrics.winRate.toFixed(1));
+      expect(app.search.build(suggested.deck.cards)!.metrics).toEqual(suggested.metrics);
+      expect(app.search.measure(suggested.deck).metrics).toEqual(suggested.metrics);
+    }
+  });
+  it("doubts the lowest league only when no Ranked battle backs it up", () => {
+    const at = (result: LiveData["player"]["currentPathOfLegendSeasonResult"], battles = sampleBattles) =>
+      leagueDoubt(appFor(live({ player: { ...samplePlayer, currentPathOfLegendSeasonResult: result }, battles }), settings({ mode: "ranked" })));
+    const none = sampleBattles.filter((b) => b.type === "PvP");
+    expect(at({ leagueNumber: 1, trophies: 0 })).toBeNull();
+    expect(at({ leagueNumber: 1, trophies: 0 }, none)).toContain("Everyone starts a season in Master I");
+    expect(at(null, none)).toContain("gives no Ranked league");
+    expect(at({ leagueNumber: 3, trophies: 0 }, none)).toBeNull();
+    expect(placeOf({ ...samplePlayer, currentPathOfLegendSeasonResult: null }, "ranked")).toEqual({ mode: "ranked", league: 1, rating: 0 });
+  });
+  it("opens every slot in Ranked, and only those of the arena on Trophy Road", () => {
+    const data = live({ player: { ...samplePlayer, arena: { name: "Arena 5", rawName: "Arena5" } } });
+    expect(appFor(data, settings({ mode: "ranked" })).slots).toHaveLength(3);
+    expect(appFor(data, settings({ mode: "ladder" })).slots).toHaveLength(2);
+  });
+  it("tells the AI about the height, and keeps excluded cards away from chat", () => {
+    const app = appFor(live(), settings({ mode: "ladder", excluded: ids("Fireball") }));
+    const data = allData(app, null, "x");
+    expect(data).toContain("The player plays Trophy Road");
+    expect(data).toContain("POPULAR DECKS IN TROPHY ROAD, at 7,000 to 9,000 trophies, from 850 battles");
+    expect(data).not.toMatch(/Sample Player|#SAMPLE/);
+    const reply = app.chat.respond("build something around Hog and Tesla");
+    for (const b of reply.blocks) if (b.type === "deck") expect(b.deck.cards).not.toContain(id("Fireball"));
+    const asked = app.chat.respond("build something around Hog and Fireball");
+    expect(asked.context.deck!.cards).toContain(id("Fireball"));
+  });
+  it("looks up how the model was tested at this height", () => {
+    const heights = [{ mode: "ranked" as const, league: 4, from: 0, to: null, games: 500, accuracy: 0.57 }];
+    const evaluation = {
+      accuracy: 0.56, baselineAccuracy: 0.53, logLoss: 0.68, baselineLogLoss: 0.69, trainGames: 20000, testGames: 4000, testFrom: "2026-12-20T00:00:05Z", testTo: "2026-12-21T12:00:00Z",
+      unseenDecks: { games: 1, accuracy: 1 }, modes: { ranked: { games: 1, accuracy: 1 }, ladder: { games: 0, accuracy: null } }, calibration: [], heights,
+    };
+    const model = readModel({ ...sampleEngineData.model, sample: false, trainedAt: "2026-12-21T12:30:00Z", trainedTo: "2026-12-20T00:00:00Z", evaluation });
+    expect(testedHere(appFor(live({ model })))).toMatchObject({ games: 500 });
+    expect(testedHere(appFor(live({ model }), settings({ mode: "ladder" })))).toBeNull();
+    expect(readModel({ ...model, evaluation: { ...evaluation, heights: [{ mode: "x" }] } })).toBeNull();
+  });
+  it("refuses damaged heights", () => {
+    expect(readStats(sampleStats)).not.toBeNull();
+    for (const bad of [[{}], [height(1, 0, null, 5, { ...deck(1, 1), cards: [1] })], "x"]) expect(readStats(stats("ranked", bad as HeightStats[]))).toBeNull();
+    expect(ENOUGH_GAMES).toBeGreaterThan(300);
+  });
+});
+
+it("reads settings, and drops what is damaged", () => {
+  const good = { mode: "ranked", excluded: [1, 2], priorities: { elixir: "high" } };
+  expect(readSettings(good)).toEqual(good);
+  expect(readSettings({ mode: "x", excluded: [1, 1, "2", null], priorities: { elixir: "huge", cycle: "none", wrong: "high" } })).toEqual({ mode: null, excluded: [1], priorities: {} });
+  for (const bad of [null, undefined, 3, "x", []]) expect(isDefault(readSettings(bad))).toBe(true);
+});

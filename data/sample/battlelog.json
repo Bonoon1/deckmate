@@ -1,6 +1,7 @@
 [
  {
   "type": "pathOfLegend",
+  "leagueNumber": 4,
   "battleTime": "20261221T191600.000Z",
   "gameMode": {
    "id": 72000464,
@@ -180,6 +181,7 @@
  },
  {
   "type": "pathOfLegend",
+  "leagueNumber": 4,
   "battleTime": "20261221T180600.000Z",
   "gameMode": {
    "id": 72000464,
@@ -359,6 +361,7 @@
  },
  {
   "type": "PvP",
+  "leagueNumber": 1,
   "battleTime": "20261221T164900.000Z",
   "gameMode": {
    "id": 72000006,
@@ -542,6 +545,7 @@
  },
  {
   "type": "pathOfLegend",
+  "leagueNumber": 4,
   "battleTime": "20261221T153600.000Z",
   "gameMode": {
    "id": 72000464,
@@ -721,6 +725,7 @@
  },
  {
   "type": "pathOfLegend",
+  "leagueNumber": 4,
   "battleTime": "20261221T143000.000Z",
   "gameMode": {
    "id": 72000464,
@@ -900,6 +905,7 @@
  },
  {
   "type": "PvP",
+  "leagueNumber": 1,
   "battleTime": "20261221T135300.000Z",
   "gameMode": {
    "id": 72000006,
@@ -1084,6 +1090,7 @@
  },
  {
   "type": "pathOfLegend",
+  "leagueNumber": 4,
   "battleTime": "20261221T132300.000Z",
   "gameMode": {
    "id": 72000464,
@@ -1264,6 +1271,7 @@
  },
  {
   "type": "pathOfLegend",
+  "leagueNumber": 4,
   "battleTime": "20261221T115500.000Z",
   "gameMode": {
    "id": 72000464,
@@ -1443,6 +1451,7 @@
  },
  {
   "type": "PvP",
+  "leagueNumber": 1,
   "battleTime": "20261221T111700.000Z",
   "gameMode": {
    "id": 72000006,
@@ -1627,6 +1636,7 @@
  },
  {
   "type": "pathOfLegend",
+  "leagueNumber": 4,
   "battleTime": "20261221T095300.000Z",
   "gameMode": {
    "id": 72000464,
@@ -1806,6 +1816,7 @@
  },
  {
   "type": "pathOfLegend",
+  "leagueNumber": 4,
   "battleTime": "20261221T082400.000Z",
   "gameMode": {
    "id": 72000464,
@@ -1985,6 +1996,7 @@
  },
  {
   "type": "PvP",
+  "leagueNumber": 1,
   "battleTime": "20261221T071900.000Z",
   "gameMode": {
    "id": 72000006,

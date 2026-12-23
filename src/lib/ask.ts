@@ -149,7 +149,7 @@ export async function askAi(app: App, message: string, chat: Chat, post: Post, o
   const invented = await send("invent", {
     language: lang,
     locked: locked.map(engine.cardName),
-    excluded: excluded.map(engine.cardName),
+    excluded: [...new Set([...excluded, ...app.settings.excluded.filter((id) => !locked.includes(id))])].map(engine.cardName),
     data,
   });
   if ("error" in invented) return { reply, note: noteFor(invented.error).replace(SIMPLE, CALCULATED) };

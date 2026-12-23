@@ -9,7 +9,7 @@ export async function noSidewaysScroll(page: Page) {
 
 /** The labels on a card tile may never cover each other. */
 export async function tilesReadable(page: Page) {
-  const bad = await page.locator(".tile").evaluateAll((tiles) =>
+  const bad = await page.locator(".tile:not(.empty-slot)").evaluateAll((tiles) =>
     tiles.flatMap((tile) => {
       const boxes = [...tile.querySelectorAll(".tile-elixir, .tile-level, .tile-forms span")].map((e) => e.getBoundingClientRect());
       const overlap = boxes.some((a, i) =>

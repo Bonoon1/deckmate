@@ -1,4 +1,5 @@
 import type { SlotName, SpecialKind } from "../config/deck-rules.ts";
+import type { Height } from "./heights.ts";
 
 export type CardId = number;
 export type Rarity = "common" | "rare" | "epic" | "legendary" | "champion";
@@ -139,6 +140,8 @@ export interface Evaluation {
   /** Battles with at least one deck that was not in the training battles. */
   unseenDecks: PartResult;
   modes: Record<"ranked" | "ladder", PartResult>;
+  /** Only heights with enough test battles. Missing in models from before 2026-12-23. */
+  heights?: (PartResult & Height & { mode: "ranked" | "ladder" })[];
   /** Seen from the favourite: the predicted chance against how often it really won. */
   calibration: { predicted: number; actual: number; games: number }[];
 }

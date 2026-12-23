@@ -2,32 +2,50 @@ import { createRuleChat } from "../chat/respond.ts";
 import {
   autoName,
   baselineModel,
+  buildCatalog,
   buildCollection,
   createEngine,
   createSearch,
+  ENOUGH_GAMES,
+  isAt,
   DECK_SIZE,
   formsFromFlag,
   formsInSlots,
   hasEstimate,
   metaDecksFrom,
+  leagueName,
   openSlots,
+  opponentsFor,
+  withNames,
   type ApiPlayerCard,
   type Collection,
   type Deck,
   type Engine,
   type Form,
+  type GameMode,
+  type Opponents,
+  type Place,
   type Search,
   type SlotRule,
   type StatsFile,
   type TrainingReport,
 } from "../engine/index.ts";
-import { readTime } from "./format.ts";
+import { readTime, whole } from "./format.ts";
 import { arenaNumber, type LiveData } from "./live.ts";
+import { DEFAULT_SETTINGS, type Settings } from "./settings.ts";
 import { sampleBattles, sampleEngineData, samplePlayer, sampleStats, type ApiBattle, type ApiPlayer } from "./sample.ts";
 
 /** Everything the screens show, for one player. All of them use the same engine. */
 export interface App {
   live: boolean;
+  /** What this app was made from, so a worker can make the same one. */
+  source: LiveData | null;
+  settings: Settings;
+  /** The mode decks are made for, and where the player stands in it. */
+  mode: GameMode;
+  place: Place;
+  /** The decks every score is worked out against; null while there are only made-up ones. */
+  opponents: Opponents | null;
   /** Where predictions come from: made up, worked out from card win rates, or a trained and tested model. */
   predictions: "sample" | "estimate" | "model";
   training: TrainingReport | null;
@@ -45,32 +63,92 @@ export interface App {
   chat: ReturnType<typeof createRuleChat>;
 }
 
-function build(live: LiveData | null): App {
-  const player = live?.player ?? samplePlayer;
+const count = (battles: readonly ApiBattle[], type: string) => battles.filter((b) => b.type === type).length;
+
+/** The mode someone plays most, going by the battles the game still has. */
+export const usualMode = (battles: readonly ApiBattle[]): GameMode => (count(battles, "pathOfLegend") > count(battles, "PvP") ? "ranked" : "ladder");
+
+export function placeOf(player: ApiPlayer, mode: GameMode): Place {
+  if (mode === "ladder") return { mode, league: null, rating: player.trophies };
+  const { leagueNumber = 1, trophies = 0 } = player.currentPathOfLegendSeasonResult ?? {};
+  return { mode, league: leagueNumber, rating: trophies };
+}
+
+/** A league that may say nothing: the lowest one is also what the game gives for someone who did not play this season. */
+export function leagueDoubt({ player, battles, place }: Pick<App, "player" | "battles" | "place">): string | null {
+  if (place.mode !== "ranked" || place.league !== 1 || count(battles, "pathOfLegend")) return null;
+  return player.currentPathOfLegendSeasonResult
+    ? `You have no recent Ranked battles. Everyone starts a season in ${leagueName(1)}, so your real level may be higher.`
+    : `The game gives no Ranked league for you, so this counts you as ${leagueName(1)}, where everyone starts.`;
+}
+
+/** Says against which decks everything is scored, and admits it when those are not really the player's own. */
+export function opponentsNote({ opponents }: Pick<App, "opponents">): string {
+  if (!opponents) return "";
+  const { exact, range, games, own, ownGames } = opponents;
+  if (exact) return `Every deck is scored against what is played most around you: ${range}, from ${whole(games)} played decks.`;
+  const little = games < ENOUGH_GAMES ? " That is still too little to be sure what you will meet." : "";
+  return ownGames === games
+    ? `Every deck is scored against what is played around you: ${range}, from only ${whole(games)} played decks.${little}`
+    : `Too little was collected at your own height (${own}: ${whole(ownGames)} played decks). Every deck is scored against the nearest instead: ${range}, from ${whole(games)} played decks.${little}`;
+}
+
+/** How the model did in newer battles at the player's own height; null when that was hardly tested. */
+export const testedHere = ({ engine, place }: Pick<App, "engine" | "place">) =>
+  engine.model.evaluation?.heights?.find((h) => h.mode === place.mode && isAt(h, place)) ?? null;
+
+let kept: { live: LiveData | null; mode: GameMode; value: ReturnType<typeof makeEngine> } | null = null;
+/** Making the engine is the slow part, so changing a preference does not repeat it. */
+function engineFor(live: LiveData | null, mode: GameMode) {
+  if (!kept || kept.live !== live || kept.mode !== mode) kept = { live, mode, value: makeEngine(live, placeOf(live?.player ?? samplePlayer, mode)) };
+  return kept.value;
+}
+
+function makeEngine(live: LiveData | null, place: Place) {
   const stats = live ? live.stats : sampleStats;
   const estimate = live && hasEstimate(stats) ? stats : null;
   const cards = live?.cards ?? sampleEngineData.cards;
-  let engine = createEngine({ ...sampleEngineData, cards });
+  const { roles } = sampleEngineData;
   const model = estimate && live?.model;
-  if (estimate)
-    engine = createEngine({
-      cards,
-      roles: sampleEngineData.roles,
-      model: model ?? baselineModel(estimate),
-      metaDecks: metaDecksFrom(estimate, engine.catalog),
-    });
+  const opponents = estimate && opponentsFor(estimate, place);
+  const catalog = buildCatalog(cards, roles);
+  const engine = createEngine(
+    estimate
+      ? {
+          cards,
+          roles,
+          model: model ?? baselineModel(estimate),
+          metaDecks: metaDecksFrom(estimate, catalog),
+          ...(opponents ? { field: withNames(opponents.decks, catalog) } : {}),
+        }
+      : { ...sampleEngineData, cards },
+  );
+  const predictions: App["predictions"] = model ? "model" : estimate ? "estimate" : "sample";
+  return { engine, stats, estimate, opponents, predictions };
+}
+
+function build(live: LiveData | null, settings: Settings): App {
+  const player = live?.player ?? samplePlayer;
+  const battles = live?.battles ?? sampleBattles;
+  const mode = settings.mode ?? usualMode(battles);
+  const { engine, stats, estimate, opponents, predictions } = engineFor(live, mode);
   const collection = buildCollection(player.cards);
-  // The stand-in shows every slot; a real one depends on the arena.
-  const slots = openSlots(live ? arenaNumber(player.arena.rawName) : undefined);
-  const search = createSearch(engine, { collection, slots });
+  // Ranked opens every slot, and so does the stand-in; on Trophy Road it depends on the arena.
+  const slots = openSlots(live && mode === "ladder" ? arenaNumber(player.arena.rawName) : undefined);
+  const search = createSearch(engine, { collection, slots, excluded: settings.excluded, priorities: settings.priorities });
   return {
     live: !!live,
-    predictions: model ? "model" : estimate ? "estimate" : "sample",
+    source: live,
+    settings,
+    mode,
+    place: placeOf(player, mode),
+    opponents,
+    predictions,
     training: live?.training ?? null,
     estimateBattles: estimate?.modes.ranked.battles ?? 0,
     fetchedAt: live?.fetchedAt ?? null,
     player,
-    battles: live?.battles ?? sampleBattles,
+    battles,
     stats,
     engine,
     collection,
@@ -80,10 +158,10 @@ function build(live: LiveData | null): App {
   };
 }
 
-let last: { live: LiveData | null; app: App } | null = null;
+let last: { live: LiveData | null; settings: Settings; app: App } | null = null;
 /** Building takes a moment, so the same data gives the same app object. */
-export function appFor(live: LiveData | null): App {
-  if (last?.live !== live || !last) last = { live, app: build(live) };
+export function appFor(live: LiveData | null, settings: Settings = DEFAULT_SETTINGS): App {
+  if (!last || last.live !== live || last.settings !== settings) last = { live, settings, app: build(live, settings) };
   return last.app;
 }
 
