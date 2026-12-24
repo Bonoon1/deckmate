@@ -14,7 +14,9 @@ import { MODE_NAMES } from "./HeightPicker";
 import { PreferencesLink } from "./PreferencesLink";
 
 const t = TEXT.en;
-const WORDS: Record<Count, string> = { 4: "Four", 3: "Three" };
+const WORDS = ["No", "One", "Two", "Three", "Four"] as const;
+/** The least the game takes. */
+const ENOUGH = Math.min(...SERIES_DECKS);
 const COUNTS = SERIES_DECKS.map((n) => [n, `${n} decks`] as const);
 
 /** One deck with the levels as they count in the league, which the normal deck card does not know about. */
@@ -93,16 +95,26 @@ function Result({ count, league }: { count: Count; league: number | null }) {
         {count > 3 && <Result count={3} league={league} />}
       </>
     );
+  const found = result.decks.length;
   return (
     <>
-      <p>
-        {WORDS[count]} decks without a shared card, chosen to be as strong as possible together.{" "}
-        {cap < MAX_GAME_LEVEL
-          ? `In your league a card above level ${cap} counts as level ${cap}, so the levels below are the ones that count there.`
-          : league
-            ? "In your league every card plays at your own level."
-            : "Your own card levels count until you choose a league."}
-      </p>
+      {found < count && (
+        <p className="banner">
+          {found === 1 ? "There is only 1 deck without a shared card that fits" : `There are ${found ? `only ${found}` : "no"} decks without a shared card that fit`}{" "}
+          your cards and preferences.{" "}
+          {found < ENOUGH ? `Crown Series needs at least ${ENOUGH}.` : "That is enough to enter."}
+        </p>
+      )}
+      {found > 0 && (
+        <p>
+          {WORDS[found]} {found === 1 ? "deck" : "decks"} without a shared card, chosen to be as strong as possible together.{" "}
+          {cap < MAX_GAME_LEVEL
+            ? `In your league a card above level ${cap} counts as level ${cap}, so the levels below are the ones that count there.`
+            : league
+              ? "In your league every card plays at your own level."
+              : "Your own card levels count until you choose a league."}
+        </p>
+      )}
       {result.decks.map((d) => (
         <SeriesDeck key={d.deck.cards.join()} {...d} title={d.name ?? deckName(app.engine, d.deck)} cap={cap} search={search} />
       ))}

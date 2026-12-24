@@ -85,6 +85,37 @@ test("three decks when four are not possible, with what is missing", async ({ pa
   await check(page, "Crown Series, only three possible");
 });
 
+test("fewer decks than asked, or none at all", async ({ page }) => {
+  // The search always fills a set by itself, so here the answer of the worker is cut short.
+  await page.addInitScript(() => {
+    const Real = window.Worker;
+    window.Worker = class extends Real {
+      override set onmessage(listener: ((e: MessageEvent) => void) | null) {
+        super.onmessage = ({ data }: MessageEvent) => {
+          const most = Number(sessionStorage.getItem("most") ?? 4);
+          const result = Array.isArray(data.result?.decks) ? { ...data.result, decks: data.result.decks.slice(0, most) } : data.result;
+          listener?.(new MessageEvent("message", { data: { ...data, result } }));
+        };
+      }
+    };
+  });
+  await open(page);
+  await expect(page.locator(".deck")).toHaveCount(4);
+  for (const [most, text] of [
+    [3, "There are only 3 decks without a shared card that fit your cards and preferences. That is enough to enter."],
+    [1, "There is only 1 deck without a shared card that fits your cards and preferences. Crown Series needs at least 3."],
+    [0, "There are no decks without a shared card that fit your cards and preferences. Crown Series needs at least 3."],
+  ] as const) {
+    await page.evaluate((n) => sessionStorage.setItem("most", String(n)), most);
+    await page.reload();
+    await expect(page.getByText(text)).toBeVisible();
+    await expect(page.locator(".deck")).toHaveCount(most);
+    await expect(page.getByText("chosen to be as strong as possible together")).toHaveCount(most ? 1 : 0);
+    await check(page, `Crown Series with ${most} decks`);
+  }
+  await shot(page, "series-none");
+});
+
 test("no decks with too few cards or trophies, and it says why", async ({ page }) => {
   await open(page, { cards: 20, trophies: 5200 });
   await expect(page.getByText("Crown Series opens at 6,000 trophies. You have 5,200")).toBeVisible();
