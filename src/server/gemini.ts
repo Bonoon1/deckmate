@@ -274,6 +274,7 @@ const STYLE_OF: Record<Language, string> = {
   nl: `Write in natural, informal Dutch, with "je", the way a good player explains it to a friend. Never translate card names. English game terms such as win condition, spell, counter and push are fine where a Dutch player would use them, but only where the sentence needs them.`,
 };
 const KNOWLEDGE = `You may use your own knowledge about how cards are played, work together and counter each other. Never give damage, hitpoints or other values.
+What stands under HOW THESE CARDS AND DECKS ARE PLAYED goes before your own memory: the game has changed since you learned it.
 The game gets new cards. If you do not know how a card plays, go by its roles in the data and do not make up how it works.`;
 
 export interface Invention {

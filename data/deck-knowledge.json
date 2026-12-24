@@ -1,0 +1,123 @@
+{
+  "formatVersion": 1,
+  "checked": "2026-12-24",
+  "basis": {
+    "plan, needs": "source",
+    "strugglesAgainst, tip, recognise": "judgement",
+    "betterAgainst": "counted in 85942 collected battles, in points of win rate with the standard error, after what both kinds win on their own; only differences of 2.5 standard errors or more"
+  },
+  "sources": {
+    "supercell-archetypes": {"title": "Supercell, Archetype Deck Challenge", "url": "https://supercell.com/en/games/clashroyale/blog/fun/archetype-deck-challenge/"},
+    "guide-archetypes": {"title": "GamingonPhone, deck archetypes", "url": "https://gamingonphone.com/guides/clash-royale-deck-archetypes", "published": "2025-03-01"}
+  },
+  "kinds": [
+    {
+      "id": "graveyard",
+      "name": "Graveyard",
+      "words": ["graveyard", "splashyard"],
+      "plan": "Put a tank in front of a tower, call up the Graveyard next to it and keep the defenders away with a spell or splash.",
+      "needs": ["Graveyard itself", "a tank or a spell that keeps defenders busy, such as Knight, Bowler or Poison", "splash damage to win on defence first"],
+      "strugglesAgainst": "Splash damage that stays at the tower: Valkyrie, Bowler, Poison or a splash troop the push cannot remove.",
+      "tip": "Defend first and use what survives as the tank for the next Graveyard.",
+      "recognise": {"cards": ["Graveyard"], "atLeast": 1},
+      "betterAgainst": [{"kind": "cycle", "points": 5.7, "error": 2.1}],
+      "sources": ["supercell-archetypes", "guide-archetypes"]
+    },
+    {
+      "id": "siege",
+      "name": "Siege",
+      "words": ["siege", "belegering"],
+      "plan": "Shoot a tower from your own side of the river with X-Bow or Mortar, and defend that building with everything else.",
+      "needs": ["X-Bow or Mortar", "cheap troops to protect it", "a small and a big spell to clear the way for its shots"],
+      "strugglesAgainst": "Tanks that soak up the shots, and spells that hurt buildings such as Earthquake, Rocket and Lightning.",
+      "tip": "Placed in the middle, the same building is a strong defence. Use it for attack when the opponent has just spent elixir.",
+      "recognise": {"cards": ["X-Bow", "Mortar"], "atLeast": 1},
+      "betterAgainst": [{"kind": "bait", "points": 5.7, "error": 1.8}],
+      "sources": ["supercell-archetypes", "guide-archetypes"]
+    },
+    {
+      "id": "air",
+      "name": "Air",
+      "words": ["air", "lavaloon", "lucht"],
+      "plan": "Let Lava Hound, Balloon or another flying attacker arrive while the opponent's few answers to air are used up.",
+      "needs": ["Lava Hound, Balloon or Minion Giant", "flying support", "a spell that kills shooters, such as Arrows, Fireball or Lightning"],
+      "strugglesAgainst": "Decks with several good shooters, Inferno Tower or Tesla, and fast attacks in the other lane.",
+      "tip": "Count how many cards the opponent has that reach air, and attack when the best one has just been played.",
+      "recognise": {"cards": ["Lava Hound", "Balloon", "Minion Giant"], "atLeast": 1},
+      "betterAgainst": [],
+      "sources": ["supercell-archetypes"]
+    },
+    {
+      "id": "split",
+      "name": "Split pressure",
+      "words": ["split lane", "split push", "split pressure"],
+      "plan": "Attack both lanes at once with Royal Hogs, Royal Recruits or Three Musketeers, so that one defence is not enough.",
+      "needs": ["a card that can be divided over two lanes", "a lead in elixir, or a cheap defence", "a spell that clears splash troops or buildings"],
+      "strugglesAgainst": "Splash damage on both sides and big spells such as Fireball and Lightning.",
+      "tip": "Look which lane the opponent defends with less, and support that one.",
+      "recognise": {"cards": ["Royal Hogs", "Royal Recruits", "Three Musketeers"], "atLeast": 1},
+      "betterAgainst": [{"kind": "siege", "points": 6.2, "error": 1.8}, {"kind": "cycle", "points": 4.3, "error": 1.2}],
+      "sources": ["supercell-archetypes"]
+    },
+    {
+      "id": "beatdown",
+      "name": "Beatdown",
+      "words": ["beatdown", "beat down"],
+      "plan": "Build one big push: a heavy tank at the back, then support behind it, until the defence breaks.",
+      "needs": ["a tank that walks to buildings, such as Golem, Giant or Goblin Giant", "support with splash and air defence", "a spell that clears the defence"],
+      "strugglesAgainst": "Tank killers such as Inferno Tower and P.E.K.K.A, and fast attacks in the other lane just after the tank is played.",
+      "tip": "Give up some tower health early and build the push when elixir comes in twice as fast.",
+      "recognise": {"cards": ["Golem", "Giant", "Electro Giant", "Goblin Giant", "Elixir Golem", "Royal Giant", "Rune Giant"], "atLeast": 1},
+      "betterAgainst": [{"kind": "siege", "points": 5.5, "error": 1.4}],
+      "sources": ["supercell-archetypes", "guide-archetypes"]
+    },
+    {
+      "id": "bait",
+      "name": "Bait",
+      "words": ["bait", "log bait", "logbait", "spell bait"],
+      "plan": "Play several cards that ask for the same small spell. When the spell is gone, the next one does the damage.",
+      "needs": ["at least three cards that a small spell answers", "a finisher such as Goblin Barrel or Skeleton Barrel", "a solid defence of a building or a sturdy troop"],
+      "strugglesAgainst": "Decks with two or more small spells, and splash troops that clear a swarm without a spell.",
+      "tip": "Watch which card the opponent uses the small spell on, and play the finisher right after.",
+      "recognise": {"cards": ["Goblin Barrel", "Skeleton Barrel", "Princess", "Goblin Gang", "Dart Goblin", "Skeleton Army", "Rascals", "Spear Goblins", "Minion Horde", "Suspicious Bush", "Goblins", "Bats"], "atLeast": 3},
+      "betterAgainst": [],
+      "sources": ["supercell-archetypes", "guide-archetypes"]
+    },
+    {
+      "id": "bridge-spam",
+      "name": "Bridge spam",
+      "words": ["bridge spam", "bridgespam"],
+      "plan": "Drop fast, strong troops at the bridge the moment the opponent is low on elixir, and keep the pressure on.",
+      "needs": ["at least two fast attackers, such as Bandit, Battle Ram, Ram Rider or Royal Ghost", "a troop that wins on defence", "an eye on the opponent's elixir"],
+      "strugglesAgainst": "Cheap defences and swarms in front of the attackers, and a counterattack in the other lane after a big drop.",
+      "tip": "Defend first; the best moment to attack is right after the opponent has played something expensive.",
+      "recognise": {"cards": ["Bandit", "Battle Ram", "Ram Rider", "Royal Ghost", "Dark Prince", "Prince", "Elite Barbarians", "Boss Bandit", "Golden Knight", "Lumberjack"], "atLeast": 2},
+      "betterAgainst": [],
+      "sources": ["supercell-archetypes", "guide-archetypes"]
+    },
+    {
+      "id": "cycle",
+      "name": "Fast cycle",
+      "words": ["cycle", "fast cycle", "hog cycle"],
+      "plan": "Keep the deck cheap, so the attacker comes back before the opponent has the answer again, and add up small damage.",
+      "needs": ["one cheap attacker, most often Hog Rider", "several cards of one or two elixir", "a cheap building or shooter for defence"],
+      "strugglesAgainst": "Big pushes when elixir comes in twice as fast, and attacks in both lanes at once.",
+      "tip": "Count the opponent's cards: attack when the best answer is still a few cards away.",
+      "recognise": {"elixirAtMost": 3.3},
+      "betterAgainst": [{"kind": "bait", "points": 3.8, "error": 1.1}],
+      "sources": ["supercell-archetypes", "guide-archetypes"]
+    },
+    {
+      "id": "control",
+      "name": "Control",
+      "words": ["control", "controle"],
+      "plan": "Win every defence for less elixir than the opponent spent, and walk on with whatever survives.",
+      "needs": ["a strong defender such as P.E.K.K.A, Mega Knight or Bowler", "spells that remove support troops", "a small, safe way to do damage, such as Miner or a spell"],
+      "strugglesAgainst": "Attackers from a distance such as X-Bow, and decks that give no troop to win elixir from.",
+      "tip": "Do not hurry: the attack starts with a defender that is still alive.",
+      "recognise": {"cards": ["P.E.K.K.A", "Mega Knight", "Bowler", "Miner", "Barbarian King", "Mighty Miner", "Poison", "Rocket"], "atLeast": 1, "onlyWithoutOthers": true},
+      "betterAgainst": [],
+      "sources": ["supercell-archetypes", "guide-archetypes"]
+    }
+  ]
+}

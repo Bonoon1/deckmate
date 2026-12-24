@@ -1,0 +1,1819 @@
+{
+  "formatVersion": 1,
+  "level": 11,
+  "checked": "2026-12-24",
+  "basis": {
+    "facts": "source, except the fields a card lists under judged",
+    "evolution, hero, ability": "source",
+    "play": "judgement, in own words",
+    "disputed": "counters in play that 85942 collected battles and the live model of 2026-12-24 both contradict"
+  },
+  "sources": {
+    "cards-list": {"title": "Bloxodes, all cards", "url": "https://bloxodes.com/wiki/clash-royale/cards", "published": "2026-12-15"},
+    "data-2023": {"title": "RoyaleAPI card data, last changed in October 2023", "url": "https://github.com/RoyaleAPI/cr-api-data", "published": "2023-10-18"},
+    "evolutions-list": {"title": "Bloxodes, all Evolutions", "url": "https://bloxodes.com/wiki/clash-royale/evolutions", "published": "2026-12-15"},
+    "guide-barbarian-king": {"title": "Timesaver, Barbarian King guide", "url": "https://timesaver.gg/blog/barbarian-king-clash-royale", "published": "2026-12-15"},
+    "guide-minion-giant": {"title": "LDPlayer, Minion Giant guide", "url": "https://www.ldplayer.net/blog/clash-royale-minion-giant-guide.html", "published": "2026-09-17"},
+    "guide-ronin": {"title": "LDShop, Ronin deck guide", "url": "https://www.ldshop.gg/blog/clash-royale-gp/best-ronin-deck-guide.html", "published": "2026-07"},
+    "heroes-list": {"title": "Bloxodes, all Heroes", "url": "https://bloxodes.com/wiki/clash-royale/heroes", "published": "2026-12-15"},
+    "supercell-2017-03": {"title": "Supercell, balance changes March 2017 (which stuns reset an attack)", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/balance-changes-coming-2/", "published": "2017-03-13"},
+    "supercell-2022-04": {"title": "Supercell, balance changes April 2022", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/balance-changes-april-2022/", "published": "2022-04"},
+    "supercell-2023-10-03": {"title": "Supercell, balance changes october 2023", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/balance-changes-october-2023/", "published": "2023-10-03"},
+    "supercell-2024-01-04": {"title": "Supercell, january balance changes", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/january-balance-changes/", "published": "2024-01-04"},
+    "supercell-2024-05-07": {"title": "Supercell, may balance changes", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/may-balance-changes/", "published": "2024-05-07"},
+    "supercell-2024-06-16": {"title": "Supercell, june balance changes", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/june-balance-changes/", "published": "2024-06-16"},
+    "supercell-2024-07-02": {"title": "Supercell, july balance changes", "url": "https://supercell.com/en/games/clashroyale/blog/news/july-balance-changes/", "published": "2024-07-02"},
+    "supercell-2024-08-06": {"title": "Supercell, august balance changes", "url": "https://supercell.com/en/games/clashroyale/blog/news/august-balance-changes/", "published": "2024-08-06"},
+    "supercell-2024-10-08": {"title": "Supercell, october balance changes", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/october-balance-changes/", "published": "2024-10-08"},
+    "supercell-2025-01-07": {"title": "Supercell, january balance changes 2", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/january-balance-changes-2/", "published": "2025-01-07"},
+    "supercell-2025-02-04": {"title": "Supercell, february balance changes", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/february-balance-changes/", "published": "2025-02-04"},
+    "supercell-2025-03-04": {"title": "Supercell, march balance changes", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/march-balance-changes/", "published": "2025-03-04"},
+    "supercell-2025-04-06-season": {"title": "Supercell, a tale of thieves season", "url": "https://supercell.com/en/games/clashroyale/blog/news/a-tale-of-thieves-season/", "published": "2025-04-06"},
+    "supercell-2025-04-09": {"title": "Supercell, april balance changes", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/april-balance-changes/", "published": "2025-04-09"},
+    "supercell-2025-05-05": {"title": "Supercell, may balance changes 2", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/may-balance-changes-2/", "published": "2025-05-05"},
+    "supercell-2025-06-02": {"title": "Supercell, june balance changes 2", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/june-balance-changes-2/", "published": "2025-06-02"},
+    "supercell-2025-07-07": {"title": "Supercell, july balance changes 2", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/july-balance-changes-2/", "published": "2025-07-07"},
+    "supercell-2025-07-07-season": {"title": "Supercell, new season dress to empress", "url": "https://supercell.com/en/games/clashroyale/blog/news/new-season-dress-to-empress/", "published": "2025-07-07"},
+    "supercell-2025-08-04": {"title": "Supercell, august balance changes 2", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/august-balance-changes-2/", "published": "2025-08-04"},
+    "supercell-2025-08-04-season": {"title": "Supercell, new season fired up", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/new-season-fired-up/", "published": "2025-08-04"},
+    "supercell-2025-09-01": {"title": "Supercell, september balance changes", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/september-balance-changes/", "published": "2025-09-01"},
+    "supercell-2025-09-01-season": {"title": "Supercell, new season back to drool", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/new-season-back-to-drool/", "published": "2025-09-01"},
+    "supercell-2025-10-24": {"title": "Supercell, october balance changes 2", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/october-balance-changes-2/", "published": "2025-10-24"},
+    "supercell-2025-11-03": {"title": "Supercell, november balance changes 2", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/november-balance-changes-2/", "published": "2025-11-03"},
+    "supercell-2025-11-26-season": {"title": "Supercell, new season when hogs fly", "url": "https://supercell.com/en/games/clashroyale/blog/news/new-season-when-hogs-fly/", "published": "2025-11-26"},
+    "supercell-2025-12-01": {"title": "Supercell, december balance changes", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/december-balance-changes/", "published": "2025-12-01"},
+    "supercell-2026-01-12": {"title": "Supercell, january balance changes 26", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/january-balance-changes-26/", "published": "2026-01-12"},
+    "supercell-2026-02-02": {"title": "Supercell, february balance changes 26", "url": "https://supercell.com/en/games/clashroyale/blog/news/february-balance-changes-26/", "published": "2026-02-02"},
+    "supercell-2026-03-04": {"title": "Supercell, march balance changes 2026", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/march-balance-changes-2026/", "published": "2026-03-04"},
+    "supercell-2026-04-07": {"title": "Supercell, april26 balance changes", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/april26-balance-changes/", "published": "2026-04-07"},
+    "supercell-2026-05-04": {"title": "Supercell, may balance changes 2026", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/may-balance-changes-2026/", "published": "2026-05-04"},
+    "supercell-2026-06-01": {"title": "Supercell, june balance changes 2026", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/june-balance-changes-2026/", "published": "2026-06-01"},
+    "supercell-2026-07-06": {"title": "Supercell, july balance changes 2026", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/july-balance-changes-2026/", "published": "2026-07-06"},
+    "supercell-2026-07-06-season": {"title": "Supercell, new season honor and exile", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/new-season-honor-and-exile/", "published": "2026-07-06"},
+    "supercell-2026-08-04": {"title": "Supercell, final august balance changes 826", "url": "https://supercell.com/en/games/clashroyale/blog/news/final-august-balance-changes-826/", "published": "2026-08-04"},
+    "supercell-2026-09-07-season": {"title": "Supercell, new season minion academy", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/new-season-minion-academy/", "published": "2026-09-07"},
+    "supercell-2026-09-23": {"title": "Supercell, september balance changes 2027", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/september-balance-changes-2027/", "published": "2026-09-23"},
+    "supercell-2026-10-06": {"title": "Supercell, october balance changes 2026", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/october-balance-changes-2026/", "published": "2026-10-06"},
+    "supercell-2026-12-01-season": {"title": "Supercell, new season fight the holiday spirit", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/new-season-fight-the-holiday-spirit/", "published": "2026-12-01"},
+    "supercell-2026-12-08": {"title": "Supercell, december 2026 balance changes", "url": "https://supercell.com/en/games/clashroyale/blog/release-notes/december-2026-balance-changes/", "published": "2026-12-08"}
+  },
+  "cards": {
+    "26000000": {
+      "name": "Knight",
+      "facts": {"targets": "ground", "hits": "single", "speed": "medium", "range": 1.2, "hitSpeed": 1.2, "units": 1, "hitpoints": 1766, "damage": 202},
+      "evolution": {"cycles": 2, "does": "While he is not attacking he takes much less damage, so he is hard to stop on the walk to a target."},
+      "hero": {"elixir": 2, "does": "Triumphant Taunt: gets a shield and makes nearby enemy troops and buildings attack him for a moment."},
+      "play": {
+        "job": "Cheap, sturdy all-round tank that takes hits for ranged troops on defence and leads small pushes.",
+        "strongAgainst": ["Bandit", "Dart Goblin", "Princess", "Musketeer", "Magic Archer", "Ice Wizard", "Wizard", "Electro Wizard"],
+        "weakTo": ["Mini P.E.K.K.A", "P.E.K.K.A", "Minions", "Baby Dragon", "Skeleton Army", "Barbarians", "Valkyrie"],
+        "worksWith": ["Musketeer", "Archers", "Princess", "Goblin Barrel", "Ice Wizard", "Graveyard"],
+        "why": "He costs little for the damage he soaks up, which makes most defences a good trade. He hits one ground troop at a time, so swarms and air wear him down.",
+        "mistake": "Expecting him to stop a swarm or anything that flies without a ranged troop behind him."
+      },
+      "disputed": ["Valkyrie"],
+      "sources": ["data-2023", "evolutions-list", "heroes-list"]
+    },
+    "26000001": {
+      "name": "Archers",
+      "facts": {"targets": "air and ground", "hits": "single", "speed": "medium", "range": 5.0, "hitSpeed": 0.9, "units": 2, "hitpoints": 304, "damage": 112},
+      "evolution": {"cycles": 2, "does": "Shoot from further away, and hit harder at targets in the far part of their range."},
+      "play": {
+        "job": "Cheap pair of shooters against air and ground that survives some small spells.",
+        "strongAgainst": ["Minions", "Balloon", "Bats", "Mega Minion", "Inferno Dragon", "Fire Spirit", "Ice Spirit"],
+        "weakTo": ["Fireball", "Arrows", "Valkyrie", "Baby Dragon", "Bandit", "Wizard", "Mega Knight", "Poison"],
+        "worksWith": ["X-Bow", "Mortar", "Knight", "Hog Rider", "Giant", "Tesla", "Royal Giant"],
+        "why": "Split over both lanes or behind a tank, they are steady damage for little elixir. At equal levels Zap and The Log do not kill them, Arrows does.",
+        "mistake": "Placing both together when splash is coming."
+      },
+      "sources": ["data-2023", "supercell-2025-08-04", "evolutions-list"]
+    },
+    "26000002": {
+      "name": "Goblins",
+      "facts": {"targets": "ground", "hits": "single", "speed": "very fast", "range": 0.5, "hitSpeed": 1.1, "units": 4, "hitpoints": 202, "damage": 125},
+      "hero": {"elixir": 1, "does": "Banner Brigade: the last one drops a banner, and for a few seconds the player can call in a smaller group there."},
+      "play": {
+        "job": "Four fast melee Goblins for a cheap, quick surround.",
+        "strongAgainst": ["Mini P.E.K.K.A", "Prince", "Hog Rider", "Miner", "Bandit", "Goblin Barrel", "P.E.K.K.A"],
+        "weakTo": ["The Log", "Arrows", "Valkyrie", "Bomber", "Barbarian Barrel", "Baby Dragon", "Wizard", "Firecracker", "Giant Snowball"],
+        "worksWith": ["Hog Rider", "Wall Breakers", "Balloon", "Giant", "Prince", "Mortar", "Minions"],
+        "why": "They do a lot of damage for two elixir and survive a Zap at equal levels, but not The Log or Arrows.",
+        "mistake": "Playing them against splash damage."
+      },
+      "disputed": ["Barbarian Barrel"],
+      "sources": ["data-2023", "supercell-2026-08-04", "heroes-list"]
+    },
+    "26000003": {
+      "name": "Giant",
+      "facts": {"targets": "buildings", "hits": "single", "speed": "slow", "range": 1.2, "hitSpeed": 1.5, "units": 1, "hitpoints": 3968, "damage": 254},
+      "evolution": {"cycles": 1, "does": "From half health he leaves a trail of rage behind him that speeds up everyone walking in it, himself included."},
+      "hero": {"elixir": 2, "does": "Heroic Hurl: throws the healthiest enemy troop within reach away over the arena, with damage and a stun where it lands."},
+      "play": {
+        "job": "Affordable tank that walks to buildings while support troops shoot from behind him.",
+        "strongAgainst": ["Mortar", "X-Bow"],
+        "weakTo": ["Inferno Tower", "Inferno Dragon", "P.E.K.K.A", "Mini P.E.K.K.A", "Barbarians", "Skeleton Army", "Tesla", "Cannon", "Tombstone"],
+        "worksWith": ["Musketeer", "Witch", "Mini P.E.K.K.A", "Prince", "Dark Prince", "Bomber", "Mega Minion", "Arrows", "Zap"],
+        "why": "He costs less than Golem, so there is elixir left for support right away. Alone he does nothing against a defender: the troops behind him win the attack.",
+        "mistake": "Playing him at the bridge without elixir for the troops behind him."
+      },
+      "disputed": ["Tesla", "Tombstone"],
+      "sources": ["data-2023", "supercell-2026-02-02", "evolutions-list", "heroes-list"]
+    },
+    "26000004": {
+      "name": "P.E.K.K.A",
+      "facts": {"targets": "ground", "hits": "single", "speed": "slow", "range": 1.2, "hitSpeed": 1.8, "units": 1, "hitpoints": 3891, "damage": 867},
+      "evolution": {"cycles": 1, "does": "Heals each time she defeats something, more for a bigger target, even above full health."},
+      "play": {
+        "job": "The heaviest tank killer; stops every ground push and leads a counter push.",
+        "strongAgainst": ["Giant", "Golem", "Mega Knight", "Royal Giant", "Knight", "Prince", "Mini P.E.K.K.A", "Elite Barbarians", "Electro Giant", "Barbarian King", "Hog Rider"],
+        "weakTo": ["Skeleton Army", "Goblin Gang", "Minions", "Bats", "Inferno Tower", "Inferno Dragon", "Balloon", "Skeletons", "Witch", "Ronin"],
+        "worksWith": ["Electro Wizard", "Battle Ram", "Bandit", "Royal Ghost", "Magic Archer", "Zap", "Barbarian Barrel", "Dark Prince"],
+        "why": "No ground troop wins a duel with her for the same elixir. She is slow and swings slowly, so cheap swarms and flying troops keep her busy.",
+        "mistake": "Placing her at the bridge instead of defending with her first."
+      },
+      "sources": ["data-2023", "supercell-2026-12-08", "evolutions-list"]
+    },
+    "26000005": {
+      "name": "Minions",
+      "facts": {"targets": "air and ground", "hits": "single", "flying": true, "speed": "fast", "range": 2.5, "hitSpeed": 1.2, "units": 3, "hitpoints": 230, "damage": 107},
+      "play": {
+        "job": "Three flying attackers for cheap damage per second and air defence.",
+        "strongAgainst": ["Mini P.E.K.K.A", "Knight", "Valkyrie", "Mega Knight", "Prince", "Balloon", "Hog Rider", "P.E.K.K.A", "Bowler", "Royal Giant"],
+        "weakTo": ["Arrows", "Fireball", "Baby Dragon", "Wizard", "Witch", "Executioner", "Archers", "Musketeer", "Firecracker", "Electro Wizard", "Skeleton Dragons"],
+        "worksWith": ["Lava Hound", "Balloon", "Giant", "Miner", "Hog Rider", "Goblin Barrel", "Golem"],
+        "why": "Most ground troops cannot hit back. They survive a Zap at equal levels but not Arrows, so they pair well with cards that draw out Arrows.",
+        "mistake": "Playing them in reach of a tower and a splash troop together."
+      },
+      "disputed": ["Hog Rider"],
+      "sources": ["data-2023", "supercell-2025-08-04", "supercell-2025-10-24", "supercell-2026-02-02"]
+    },
+    "26000006": {
+      "name": "Balloon",
+      "facts": {"targets": "buildings", "hits": "single", "flying": true, "speed": "medium", "range": 0.1, "hitSpeed": 2.0, "units": 1, "hitpoints": 1676, "damage": 640, "special": "Flies at buildings only and drops a bomb when it is shot down."},
+      "hero": {"elixir": 2, "does": "Coffin Cadets: a Skeletrooper jumps on the nearest ground enemy, hurts it on landing and fights on."},
+      "play": {
+        "job": "Flying win condition with a huge hit on buildings; often ends a game in one connection.",
+        "strongAgainst": ["Cannon", "Mortar", "X-Bow", "P.E.K.K.A", "Valkyrie", "Mega Knight", "Knight", "Bowler", "Goblin Cage", "Prince", "Bomb Tower"],
+        "weakTo": ["Musketeer", "Archers", "Tesla", "Inferno Tower", "Inferno Dragon", "Mega Minion", "Minions", "Hunter", "Executioner", "Tornado", "Electro Wizard"],
+        "worksWith": ["Lava Hound", "Freeze", "Rage", "Lumberjack", "Miner", "Bowler", "Barbarian Barrel", "Arrows", "Tornado"],
+        "why": "No ground attacker can touch it, so a defence without enough air damage loses the tower. It is alone without help: clear or distract the air defence first.",
+        "mistake": "Sending it in without knowing which air defence the opponent still has."
+      },
+      "sources": ["data-2023", "supercell-2026-02-02", "heroes-list"]
+    },
+    "26000007": {
+      "name": "Witch",
+      "facts": {"targets": "air and ground", "hits": "area", "speed": "medium", "range": 5.5, "hitSpeed": 1.1, "units": 1, "hitpoints": 838, "damage": 134},
+      "evolution": {"cycles": 1, "does": "The Skeletons of her first wave heal her when they fall, even above her normal health."},
+      "play": {
+        "job": "Support that keeps raising Skeletons in front of her and does splash damage at range, air included.",
+        "strongAgainst": ["Mini P.E.K.K.A", "P.E.K.K.A", "Prince", "Skeleton Army", "Minions", "Hog Rider", "Inferno Dragon", "Bats"],
+        "weakTo": ["Fireball", "Lightning", "Rocket", "Poison", "Valkyrie", "Mega Knight", "Bandit", "Executioner"],
+        "worksWith": ["Giant", "Golem", "Mega Knight", "Skeleton Barrel", "Battle Healer"],
+        "why": "Her Skeletons absorb slow single hits while she shoots over them. Splash that reaches past the Skeletons, or a big spell, takes away the whole investment.",
+        "mistake": "Placing her where one Fireball or Lightning hits both her and the tower."
+      },
+      "disputed": ["Bandit"],
+      "sources": ["data-2023", "evolutions-list"]
+    },
+    "26000008": {
+      "name": "Barbarians",
+      "facts": {"targets": "ground", "hits": "single", "speed": "medium", "range": 0.7, "hitSpeed": 1.4, "units": 5, "hitpoints": 716, "damage": 192},
+      "evolution": {"cycles": 1, "does": "Every hit makes them hit and move faster for a few seconds."},
+      "play": {
+        "job": "Five sturdy melee troops that together take down any ground tank.",
+        "strongAgainst": ["Hog Rider", "Giant", "Royal Giant", "Golem", "P.E.K.K.A", "Mini P.E.K.K.A", "Ram Rider", "Knight", "Battle Ram", "Prince"],
+        "weakTo": ["Fireball", "Valkyrie", "Mega Knight", "Wizard", "Bomber", "Baby Dragon", "Minions", "Bowler", "Lightning", "Balloon"],
+        "worksWith": ["Hog Rider", "Royal Giant", "Mega Knight", "Rage", "Balloon", "Battle Ram"],
+        "why": "They have too much health for a small spell and do great damage together. Splash and anything that flies beats them.",
+        "mistake": "Bunching them up against splash damage; around the target they last longer."
+      },
+      "disputed": ["Lightning"],
+      "sources": ["data-2023", "supercell-2026-03-04", "supercell-2026-08-04", "evolutions-list"]
+    },
+    "26000009": {
+      "name": "Golem",
+      "facts": {"targets": "buildings", "hits": "single", "speed": "slow", "range": 0.75, "hitSpeed": 2.5, "units": 1, "hitpoints": 5120, "damage": 312, "special": "Attacks buildings only, explodes when he falls and leaves two Golemites that do the same."},
+      "play": {
+        "job": "The heaviest building-attacker, made for one big push; breaks into two Golemites.",
+        "strongAgainst": ["Mortar", "X-Bow"],
+        "weakTo": ["Inferno Tower", "Inferno Dragon", "P.E.K.K.A", "Mini P.E.K.K.A", "Barbarians", "Lumberjack", "Skeleton Army", "Elite Barbarians"],
+        "worksWith": ["Night Witch", "Baby Dragon", "Lumberjack", "Mega Minion", "Tornado", "Lightning", "Electro Dragon", "Elixir Collector"],
+        "why": "Behind so much health the support troops get time to win. Eight elixir at once leaves both towers open for a while, so the timing decides.",
+        "mistake": "Playing him at the bridge, or in single elixir while the opponent can attack the other lane."
+      },
+      "sources": ["data-2023"]
+    },
+    "26000010": {
+      "name": "Skeletons",
+      "facts": {"targets": "ground", "hits": "single", "speed": "fast", "range": 0.5, "hitSpeed": 1.1, "units": 3, "hitpoints": 81, "damage": 81},
+      "evolution": {"cycles": 2, "does": "Each hit adds another Skeleton to the group, up to a limit, so a few left alone grow into a swarm."},
+      "play": {
+        "job": "The cheapest cycle card: distracts and surrounds single-target attackers, and brings the next card back sooner.",
+        "strongAgainst": ["Mini P.E.K.K.A", "P.E.K.K.A", "Prince", "Sparky", "Hunter", "Ram Rider"],
+        "weakTo": ["The Log", "Zap", "Arrows", "Valkyrie", "Baby Dragon", "Bomber", "Electro Spirit"],
+        "worksWith": ["Hog Rider", "X-Bow", "Ice Spirit", "Ice Golem", "Musketeer", "Cannon"],
+        "why": "A slow, hard hitter wastes a full swing on each Skeleton while the towers shoot. Any splash or spell removes them at once.",
+        "mistake": "Playing them against splash damage, or in front of a troop instead of around it."
+      },
+      "disputed": ["Ram Rider", "Valkyrie"],
+      "sources": ["data-2023", "supercell-2025-10-24", "evolutions-list"]
+    },
+    "26000011": {
+      "name": "Valkyrie",
+      "facts": {"targets": "ground", "hits": "area", "speed": "medium", "range": 1.2, "hitSpeed": 1.5, "units": 1, "hitpoints": 1908, "damage": 267, "special": "Hits everything around her at once, not only in front."},
+      "evolution": {"cycles": 2, "does": "Every swing pulls nearby troops towards her with a small whirlwind that also does light damage, air included."},
+      "hero": {"elixir": 3, "does": "Wild Whirlwind: spins from enemy to enemy over a few tiles and takes a little less damage while doing so."},
+      "play": {
+        "job": "Mini tank that hits all ground troops around her; the standard answer to ground swarms.",
+        "strongAgainst": ["Skeleton Army", "Goblin Gang", "Barbarians", "Guards", "Witch", "Goblins", "Royal Ghost", "Graveyard", "Archers"],
+        "weakTo": ["Minions", "Baby Dragon", "Mini P.E.K.K.A", "P.E.K.K.A", "Inferno Dragon", "Bats", "Balloon"],
+        "worksWith": ["Hog Rider", "Musketeer", "Goblin Barrel", "Giant", "Balloon"],
+        "why": "She survives a whole swarm while killing it, and then walks on as the front of a counter push. She cannot hit air and does little damage to one tank.",
+        "mistake": "Leaving her alone against a tank or flying troops."
+      },
+      "sources": ["data-2023", "evolutions-list", "heroes-list"]
+    },
+    "26000012": {
+      "name": "Skeleton Army",
+      "facts": {"targets": "ground", "hits": "single", "speed": "fast", "range": 0.5, "hitSpeed": 1.0, "units": 15, "hitpoints": 81, "damage": 81},
+      "evolution": {"cycles": 2, "does": "A Skeleton general joins the army; while the general lives, fallen Skeletons fight on as untouchable ghosts."},
+      "play": {
+        "job": "Cheap swarm that kills any lone tank or hard hitter that has no splash damage next to it.",
+        "strongAgainst": ["P.E.K.K.A", "Mini P.E.K.K.A", "Prince", "Giant", "Hog Rider", "Royal Giant", "Golem", "Bandit", "Elite Barbarians", "Ram Rider"],
+        "weakTo": ["The Log", "Zap", "Arrows", "Valkyrie", "Bomber", "Baby Dragon", "Wizard", "Barbarian Barrel", "Giant Snowball", "Mega Knight", "Dark Prince"],
+        "worksWith": ["Goblin Barrel", "Princess", "Prince", "Inferno Tower", "Skeleton Barrel"],
+        "why": "Fifteen weak attackers do far more damage per elixir than any single troop, as long as they stay alive. One cheap spell undoes the card, so it works best after that spell is gone.",
+        "mistake": "Playing it when the opponent still holds a small spell."
+      },
+      "sources": ["data-2023", "evolutions-list"]
+    },
+    "26000013": {
+      "name": "Bomber",
+      "facts": {"targets": "ground", "hits": "area", "speed": "medium", "range": 4.5, "hitSpeed": 1.8, "units": 1, "hitpoints": 304, "damage": 212},
+      "evolution": {"cycles": 2, "does": "The bomb bounces on and goes off again further ahead; it never hits the same troop twice."},
+      "play": {
+        "job": "Two-elixir splash against ground troops.",
+        "strongAgainst": ["Skeleton Army", "Goblin Gang", "Barbarians", "Goblins", "Guards", "Royal Recruits", "Skeletons", "Witch", "Royal Hogs", "Tombstone"],
+        "weakTo": ["Minions", "Bats", "Baby Dragon", "The Log", "Arrows", "Bandit", "Fireball", "Balloon", "Miner", "Dart Goblin"],
+        "worksWith": ["Giant", "Knight", "Prince", "Royal Giant", "Hog Rider", "Valkyrie", "P.E.K.K.A"],
+        "why": "Behind something sturdy he does as much splash as troops of twice his cost. He cannot hit air and dies to nearly every spell.",
+        "mistake": "Playing him without anything in front of him."
+      },
+      "sources": ["data-2023", "supercell-2025-10-24", "supercell-2026-09-23", "evolutions-list"]
+    },
+    "26000014": {
+      "name": "Musketeer",
+      "facts": {"targets": "air and ground", "hits": "single", "speed": "medium", "range": 6.0, "hitSpeed": 1.0, "units": 1, "hitpoints": 720, "damage": 218},
+      "evolution": {"cycles": 2, "does": "Starts with a few sniper shots that hit much harder and reach far along the lane, but not at Crown Towers."},
+      "hero": {"elixir": 3, "does": "Trusty Turret: sets down a short-range turret in front of her that shoots air and ground for some seconds."},
+      "play": {
+        "job": "Reliable single-target shooter against air and ground; the backbone of many defences.",
+        "strongAgainst": ["Balloon", "Baby Dragon", "Minions", "Mega Minion", "Inferno Dragon", "Hog Rider", "Flying Machine", "Lava Hound", "Ice Golem"],
+        "weakTo": ["Fireball", "Lightning", "Rocket", "Skeleton Army", "Goblin Gang", "Bandit", "Miner", "Minion Horde"],
+        "worksWith": ["Hog Rider", "Knight", "Ice Golem", "Giant", "Cannon", "Valkyrie", "Skeletons"],
+        "why": "Her range lets her cover a defence and then walk on behind a tank. A Fireball leaves her almost dead, and a Zap or The Log finishes it.",
+        "mistake": "Placing her next to the tower, where a Fireball hits both."
+      },
+      "sources": ["data-2023", "evolutions-list", "heroes-list"]
+    },
+    "26000015": {
+      "name": "Baby Dragon",
+      "facts": {"targets": "air and ground", "hits": "area", "flying": true, "speed": "fast", "range": 3.5, "hitSpeed": 1.5, "units": 1, "hitpoints": 1152, "damage": 168},
+      "evolution": {"cycles": 2, "does": "A gust of wind goes with him that slows enemy troops and speeds up his own side."},
+      "play": {
+        "job": "Sturdy flying splash support for almost every push.",
+        "strongAgainst": ["Skeleton Army", "Goblin Gang", "Minions", "Bats", "Barbarians", "Valkyrie", "Knight", "Witch", "Princess", "Graveyard"],
+        "weakTo": ["Musketeer", "Inferno Dragon", "Mega Minion", "Electro Wizard", "Tesla", "Lightning", "Archer Queen", "Hunter"],
+        "worksWith": ["Golem", "Lava Hound", "Balloon", "Tornado", "Night Witch", "Graveyard"],
+        "why": "He flies, so ground troops cannot touch him, and he survives a Fireball. His damage to a single target is low, so tanks walk on.",
+        "mistake": "Expecting him to stop a tank alone."
+      },
+      "sources": ["data-2023", "supercell-2026-07-06", "evolutions-list"]
+    },
+    "26000016": {
+      "name": "Prince",
+      "facts": {"targets": "ground", "hits": "single", "speed": "medium", "range": 1.6, "hitSpeed": 1.4, "units": 1, "hitpoints": 1920, "damage": 392, "special": "Does double damage after a short run-up and can jump over the river."},
+      "play": {
+        "job": "Charger with a very heavy first hit, against tanks and buildings.",
+        "strongAgainst": ["Giant", "Royal Giant", "Hog Rider", "Knight", "Valkyrie", "Musketeer", "Bowler", "Golem"],
+        "weakTo": ["Skeleton Army", "Goblin Gang", "Skeletons", "Minions", "Barbarians", "P.E.K.K.A", "Electro Wizard", "Ronin", "Guards", "Bats", "Tombstone"],
+        "worksWith": ["Dark Prince", "Giant", "Zap", "Bomber", "Miner", "Goblin Barrel", "Rage"],
+        "why": "If nothing stands in his way, the charge does double damage and a tower is half gone. One cheap distraction in his path takes the charge away.",
+        "mistake": "Charging straight into the bait that the opponent keeps for him."
+      },
+      "sources": ["data-2023"]
+    },
+    "26000017": {
+      "name": "Wizard",
+      "facts": {"targets": "air and ground", "hits": "area", "speed": "medium", "range": 5.5, "hitSpeed": 1.4, "units": 1, "hitpoints": 754, "damage": 304},
+      "evolution": {"cycles": 1, "does": "Starts with a shield that breaks with a blast, which hurts and pushes back lighter troops nearby."},
+      "hero": {"elixir": 1, "does": "Fiery Flight: flies for a few seconds, out of reach of ground attacks, and throws fire tornadoes that pull enemies in."},
+      "play": {
+        "job": "Ranged splash support that clears swarms in the air and on the ground.",
+        "strongAgainst": ["Skeleton Army", "Minion Horde", "Minions", "Barbarians", "Goblin Gang", "Bats", "Witch", "Lava Hound", "Royal Hogs"],
+        "weakTo": ["Fireball", "Lightning", "Rocket", "Knight", "Bandit", "Mini P.E.K.K.A", "Prince", "Miner"],
+        "worksWith": ["Giant", "Mega Knight", "P.E.K.K.A", "Hog Rider", "Balloon"],
+        "why": "Behind a tank he removes everything that tries to swarm it. He is fragile for 5 elixir, and one Fireball almost kills him.",
+        "mistake": "Placing him next to the tower or another support troop, so one spell hits both."
+      },
+      "disputed": ["Miner"],
+      "sources": ["data-2023", "supercell-2024-08-06", "supercell-2026-09-23", "evolutions-list", "heroes-list"]
+    },
+    "26000018": {
+      "name": "Mini P.E.K.K.A",
+      "facts": {"targets": "ground", "hits": "single", "speed": "fast", "range": 0.8, "hitSpeed": 1.6, "units": 1, "hitpoints": 1390, "damage": 754},
+      "hero": {"elixir": 1, "does": "Breakfast Boost: cooks pancakes while he is on the field; eating them raises his level and heals him, so waiting makes it stronger."},
+      "play": {
+        "job": "Cheap tank killer that also threatens a tower when ignored.",
+        "strongAgainst": ["Hog Rider", "Giant", "Royal Giant", "Prince", "Knight", "Valkyrie", "Golem", "Mega Knight", "Ram Rider", "Elite Barbarians"],
+        "weakTo": ["Skeletons", "Skeleton Army", "Goblin Gang", "Minions", "Bats", "Baby Dragon", "Balloon", "Guards", "Ronin"],
+        "worksWith": ["Hog Rider", "Electro Wizard", "Battle Ram", "Zap", "Musketeer"],
+        "why": "One swing takes away most of a medium troop, so he wins almost every duel with a single target. The long pause between swings makes cheap swarms and flying troops his weak point.",
+        "mistake": "Playing him into a swarm without a small spell ready."
+      },
+      "sources": ["data-2023", "supercell-2025-01-07", "supercell-2026-01-12", "heroes-list"]
+    },
+    "26000019": {
+      "name": "Spear Goblins",
+      "facts": {"targets": "air and ground", "hits": "single", "speed": "very fast", "range": 5, "hitSpeed": 1.6, "units": 3, "hitpoints": 133, "damage": 81},
+      "play": {
+        "job": "Cheap ranged trio for chip damage, air cover and distraction.",
+        "strongAgainst": ["Minions", "Bats", "Balloon", "Skeletons", "Mega Minion"],
+        "weakTo": ["The Log", "Zap", "Arrows", "Barbarian Barrel", "Giant Snowball", "Valkyrie", "Baby Dragon", "Firecracker"],
+        "worksWith": ["Goblin Barrel", "Miner", "Giant", "Knight", "Goblin Drill"],
+        "why": "They reach air for two elixir. Every small spell kills them, so they are as much bait as defence.",
+        "mistake": "Expecting real damage from them."
+      },
+      "sources": ["data-2023", "supercell-2025-08-04", "supercell-2026-08-04"]
+    },
+    "26000020": {
+      "name": "Giant Skeleton",
+      "facts": {"targets": "ground", "hits": "single", "speed": "medium", "range": 0.8, "hitSpeed": 1.3, "units": 1, "hitpoints": 3360, "damage": 276, "special": "Leaves a bomb that goes off after a few seconds with heavy damage around it, also to buildings."},
+      "play": {
+        "job": "Sturdy fighter whose real weapon is the bomb he drops when he falls.",
+        "strongAgainst": ["Mega Knight", "P.E.K.K.A", "Barbarians", "Knight", "Elite Barbarians", "Royal Recruits", "Skeleton Army", "Golem", "Hog Rider"],
+        "weakTo": ["Minions", "Inferno Dragon", "Baby Dragon", "Balloon", "Bats", "Mega Minion", "Inferno Tower"],
+        "worksWith": ["Balloon", "Clone", "Miner", "Bandit", "Graveyard", "Battle Ram", "Rage", "Mother Witch"],
+        "why": "Whoever kills him has to walk away from the bomb, so he protects himself on defence. Flying troops can kill him from a distance without risk.",
+        "mistake": "Letting him fall far from any enemy or tower."
+      },
+      "sources": ["data-2023", "supercell-2025-07-07", "supercell-2026-01-12", "supercell-2026-05-04"]
+    },
+    "26000021": {
+      "name": "Hog Rider",
+      "facts": {"targets": "buildings", "hits": "single", "speed": "very fast", "range": 0.8, "hitSpeed": 1.6, "units": 1, "hitpoints": 1696, "damage": 318, "special": "Jumps over the river and ignores troops."},
+      "play": {
+        "job": "Fast win condition that runs straight at buildings, for steady tower damage in quick decks.",
+        "strongAgainst": ["X-Bow", "Mortar", "Princess", "Elixir Collector", "Sparky"],
+        "weakTo": ["Cannon", "Tesla", "Tombstone", "Mini P.E.K.K.A", "Goblin Cage", "Inferno Tower", "Barbarians", "Skeleton Army", "Valkyrie", "Knight"],
+        "worksWith": ["The Log", "Fireball", "Musketeer", "Ice Golem", "Skeletons", "Valkyrie", "Earthquake", "Ice Spirit"],
+        "why": "He is fast enough to reach a tower before a slow defence is ready, and a cheap deck brings him back before the opponent's building returns. A building in the middle pulls him away from the tower.",
+        "mistake": "Sending him in while the opponent still has a building in hand, without a spell or a cheap troop to help."
+      },
+      "sources": ["data-2023"]
+    },
+    "26000022": {
+      "name": "Minion Horde",
+      "facts": {"targets": "air and ground", "hits": "single", "flying": true, "speed": "fast", "range": 2.5, "units": 6, "hitpoints": 230},
+      "evolution": {"cycles": 1, "does": "The first hit on each Minion makes it untouchable for a moment, though it is slower during that time."},
+      "play": {
+        "job": "Six flying attackers with a lot of damage; punishes a deck without splash that reaches air.",
+        "strongAgainst": ["Mini P.E.K.K.A", "P.E.K.K.A", "Mega Knight", "Balloon", "Giant", "Royal Giant", "Prince", "Hog Rider", "Golem", "Inferno Dragon", "Musketeer"],
+        "weakTo": ["Arrows", "Fireball", "Wizard", "Baby Dragon", "Executioner", "Witch", "Firecracker", "Poison", "Electro Dragon", "Mother Witch"],
+        "worksWith": ["Hog Rider", "Balloon", "Giant", "Lava Hound", "Miner", "Royal Giant"],
+        "why": "They kill almost everything that cannot reach air within seconds. Arrows, for less elixir, removes all six.",
+        "mistake": "Playing them while Arrows or Fireball is ready."
+      },
+      "disputed": ["Hog Rider"],
+      "sources": ["data-2023", "supercell-2025-08-04", "evolutions-list"]
+    },
+    "26000023": {
+      "name": "Ice Wizard",
+      "facts": {"targets": "air and ground", "hits": "area", "speed": "medium", "range": 5.5, "hitSpeed": 1.7, "units": 1, "hitpoints": 688, "damage": 90, "special": "Splash that slows both moving and attacking for a few seconds; also slows around him where he lands."},
+      "hero": {"elixir": 2, "does": "Frosty Fella: a snowman freezes the enemies around it for some seconds, or until they are freed because it is destroyed."},
+      "play": {
+        "job": "Defensive support that slows everything he hits, for a very small elixir cost.",
+        "strongAgainst": ["Hog Rider", "Bats", "Skeletons", "Prince", "Balloon", "Goblins", "Lava Hound", "Skeleton Army", "Mini P.E.K.K.A"],
+        "weakTo": ["Fireball", "Lightning", "Rocket", "Bandit", "Knight", "Poison", "Miner"],
+        "worksWith": ["Tornado", "Graveyard", "Knight", "X-Bow", "Rocket", "Baby Dragon"],
+        "why": "Slowed enemies move and hit slower, so the towers get more shots. His own damage is very low; he needs others to finish the job.",
+        "mistake": "Counting on him to kill something bigger than a swarm."
+      },
+      "disputed": ["Fireball"],
+      "sources": ["data-2023", "heroes-list"]
+    },
+    "26000024": {
+      "name": "Royal Giant",
+      "facts": {"targets": "buildings", "hits": "single", "speed": "slow", "range": 5.0, "hitSpeed": 1.8, "units": 1, "hitpoints": 3164, "damage": 307, "special": "Targets buildings only, from five tiles away."},
+      "evolution": {"cycles": 1, "does": "Every shot also pushes back and lightly hurts the ground troops right around him."},
+      "play": {
+        "job": "Tank that shoots buildings from a distance; can start hitting a tower from the bridge.",
+        "strongAgainst": ["Cannon", "Mortar", "X-Bow", "Goblin Cage", "Tesla"],
+        "weakTo": ["P.E.K.K.A", "Mini P.E.K.K.A", "Inferno Tower", "Inferno Dragon", "Barbarians", "Elite Barbarians", "Skeleton Army", "Minion Horde", "Hunter"],
+        "worksWith": ["Fisherman", "Hunter", "Lightning", "Electro Spirit", "Fireball", "Mother Witch", "Ronin", "Barbarian Barrel"],
+        "why": "He outranges many defences, so a building does not pull him in close. High single-target damage next to him ends the attack.",
+        "mistake": "Playing him before the opponent's tank killer has been used."
+      },
+      "disputed": ["Goblin Cage"],
+      "sources": ["data-2023", "supercell-2024-05-07", "supercell-2026-03-04", "evolutions-list"]
+    },
+    "26000025": {
+      "name": "Guards",
+      "facts": {"targets": "ground", "hits": "single", "speed": "fast", "range": 1.6, "hitSpeed": 1.0, "units": 3, "hitpoints": 81, "shield": 256, "damage": 117, "special": "Each one has a shield with its own health, which has to break first."},
+      "play": {
+        "job": "Three shielded Skeletons; a cheap defence that survives the first spell.",
+        "strongAgainst": ["Mini P.E.K.K.A", "P.E.K.K.A", "Prince", "Bandit", "Hog Rider", "Ram Rider", "Giant", "Sparky", "Royal Giant"],
+        "weakTo": ["Valkyrie", "Dark Prince", "Bowler", "Wizard", "Electro Spirit", "Poison", "Baby Dragon", "Firecracker"],
+        "worksWith": ["Graveyard", "Goblin Barrel", "Balloon", "Hog Rider", "Lava Hound", "Princess"],
+        "why": "A shield absorbs one whole hit, however hard, so heavy single hitters lose time and a small spell does not clear them. Attacks that hit twice or keep burning do.",
+        "mistake": "Using them against quick splash damage."
+      },
+      "sources": ["data-2023", "supercell-2025-05-05", "supercell-2024-01-04"]
+    },
+    "26000026": {
+      "name": "Princess",
+      "facts": {"targets": "air and ground", "hits": "area", "speed": "medium", "range": 9.0, "hitSpeed": 3.0, "units": 1, "hitpoints": 261, "damage": 169},
+      "evolution": {"cycles": 2, "does": "Every second volley slows what it hits, and she leaves an icy patch behind when she falls."},
+      "play": {
+        "job": "The longest range of all troops; chips towers and baits the small spell.",
+        "strongAgainst": ["Skeleton Army", "Goblin Gang", "Minions", "Bats", "Archers", "Goblins", "Spear Goblins", "Graveyard"],
+        "weakTo": ["The Log", "Arrows", "Barbarian Barrel", "Miner", "Bandit", "Fireball", "Giant Snowball", "Hog Rider", "Goblin Barrel"],
+        "worksWith": ["Goblin Barrel", "Goblin Gang", "Knight", "Inferno Tower", "Rocket", "Miner", "Dart Goblin"],
+        "why": "From her own side she already reaches a tower, so the opponent must answer her. The Log that kills her cannot be used on Goblin Barrel.",
+        "mistake": "Placing her at the bridge while the opponent has The Log ready and nothing else to spend it on."
+      },
+      "sources": ["data-2023", "evolutions-list"]
+    },
+    "26000027": {
+      "name": "Dark Prince",
+      "facts": {"targets": "ground", "hits": "area", "speed": "medium", "range": 1.2, "hitSpeed": 1.4, "units": 1, "hitpoints": 1200, "shield": 240, "damage": 266, "special": "Has a shield, and does double damage on the hit after a run-up."},
+      "hero": {"elixir": 3, "does": "Destructive Dismount: jumps off, with damage where he lands, while his Rhino charges on to a building."},
+      "play": {
+        "job": "Shielded charger with damage all around him, against ground swarms.",
+        "strongAgainst": ["Skeleton Army", "Goblin Gang", "Guards", "Barbarians", "Archers", "Goblins", "Witch", "Royal Recruits", "Tombstone", "Royal Ghost"],
+        "weakTo": ["Minions", "P.E.K.K.A", "Mini P.E.K.K.A", "Baby Dragon", "Balloon", "Inferno Dragon", "Ronin", "Bats"],
+        "worksWith": ["Prince", "Giant", "Golem", "P.E.K.K.A", "Battle Ram", "Hog Rider", "Mega Minion", "Magic Archer"],
+        "why": "The shield takes one full hit and the charge clears the path for a stronger partner. He has little use against air or one big tank.",
+        "mistake": "Sending him alone against a tank."
+      },
+      "sources": ["data-2023", "supercell-2025-09-01", "supercell-2026-05-04", "heroes-list"]
+    },
+    "26000028": {
+      "name": "Three Musketeers",
+      "facts": {"targets": "air and ground", "hits": "single", "speed": "medium", "range": 6.0, "hitSpeed": 1.3, "units": 3, "hitpoints": 906, "special": "Shoot from a distance and stab with bayonets up close."},
+      "play": {
+        "job": "Very expensive win condition: three strong shooters, best split over both lanes.",
+        "strongAgainst": ["Balloon", "Giant", "Lava Hound", "Golem", "Mega Minion", "Baby Dragon", "Knight"],
+        "weakTo": ["Fireball", "Lightning", "Rocket", "Poison", "Skeleton Army", "Mega Knight", "Valkyrie", "Minion Horde"],
+        "worksWith": ["Elixir Collector", "Battle Ram", "Miner", "Ice Golem", "Royal Hogs", "Minion Horde"],
+        "why": "An opponent cannot answer both lanes at once, once the big spell is gone. Nine elixir in one card is lost in a second if they stand together.",
+        "mistake": "Playing them together in reach of a big spell, or without a lead in elixir."
+      },
+      "disputed": ["Poison"],
+      "sources": ["data-2023", "supercell-2026-02-02", "supercell-2026-10-06", "supercell-2025-11-26-season"]
+    },
+    "26000029": {
+      "name": "Lava Hound",
+      "facts": {"targets": "buildings", "hits": "single", "flying": true, "speed": "slow", "range": 3.5, "hitSpeed": 1.5, "units": 1, "hitpoints": 3581, "damage": 71, "special": "Flies at buildings; splits into six flying Pups that attack anything."},
+      "play": {
+        "job": "Flying tank that breaks into six Lava Pups, the heart of an air deck.",
+        "strongAgainst": ["Cannon", "Mortar", "X-Bow", "P.E.K.K.A", "Bomb Tower", "Knight", "Valkyrie", "Mega Knight", "Bowler"],
+        "weakTo": ["Inferno Dragon", "Inferno Tower", "Executioner", "Wizard", "Musketeer", "Tesla", "Baby Dragon", "Electro Dragon", "Archer Queen"],
+        "worksWith": ["Balloon", "Miner", "Mega Minion", "Skeleton Dragons", "Flying Machine", "Inferno Dragon", "Tombstone", "Arrows", "Guards"],
+        "why": "It soaks up all air defence, and the Pups finish what is left. It hardly hurts anything itself, so the damage has to come from behind it.",
+        "mistake": "Playing it at the bridge, or without a support troop to follow."
+      },
+      "sources": ["data-2023", "supercell-2026-10-06", "guide-minion-giant"]
+    },
+    "26000030": {
+      "name": "Ice Spirit",
+      "facts": {"targets": "air and ground", "hits": "area", "speed": "very fast", "range": 2.5, "units": 1, "hitpoints": 215, "damage": 110, "special": "Jumps at its target and is gone after one hit, which freezes a small area for about a second."},
+      "evolution": {"cycles": 2, "does": "Leaves an ice patch on its target that freezes and hurts the same area again a moment later."},
+      "play": {
+        "job": "One-elixir cycle card that freezes a small group for about a second.",
+        "strongAgainst": ["Sparky", "Inferno Dragon", "Bats", "Skeletons", "Prince", "Inferno Tower"],
+        "weakTo": ["The Log", "Arrows", "Zap", "Archers", "Musketeer", "Tesla"],
+        "worksWith": ["Hog Rider", "X-Bow", "Musketeer", "Cannon", "Skeletons"],
+        "why": "The freeze gives other troops an extra hit or two, on defence and on a tower. By itself it kills only the smallest troops.",
+        "mistake": "Sending it alone at a tower, where it no longer arrives by itself."
+      },
+      "sources": ["data-2023", "supercell-2026-08-04", "evolutions-list"]
+    },
+    "26000031": {
+      "name": "Fire Spirit",
+      "facts": {"targets": "air and ground", "hits": "area", "speed": "very fast", "range": 2.5, "units": 1, "hitpoints": 215, "damage": 215, "special": "Jumps at its target and is gone after one hit."},
+      "play": {
+        "job": "One-elixir spirit that bursts with splash damage, in the air or on the ground.",
+        "strongAgainst": ["Bats", "Minions", "Skeleton Army", "Goblin Gang", "Goblins", "Skeletons", "Spear Goblins", "Goblin Barrel"],
+        "weakTo": ["The Log", "Arrows", "Zap", "Archers", "Musketeer", "Tesla", "Knight"],
+        "worksWith": ["Knight", "Miner", "X-Bow", "Rocket"],
+        "why": "At equal levels it clears a group of Goblins for one elixir. A ranged troop shoots it before it lands.",
+        "mistake": "Sending it alone over the bridge, where one shot kills it."
+      },
+      "disputed": ["Goblins", "The Log", "Zap", "Musketeer"],
+      "sources": ["data-2023", "supercell-2025-02-04", "supercell-2026-08-04", "supercell-2026-09-23"]
+    },
+    "26000032": {
+      "name": "Miner",
+      "facts": {"targets": "ground", "hits": "single", "speed": "fast", "range": 1.2, "hitSpeed": 1.3, "units": 1, "hitpoints": 1210, "damage": 193, "special": "Can be placed anywhere; does much less damage to Crown Towers."},
+      "play": {
+        "job": "Win condition and tank that can come up anywhere in the arena.",
+        "strongAgainst": ["Elixir Collector", "Princess", "Dart Goblin", "Mortar", "X-Bow", "Firecracker", "Wizard", "Musketeer", "Magic Archer", "Goblin Hut"],
+        "weakTo": ["Knight", "Valkyrie", "Skeletons", "Goblin Gang", "Goblins", "Tornado", "Mini P.E.K.K.A", "Guards", "Barbarians"],
+        "worksWith": ["Poison", "Wall Breakers", "Balloon", "Bats", "Mega Knight", "Skeleton Barrel", "Inferno Tower", "Lava Hound"],
+        "why": "He takes the tower's shots while others do the damage, and hits any support troop or collector at the back. His damage to a tower is reduced, so it comes in small steps.",
+        "mistake": "Always putting him on the same spot of the tower."
+      },
+      "disputed": ["Wizard", "Goblin Gang"],
+      "sources": ["data-2023", "supercell-2025-08-04"]
+    },
+    "26000033": {
+      "name": "Sparky",
+      "facts": {"targets": "ground", "hits": "area", "speed": "slow", "range": 5.0, "hitSpeed": 4.0, "units": 1, "hitpoints": 1452, "damage": 1331, "special": "Has to charge for about four seconds per shot; a stun or freeze resets it. Cannot hit air."},
+      "play": {
+        "job": "Slow cart with a gigantic area blast every few seconds.",
+        "strongAgainst": ["Giant", "Golem", "P.E.K.K.A", "Mega Knight", "Royal Giant", "Barbarians", "Knight", "Royal Recruits", "Elite Barbarians", "Giant Skeleton"],
+        "weakTo": ["Zap", "Electro Wizard", "Skeletons", "Minions", "Rocket", "Goblin Gang", "Electro Spirit", "Balloon", "Bats", "Ice Spirit", "Lightning"],
+        "worksWith": ["Giant", "Goblin Giant", "Mega Knight", "Tornado", "Rage", "Dark Prince", "Zap", "Battle Healer"],
+        "why": "One blast removes nearly any ground troop. A stun takes the charge away, and a cheap troop makes her waste it.",
+        "mistake": "Playing her without anything in front, while the opponent still has a stun."
+      },
+      "sources": ["data-2023", "supercell-2017-03"]
+    },
+    "26000034": {
+      "name": "Bowler",
+      "facts": {"targets": "ground", "hits": "area", "speed": "medium", "range": 4.0, "hitSpeed": 2.5, "units": 1, "hitpoints": 2080, "damage": 288, "special": "Boulders pass through every ground troop in a line of about seven tiles and push them back."},
+      "hero": {"elixir": 2, "does": "Stone Swish: stands still for some seconds and throws his boulders much further."},
+      "play": {
+        "job": "Tanky area attacker who rolls boulders that push back ground troops in a line.",
+        "strongAgainst": ["Barbarians", "Goblin Gang", "Royal Hogs", "Skeleton Army", "Royal Recruits", "Knight", "Guards", "Hog Rider", "Battle Ram", "Elite Barbarians"],
+        "weakTo": ["Minions", "Baby Dragon", "Balloon", "P.E.K.K.A", "Mini P.E.K.K.A", "Inferno Dragon", "Bats", "Mega Minion", "Prince"],
+        "worksWith": ["Graveyard", "Tornado", "Baby Dragon", "Poison", "Balloon", "Electro Wizard"],
+        "why": "Each boulder keeps a whole ground push at a distance. He cannot hit air at all, and a sturdy melee troop next to him wins.",
+        "mistake": "Using him as the only defence against a deck with flying troops."
+      },
+      "disputed": ["Elite Barbarians", "Baby Dragon"],
+      "sources": ["data-2023", "supercell-2026-12-08", "heroes-list"]
+    },
+    "26000035": {
+      "name": "Lumberjack",
+      "facts": {"targets": "ground", "hits": "single", "speed": "very fast", "range": 0.7, "hitSpeed": 0.8, "units": 1, "hitpoints": 1282, "damage": 256, "special": "Drops a Rage area where he is defeated."},
+      "evolution": {"cycles": 2, "does": "A ghost keeps fighting where he fell; troops cannot target it, spells can, and it goes when the Rage runs out."},
+      "play": {
+        "job": "Quick, hard hitter who leaves Rage behind when he falls.",
+        "strongAgainst": ["Giant", "Hog Rider", "Royal Giant", "Golem", "Knight", "Mega Knight", "Musketeer", "Goblin Giant", "Ram Rider"],
+        "weakTo": ["Skeleton Army", "Valkyrie", "Goblin Gang", "Minions", "Barbarians", "Ronin", "Baby Dragon", "Bats"],
+        "worksWith": ["Balloon", "Golem", "Ram Rider", "Battle Ram", "Night Witch", "Inferno Dragon", "Bandit"],
+        "why": "He is a threat while he lives and speeds up the attack when he dies, so he belongs in front of Balloon or beside Golem.",
+        "mistake": "Letting him die where nobody uses the Rage."
+      },
+      "disputed": ["Musketeer"],
+      "sources": ["data-2023", "supercell-2025-01-07", "evolutions-list"]
+    },
+    "26000036": {
+      "name": "Battle Ram",
+      "facts": {"targets": "buildings", "hits": "single", "speed": "medium", "range": 0.5, "hitSpeed": 0.4, "units": 1, "hitpoints": 966, "damage": 286, "special": "Charges at buildings, with a heavier hit after a run-up, and leaves two Barbarians."},
+      "evolution": {"cycles": 2, "does": "Pushes enemies aside while charging, keeps ramming the building, and leaves evolved Barbarians."},
+      "play": {
+        "job": "Charging win condition that releases two Barbarians when it hits or breaks.",
+        "strongAgainst": ["X-Bow", "Mortar", "Princess", "Inferno Tower", "Elixir Collector", "Sparky"],
+        "weakTo": ["Cannon", "Barbarians", "Skeleton Army", "Valkyrie", "Mini P.E.K.K.A", "Tombstone", "Goblin Cage", "Bowler", "Goblin Gang", "Mega Knight"],
+        "worksWith": ["Bandit", "P.E.K.K.A", "Royal Ghost", "Electro Wizard", "Magic Archer", "Dark Prince", "Zap", "Fireball"],
+        "why": "Even when it is stopped, the two Barbarians are still there and need another answer. That makes it a good punish when the opponent has just spent elixir.",
+        "mistake": "Sending it into a building that is already placed."
+      },
+      "disputed": ["Mega Knight"],
+      "sources": ["data-2023", "evolutions-list"]
+    },
+    "26000037": {
+      "name": "Inferno Dragon",
+      "facts": {"targets": "air and ground", "hits": "single", "flying": true, "speed": "medium", "range": 3.5, "units": 1, "hitpoints": 1294, "special": "The beam grows in three steps, from very weak to very strong, and starts over on a new target or after a stun."},
+      "evolution": {"cycles": 2, "does": "The beam stays charged for some seconds between targets."},
+      "play": {
+        "job": "Flying tank killer whose beam gets stronger the longer it holds one target.",
+        "strongAgainst": ["Golem", "Giant", "Lava Hound", "P.E.K.K.A", "Mega Knight", "Royal Giant", "Electro Giant", "Balloon", "Goblin Giant", "Barbarian King"],
+        "weakTo": ["Zap", "Electro Wizard", "Bats", "Minion Horde", "Goblin Gang", "Lightning", "Electro Spirit", "Musketeer", "Freeze"],
+        "worksWith": ["Mega Knight", "Miner", "Balloon", "Lumberjack", "Electro Wizard", "Skeleton Barrel", "Ram Rider"],
+        "why": "Given a few seconds on one tank, nothing survives. Every stun or cheap distraction makes the beam start again from weak, even a few Skeletons under it.",
+        "mistake": "Playing it while the opponent holds Zap or Electro Wizard, without a second target in front."
+      },
+      "sources": ["data-2023", "supercell-2017-03", "evolutions-list"]
+    },
+    "26000038": {
+      "name": "Ice Golem",
+      "facts": {"targets": "buildings", "hits": "single", "speed": "slow", "range": 0.75, "hitSpeed": 2.5, "units": 1, "hitpoints": 1228, "damage": 84, "special": "Attacks buildings only; when it falls it does a little damage around it and slows for a few seconds."},
+      "hero": {"elixir": 2, "does": "Snowstorm: three gusts of cold around him that hurt, slow and at one point freeze nearby enemies."},
+      "play": {
+        "job": "Two-elixir tank that walks to buildings, pulls troops along and slows what is around it when it dies.",
+        "strongAgainst": ["Skeletons", "Skeleton Army", "Prince", "Mini P.E.K.K.A", "Mega Knight", "Sparky"],
+        "weakTo": ["Musketeer", "Inferno Dragon", "Barbarians", "Archers", "Minions", "Tesla"],
+        "worksWith": ["Hog Rider", "Musketeer", "Balloon", "Miner", "Skeletons", "Cannon"],
+        "why": "Hard hitters follow it across the arena while the towers shoot, which is a great trade for two elixir. The blast at the end kills the smallest swarms.",
+        "mistake": "Playing it against a deck that ignores it and attacks the other lane."
+      },
+      "disputed": ["Skeletons", "Prince", "Mini P.E.K.K.A"],
+      "sources": ["data-2023", "supercell-2026-09-23", "heroes-list"]
+    },
+    "26000039": {
+      "name": "Mega Minion",
+      "facts": {"targets": "air and ground", "hits": "single", "flying": true, "speed": "medium", "range": 1.6, "hitSpeed": 1.5, "units": 1, "hitpoints": 837, "damage": 311},
+      "hero": {"elixir": 2, "does": "Wounding Warp: warps to the enemy with the lowest health, hits it and comes back."},
+      "play": {
+        "job": "Sturdy flying troop with a hard single hit; compact air defence.",
+        "strongAgainst": ["Balloon", "Baby Dragon", "Lava Hound", "Minions", "Knight", "Valkyrie", "Inferno Dragon", "Bowler", "Flying Machine", "Miner"],
+        "weakTo": ["Musketeer", "Archers", "Wizard", "Minion Horde", "Electro Wizard", "Hunter", "Archer Queen", "Tesla"],
+        "worksWith": ["Golem", "Lava Hound", "Giant", "Balloon", "Miner", "Goblin Giant", "Night Witch"],
+        "why": "He kills other flying troops one by one and survives a Fireball at equal levels. Against a swarm he is too slow.",
+        "mistake": "Using him against a swarm."
+      },
+      "disputed": ["Minions"],
+      "sources": ["data-2023", "heroes-list"]
+    },
+    "26000040": {
+      "name": "Dart Goblin",
+      "facts": {"targets": "air and ground", "hits": "single", "speed": "very fast", "range": 6.5, "hitSpeed": 0.8, "units": 1, "hitpoints": 260, "damage": 143},
+      "evolution": {"cycles": 2, "does": "Each dart leaves poison around the target, and it gets stronger when he keeps hitting the same one."},
+      "play": {
+        "job": "Very fast shooter with long range for cheap damage per second from a distance.",
+        "strongAgainst": ["Minions", "Baby Dragon", "Balloon", "Mega Minion", "Valkyrie", "Giant", "Lava Hound", "Hog Rider", "Bats"],
+        "weakTo": ["The Log", "Arrows", "Zap", "Giant Snowball", "Barbarian Barrel", "Princess", "Bandit", "Fireball", "Miner"],
+        "worksWith": ["Goblin Barrel", "Princess", "Goblin Gang", "Knight", "Goblin Giant", "Wall Breakers"],
+        "why": "Left alone he outranges most troops and even hurts a tower. He has almost no health, so he works as bait for the small spell.",
+        "mistake": "Placing him within reach of a spell that also hits the tower."
+      },
+      "sources": ["data-2023", "supercell-2025-08-04", "supercell-2026-10-06", "evolutions-list"]
+    },
+    "26000041": {
+      "name": "Goblin Gang",
+      "facts": {"targets": "air and ground", "hits": "single", "speed": "very fast", "range": 0.5, "hitSpeed": 1.1, "units": 6, "hitpoints": 202, "damage": 120, "special": "Three Goblins and three Spear Goblins; the health and damage given are for one Goblin."},
+      "play": {
+        "job": "Cheap mix of melee and ranged Goblins; quick defence and small-spell bait.",
+        "strongAgainst": ["Mini P.E.K.K.A", "Prince", "P.E.K.K.A", "Hog Rider", "Bandit", "Inferno Dragon", "Giant", "Balloon", "Goblin Barrel", "Miner"],
+        "weakTo": ["The Log", "Arrows", "Zap", "Valkyrie", "Bomber", "Baby Dragon", "Wizard", "Barbarian Barrel", "Mega Knight", "Giant Snowball"],
+        "worksWith": ["Goblin Barrel", "Princess", "Dart Goblin", "Knight", "Miner", "Rocket", "Inferno Tower", "Skeleton Barrel"],
+        "why": "Six bodies surround a single-target troop and the Spear Goblins cover the air. The opponent has to use a small spell, which frees the other bait cards.",
+        "mistake": "Dropping all of them in one clump when splash is around."
+      },
+      "disputed": ["Miner"],
+      "sources": ["data-2023"]
+    },
+    "26000042": {
+      "name": "Electro Wizard",
+      "facts": {"targets": "air and ground", "hits": "single", "speed": "fast", "range": 5.0, "hitSpeed": 1.8, "units": 1, "hitpoints": 713, "damage": 116, "special": "Splits his attack over two targets, stuns with every hit, and does a small area stun where he lands."},
+      "hero": {"elixir": 2, "does": "Surging Strikes: two beams hurt nearby enemies and keep them stunned for a few seconds."},
+      "play": {
+        "job": "Ranged support that stuns with every hit and on landing; resets charges and beams.",
+        "strongAgainst": ["Sparky", "Inferno Dragon", "Inferno Tower", "Prince", "Bats", "Minions", "Balloon", "Ram Rider", "Electro Dragon"],
+        "weakTo": ["Fireball", "Lightning", "Rocket", "Knight", "Mini P.E.K.K.A", "Skeleton Army", "Bandit"],
+        "worksWith": ["P.E.K.K.A", "Mega Knight", "Battle Ram", "Bandit", "Giant", "Royal Ghost", "Goblin Giant"],
+        "why": "He hits two targets at once and interrupts both. His damage is low, so he needs a troop in front of him that does the killing.",
+        "mistake": "Playing him alone against a real tank."
+      },
+      "sources": ["data-2023", "supercell-2025-03-04", "heroes-list"]
+    },
+    "26000043": {
+      "name": "Elite Barbarians",
+      "facts": {"targets": "ground", "hits": "single", "speed": "fast", "range": 1.2, "hitSpeed": 1.4, "units": 2, "hitpoints": 1341, "damage": 384},
+      "evolution": {"cycles": 1, "does": "Now and then they throw a spear at a distant enemy that leaves a trail of rage for their own side."},
+      "play": {
+        "job": "Two fast, hard hitters that punish an opponent who is low on elixir.",
+        "strongAgainst": ["Hog Rider", "Giant", "Knight", "Musketeer", "Royal Giant", "Princess", "Wizard", "Ram Rider", "Golem"],
+        "weakTo": ["Skeleton Army", "Valkyrie", "Minions", "Barbarians", "Bowler", "Mega Knight", "Inferno Dragon", "P.E.K.K.A", "Cannon", "Goblin Gang", "Guards"],
+        "worksWith": ["Rage", "Battle Ram", "Arrows", "Prince", "Hog Rider"],
+        "why": "They reach a tower before an expensive defence is ready. With enough elixir every swarm or tank killer stops them, and then six elixir is gone.",
+        "mistake": "Playing them at the bridge while the opponent has full elixir."
+      },
+      "disputed": ["Bowler"],
+      "sources": ["data-2023", "evolutions-list"]
+    },
+    "26000044": {
+      "name": "Hunter",
+      "facts": {"targets": "air and ground", "hits": "single", "speed": "medium", "range": 4.0, "hitSpeed": 2.2, "units": 1, "hitpoints": 884, "damage": 84, "special": "Fires ten pellets in a spread; the damage given is for one pellet."},
+      "evolution": {"cycles": 2, "does": "Throws a net at the closest troop that holds it for a few seconds; flying troops are pulled to the ground."},
+      "play": {
+        "job": "Shotgun that is devastating up close and weak from a distance.",
+        "strongAgainst": ["Balloon", "Hog Rider", "Giant", "Royal Giant", "Ram Rider", "Lava Hound", "Mega Knight", "Baby Dragon", "Golem", "Minion Horde"],
+        "weakTo": ["Skeletons", "Princess", "Musketeer", "Magic Archer", "Fireball", "Skeleton Army", "Lightning"],
+        "worksWith": ["Royal Giant", "Fisherman", "Battle Ram", "Tornado", "Mega Knight"],
+        "why": "All pellets on one target do more than almost any other shot, so he waits until a tank is close. Far away or against scattered small troops most pellets miss.",
+        "mistake": "Letting him shoot from his maximum range."
+      },
+      "disputed": ["Fireball"],
+      "sources": ["data-2023", "supercell-2024-08-06", "evolutions-list"]
+    },
+    "26000045": {
+      "name": "Executioner",
+      "facts": {"targets": "air and ground", "hits": "area", "speed": "medium", "range": 4.5, "units": 1, "hitpoints": 1280, "damage": 186, "special": "The axe passes through everything over about seven tiles, air included, and hits again when it returns."},
+      "evolution": {"cycles": 1, "does": "Close by, the axe hits harder and pushes lighter troops back."},
+      "play": {
+        "job": "Splash support whose axe hits everything twice, on the way out and back.",
+        "strongAgainst": ["Minion Horde", "Barbarians", "Lava Hound", "Balloon", "Skeleton Army", "Witch", "Goblin Gang", "Minions", "Bats", "Royal Hogs", "Night Witch"],
+        "weakTo": ["P.E.K.K.A", "Mini P.E.K.K.A", "Knight", "Bandit", "Lightning", "Rocket", "Mega Knight", "Prince", "Miner"],
+        "worksWith": ["Tornado", "Golem", "Goblin Giant", "Hog Rider", "P.E.K.K.A", "Royal Giant"],
+        "why": "With Tornado he hits a whole push at once. He is weak against one sturdy troop that reaches him.",
+        "mistake": "Placing him at the front, where the axe has nothing between him and the target."
+      },
+      "sources": ["data-2023", "supercell-2026-12-08", "evolutions-list"]
+    },
+    "26000046": {
+      "name": "Bandit",
+      "facts": {"targets": "ground", "hits": "single", "speed": "fast", "range": 0.75, "hitSpeed": 1.0, "units": 1, "hitpoints": 907, "damage": 193, "special": "Dashes at ground targets some tiles away for double damage, and is untouchable during the dash."},
+      "play": {
+        "job": "Fast duellist who dashes at ground troops and cannot be hurt while she does.",
+        "strongAgainst": ["Musketeer", "Wizard", "Witch", "Princess", "Dart Goblin", "Archers", "Magic Archer", "Electro Wizard", "Firecracker", "Ice Wizard"],
+        "weakTo": ["Skeleton Army", "Goblin Gang", "Valkyrie", "Knight", "Mini P.E.K.K.A", "Guards", "Minions", "Barbarians", "Ronin"],
+        "worksWith": ["P.E.K.K.A", "Battle Ram", "Royal Ghost", "Ram Rider", "Electro Wizard", "Magic Archer", "Fireball", "Mega Knight"],
+        "why": "The dash does double damage and goes through a hit, so she removes lone support troops and punishes a slow opponent at the bridge. Swarms stop her.",
+        "mistake": "Playing her right next to the target, so she has no room to dash."
+      },
+      "disputed": ["Witch"],
+      "sources": ["data-2023"]
+    },
+    "26000047": {
+      "name": "Royal Recruits",
+      "facts": {"targets": "ground", "hits": "single", "speed": "medium", "range": 1.6, "hitSpeed": 1.3, "units": 6, "hitpoints": 547, "shield": 240, "damage": 133, "special": "Land three left and three right; each one has a shield."},
+      "evolution": {"cycles": 1, "does": "When a shield breaks and there is room to run, that recruit charges for double damage."},
+      "play": {
+        "job": "Six shielded soldiers over the whole width, for a split attack or a strong defence.",
+        "strongAgainst": ["Hog Rider", "Giant", "Mini P.E.K.K.A", "P.E.K.K.A", "Prince", "Royal Giant", "Goblin Barrel", "Battle Ram", "Miner", "Graveyard"],
+        "weakTo": ["Valkyrie", "Mega Knight", "Bowler", "Fireball", "Bomber", "Baby Dragon", "Dark Prince", "Balloon", "Poison", "Minions"],
+        "worksWith": ["Royal Hogs", "Flying Machine", "Zappies", "Goblin Cage", "Barbarian Barrel", "Fireball", "Dart Goblin"],
+        "why": "The shields swallow big single hits, and the opponent has to defend two lanes. Seven elixir is a lot, so they belong in the back or after a good defence.",
+        "mistake": "Playing them at the bridge while the opponent has splash damage ready."
+      },
+      "sources": ["data-2023", "supercell-2024-05-07", "evolutions-list"]
+    },
+    "26000048": {
+      "name": "Night Witch",
+      "facts": {"targets": "ground", "hits": "single", "speed": "medium", "range": 1.6, "hitSpeed": 1.3, "units": 1, "hitpoints": 907, "damage": 314, "special": "Hits ground up close; her Bats attack air and ground."},
+      "play": {
+        "job": "Support that keeps making Bats and leaves one more behind; partner for a tank.",
+        "strongAgainst": ["Knight", "Musketeer", "Giant", "Royal Giant", "P.E.K.K.A", "Mega Knight", "Mini P.E.K.K.A", "Hog Rider"],
+        "weakTo": ["Fireball", "Arrows", "Valkyrie", "Baby Dragon", "Executioner", "Lightning", "Poison", "Wizard", "Witch", "Tornado"],
+        "worksWith": ["Golem", "Lumberjack", "Baby Dragon", "Giant", "Clone", "Mega Minion"],
+        "why": "Behind a tank the Bats pile up faster than a single defender can clear them. Any spell or splash that reaches air undoes that.",
+        "mistake": "Playing her alone, without a tank that takes the hits."
+      },
+      "sources": ["data-2023"]
+    },
+    "26000049": {
+      "name": "Bats",
+      "facts": {"targets": "air and ground", "hits": "single", "flying": true, "speed": "very fast", "range": 1.2, "hitSpeed": 1.2, "units": 5, "hitpoints": 81, "damage": 81},
+      "evolution": {"cycles": 2, "does": "Each bite heals them, even above their normal health, so they survive small hits."},
+      "play": {
+        "job": "Cheap flying swarm for quick damage against single-target troops.",
+        "strongAgainst": ["Mini P.E.K.K.A", "P.E.K.K.A", "Prince", "Mega Knight", "Knight", "Inferno Dragon", "Musketeer", "Sparky", "Royal Giant"],
+        "weakTo": ["Zap", "Arrows", "Baby Dragon", "Wizard", "Witch", "Executioner", "Electro Wizard", "Giant Snowball", "Firecracker"],
+        "worksWith": ["Mega Knight", "Miner", "Wall Breakers", "Balloon", "Hog Rider"],
+        "why": "For 2 elixir they do a lot of damage to anything that cannot hit air. Every spell and every splash attack that reaches air kills them.",
+        "mistake": "Playing them while the opponent has a splash troop on the field."
+      },
+      "sources": ["data-2023", "supercell-2026-03-04", "evolutions-list"]
+    },
+    "26000050": {
+      "name": "Royal Ghost",
+      "facts": {"targets": "ground", "hits": "area", "speed": "fast", "range": 1.2, "hitSpeed": 1.8, "units": 1, "hitpoints": 1152, "damage": 263, "special": "Invisible until he attacks, and again a short while after. Hits a small area."},
+      "evolution": {"cycles": 2, "does": "Two Souldiers appear when he becomes visible; they do a little damage as they arrive and fight with him."},
+      "play": {
+        "job": "Invisible splash attacker who reaches the tower or the back line unnoticed.",
+        "strongAgainst": ["Skeleton Army", "Goblin Gang", "Archers", "Princess", "Witch", "Goblins", "Dart Goblin", "Guards"],
+        "weakTo": ["Knight", "Valkyrie", "Mini P.E.K.K.A", "Skeletons", "Minions", "Baby Dragon", "The Log"],
+        "worksWith": ["Bandit", "P.E.K.K.A", "Battle Ram", "Ram Rider", "Magic Archer", "Electro Wizard", "Dark Prince", "Fireball"],
+        "why": "Nobody can target him until he attacks, so he picks his moment. Once visible he is an ordinary light fighter.",
+        "mistake": "Sending him to the tower alone while a cheap troop can stand in the way."
+      },
+      "disputed": ["The Log"],
+      "sources": ["data-2023", "supercell-2026-10-06", "evolutions-list"]
+    },
+    "26000051": {
+      "name": "Ram Rider",
+      "facts": {"targets": "buildings", "hits": "single", "speed": "medium", "range": 0.8, "hitSpeed": 1.7, "units": 1, "hitpoints": 1861, "damage": 271, "special": "The ram charges at buildings and jumps the river; the rider snares one troop at a time."},
+      "play": {
+        "job": "Charging win condition whose rider slows troops that come close.",
+        "strongAgainst": ["Prince", "Mega Knight", "Royal Giant", "Giant", "X-Bow", "Mortar"],
+        "weakTo": ["Cannon", "Barbarians", "Tombstone", "Inferno Tower", "Skeleton Army", "Goblin Gang", "Mini P.E.K.K.A", "Goblin Cage", "Minion Horde"],
+        "worksWith": ["Bandit", "Magic Archer", "Mega Knight", "P.E.K.K.A", "Lumberjack", "Electro Wizard", "Royal Ghost", "Zap"],
+        "why": "She attacks and defends at once: the ram hits the tower while the rider holds the biggest troop. Several small troops together are too many for one rider.",
+        "mistake": "Using her on defence and then missing her for the attack."
+      },
+      "sources": ["data-2023", "supercell-2026-01-12", "supercell-2026-10-06", "supercell-2026-12-08"]
+    },
+    "26000052": {
+      "name": "Zappies",
+      "facts": {"targets": "air and ground", "hits": "single", "speed": "medium", "range": 4.5, "hitSpeed": 2.3, "units": 3, "hitpoints": 530, "damage": 116, "special": "Every shot stuns its target for a moment."},
+      "play": {
+        "job": "Three small ranged troops that take turns stunning, for constant control.",
+        "strongAgainst": ["Sparky", "Inferno Dragon", "Prince", "Balloon", "Giant", "Mega Knight", "Inferno Tower", "Ram Rider", "Mini P.E.K.K.A", "Electro Giant"],
+        "weakTo": ["Fireball", "Poison", "Lightning", "Valkyrie", "Skeleton Army", "Goblin Gang", "Bowler", "Royal Hogs"],
+        "worksWith": ["Royal Hogs", "Golem", "Royal Recruits", "Giant", "Battle Healer", "Goblin Cage"],
+        "why": "With three of them, there is nearly always a stun on the way, which keeps a single attacker from ever hitting. They are slow against many small troops.",
+        "mistake": "Placing them together, where one Fireball or Poison hits all three."
+      },
+      "disputed": ["Sparky", "Lightning"],
+      "sources": ["data-2023", "supercell-2026-09-23"]
+    },
+    "26000053": {
+      "name": "Rascals",
+      "facts": {"targets": "air and ground", "speed": "medium", "range": 0.8, "hitSpeed": 1.5, "units": 1, "hitpoints": 1832, "damage": 217, "mixed": true, "special": "The health and damage given are for the boy, who hits ground only; the girls shoot air and ground."},
+      "play": {
+        "job": "One tough boy in front, two girls with slingshots behind; small-spell bait in one card.",
+        "strongAgainst": ["Minions", "Hog Rider", "Bandit", "Mega Minion", "Goblin Gang", "Skeleton Army", "Balloon", "Miner"],
+        "weakTo": ["Fireball", "Mega Knight", "Valkyrie", "Lightning", "Mini P.E.K.K.A", "Baby Dragon", "Wizard", "Poison", "P.E.K.K.A", "Arrows"],
+        "worksWith": ["Goblin Barrel", "Dart Goblin", "Wall Breakers", "Princess", "Skeleton Barrel"],
+        "why": "The boy takes the hits while the girls shoot at air and ground. A spell that reaches the girls leaves only a slow tank without damage.",
+        "mistake": "Placing them so one spell hits both girls and the tower."
+      },
+      "disputed": ["Poison"],
+      "sources": ["data-2023", "supercell-2025-11-03", "supercell-2026-06-01"]
+    },
+    "26000054": {
+      "name": "Cannon Cart",
+      "facts": {"targets": "ground", "hits": "single", "speed": "medium", "range": 5.5, "hitSpeed": 0.9, "units": 1, "hitpoints": 1809, "damage": 202, "special": "At half health it stops and goes on as a cannon that breaks down after a while."},
+      "play": {
+        "job": "Moving cannon that becomes a building when it is half broken.",
+        "strongAgainst": ["Hog Rider", "Giant", "Knight", "Royal Giant", "Prince", "Mega Knight", "Golem", "P.E.K.K.A", "Battle Ram", "Mini P.E.K.K.A"],
+        "weakTo": ["Balloon", "Minions", "Lightning", "Skeleton Army", "Goblin Gang", "Bats", "Rocket", "Baby Dragon", "Royal Hogs"],
+        "worksWith": ["Skeleton Barrel", "Barbarian Barrel", "Bandit", "Mortar", "Rascals", "Goblinstein", "Goblin Gang"],
+        "why": "High damage from a distance and a second life as a building make it strong against ground tanks. It cannot shoot at air.",
+        "mistake": "Using it alone against a deck full of flying troops."
+      },
+      "sources": ["data-2023", "supercell-2024-08-06", "supercell-2025-06-02", "supercell-2026-10-06"]
+    },
+    "26000055": {
+      "name": "Mega Knight",
+      "facts": {"targets": "ground", "hits": "area", "speed": "medium", "range": 1.2, "hitSpeed": 1.7, "units": 1, "hitpoints": 3993, "damage": 268, "special": "Does extra damage where he lands, and jumps on ground troops a few tiles away."},
+      "evolution": {"cycles": 1, "does": "Every second hit is an uppercut that throws the target back towards its own tower."},
+      "play": {
+        "job": "Heavy tank that lands with area damage and jumps on ground troops; strongest as a defender that turns into an attack.",
+        "strongAgainst": ["Barbarians", "Skeleton Army", "Goblin Gang", "Elite Barbarians", "Prince", "Bandit", "Witch", "Royal Recruits", "Three Musketeers", "Archers"],
+        "weakTo": ["P.E.K.K.A", "Mini P.E.K.K.A", "Inferno Dragon", "Inferno Tower", "Minions", "Balloon", "Bats", "Knight", "Ronin"],
+        "worksWith": ["Bats", "Inferno Dragon", "Skeleton Barrel", "Miner", "Wall Breakers", "Electro Wizard", "Zap", "Ram Rider"],
+        "why": "Dropping him on a group of ground troops wins the elixir back at once. He cannot hit air and does little to one sturdy troop, so a tank killer or a flying swarm stops him.",
+        "mistake": "Playing him at the bridge with nothing behind him."
+      },
+      "disputed": ["Bandit"],
+      "sources": ["data-2023", "evolutions-list"]
+    },
+    "26000056": {
+      "name": "Skeleton Barrel",
+      "facts": {"targets": "buildings", "hits": "area", "flying": true, "speed": "fast", "units": 1, "hitpoints": 532, "damage": 163, "special": "Flies at buildings; the damage given is what it does where it bursts, before its Skeletons land."},
+      "evolution": {"cycles": 2, "does": "Carries two barrels: the first drops after some damage, the second at the end, each with damage and Skeletons."},
+      "play": {
+        "job": "Cheap flying barrel that drops a pile of Skeletons on a building; bait and chip damage.",
+        "strongAgainst": ["X-Bow", "Mortar", "Mini P.E.K.K.A", "Cannon", "Sparky", "P.E.K.K.A"],
+        "weakTo": ["Arrows", "Musketeer", "Archers", "Mega Minion", "Minions", "Baby Dragon", "Tesla", "Firecracker", "Electro Wizard", "Zap"],
+        "worksWith": ["Goblin Barrel", "Mega Knight", "Skeleton Army", "Goblin Gang", "Bats", "Miner", "Wall Breakers", "Dart Goblin"],
+        "why": "It asks for an air answer and a small spell at almost the same moment. If it is shot down early, the Skeletons land far from the tower.",
+        "mistake": "Sending it over a tower that has a ranged troop next to it."
+      },
+      "disputed": ["Cannon", "Arrows", "Electro Wizard"],
+      "sources": ["data-2023", "supercell-2026-10-06", "evolutions-list"]
+    },
+    "26000057": {
+      "name": "Flying Machine",
+      "facts": {"targets": "air and ground", "hits": "single", "flying": true, "speed": "fast", "range": 6.0, "hitSpeed": 1.1, "units": 1, "hitpoints": 614, "damage": 179},
+      "play": {
+        "job": "Long-range shooter that flies, for steady damage from behind a push.",
+        "strongAgainst": ["Balloon", "Baby Dragon", "Knight", "Valkyrie", "Giant", "Bowler", "Hog Rider"],
+        "weakTo": ["Fireball", "Musketeer", "Minions", "Lightning", "Archers", "Electro Wizard", "Rocket", "Vines", "Dart Goblin"],
+        "worksWith": ["Royal Hogs", "Royal Recruits", "Lava Hound", "Zappies", "Goblin Cage"],
+        "why": "Ground troops cannot reach it and its range keeps it far back. It has little health, so a Fireball is a very good answer.",
+        "mistake": "Placing it next to the tower, where one Fireball hits both."
+      },
+      "sources": ["data-2023", "supercell-2026-10-06"]
+    },
+    "26000058": {
+      "name": "Wall Breakers",
+      "facts": {"targets": "buildings", "hits": "area", "speed": "very fast", "range": 0.5, "hitSpeed": 1.2, "units": 2, "hitpoints": 331, "damage": 302, "special": "Attack buildings only and are gone after one hit, which does splash damage."},
+      "evolution": {"cycles": 2, "does": "When knocked out early their barrels burst, and they run on to hit the building once more."},
+      "play": {
+        "job": "Two fast bombers that hit a building hard for two elixir.",
+        "strongAgainst": ["X-Bow", "Mortar", "Inferno Tower", "Elixir Collector", "Cannon"],
+        "weakTo": ["The Log", "Barbarian Barrel", "Skeletons", "Zap", "Valkyrie", "Goblin Gang", "Bomber", "Bowler", "Knight", "Arrows"],
+        "worksWith": ["Miner", "Mega Knight", "Bats", "Goblin Barrel", "Goblin Drill", "Magic Archer", "Skeleton Barrel"],
+        "why": "They force an answer that often costs as much as they do, again and again. One Skeleton in their path is enough to waste them.",
+        "mistake": "Sending them while the opponent keeps a cheap troop ready in that lane."
+      },
+      "disputed": ["X-Bow"],
+      "sources": ["data-2023", "supercell-2026-10-06", "evolutions-list"]
+    },
+    "26000059": {
+      "name": "Royal Hogs",
+      "facts": {"targets": "buildings", "hits": "single", "speed": "very fast", "range": 0.75, "hitSpeed": 1.2, "units": 4, "hitpoints": 837, "damage": 74},
+      "evolution": {"cycles": 2, "does": "Fly towards the nearest building and drop when they arrive or are hit, with a little damage where they land."},
+      "play": {
+        "job": "Four fast hogs that attack buildings and can be split over two lanes.",
+        "strongAgainst": ["X-Bow", "Mortar", "Inferno Tower", "Elixir Collector", "Princess", "Musketeer"],
+        "weakTo": ["Valkyrie", "Barbarians", "Bowler", "Mega Knight", "Wizard", "Bomb Tower", "Bomber", "Skeleton Army", "Tesla"],
+        "worksWith": ["Earthquake", "Royal Recruits", "Fireball", "Flying Machine", "Goblin Cage", "Zappies", "Barbarian Barrel"],
+        "why": "Split, they force an answer in both lanes; together, they overwhelm one single-target defender. Splash damage hits all four at once.",
+        "mistake": "Sending all four into a splash defence that is already on the field."
+      },
+      "sources": ["data-2023", "evolutions-list"]
+    },
+    "26000060": {
+      "name": "Goblin Giant",
+      "facts": {"targets": "buildings", "hits": "single", "speed": "medium", "range": 1.2, "hitSpeed": 1.5, "units": 1, "hitpoints": 3110, "damage": 176, "special": "Attacks buildings himself; the two Spear Goblins shoot air and ground and jump off when he falls."},
+      "evolution": {"cycles": 1, "does": "From half health a stream of Goblins keeps appearing behind him."},
+      "play": {
+        "job": "Tank to buildings that carries two Spear Goblins on his back.",
+        "strongAgainst": ["Mortar", "X-Bow", "Skeletons"],
+        "weakTo": ["P.E.K.K.A", "Mini P.E.K.K.A", "Inferno Tower", "Inferno Dragon", "Barbarians", "Elite Barbarians", "Lumberjack", "Cannon"],
+        "worksWith": ["Sparky", "Rage", "Mega Minion", "Dart Goblin", "Electro Wizard", "Magic Archer"],
+        "why": "The Spear Goblins keep small flying troops away, which a normal tank cannot do. Tank killers beat him just as easily.",
+        "mistake": "Playing him without support for the six elixir he costs."
+      },
+      "sources": ["data-2023", "supercell-2026-06-01", "evolutions-list"]
+    },
+    "26000061": {
+      "name": "Fisherman",
+      "facts": {"targets": "ground", "hits": "single", "speed": "medium", "range": 1.2, "hitSpeed": 1.1, "units": 1, "hitpoints": 871, "damage": 193, "special": "Hooks an enemy troop from up to seven tiles away, or pulls himself to a building."},
+      "play": {
+        "job": "Pulls an enemy troop towards him, away from the tower or out of a push.",
+        "strongAgainst": ["Hog Rider", "Giant", "Golem", "Royal Giant", "Battle Ram", "Musketeer", "Ram Rider", "Electro Giant", "Prince"],
+        "weakTo": ["Skeleton Army", "Goblin Gang", "Minions", "Baby Dragon", "Valkyrie", "Bats", "Balloon"],
+        "worksWith": ["Royal Giant", "Hunter", "Lightning", "Mother Witch", "Electro Spirit"],
+        "why": "The hook ruins the timing of a push and can wake up the King Tower by pulling a tank across. It works on one target at a time.",
+        "mistake": "Placing him so the hook takes a cheap troop instead of the tank."
+      },
+      "disputed": ["Prince"],
+      "sources": ["data-2023", "supercell-2026-12-08"]
+    },
+    "26000062": {
+      "name": "Magic Archer",
+      "facts": {"targets": "air and ground", "hits": "area", "speed": "medium", "range": 7.0, "hitSpeed": 1.1, "units": 1, "hitpoints": 531, "damage": 135, "special": "The arrow passes through all enemies and flies further than he can aim."},
+      "hero": {"elixir": 2, "does": "Triple Threat: jumps back, leaves a decoy, and his next attack is three arrows at once with a longer reach."},
+      "play": {
+        "job": "Archer whose arrow goes through everything in a very long line.",
+        "strongAgainst": ["Goblin Gang", "Skeleton Army", "Princess", "Minions", "Archers", "Bats", "Royal Recruits", "Witch"],
+        "weakTo": ["Fireball", "Bandit", "Lightning", "Miner", "Knight", "Mini P.E.K.K.A", "Rocket", "Poison", "Dart Goblin"],
+        "worksWith": ["Ram Rider", "Battle Ram", "Bandit", "Tornado", "Royal Ghost", "P.E.K.K.A", "Mega Knight", "Goblin Giant"],
+        "why": "From the right spot he hits a tower through the troops that defend it. He needs a line of enemies; against one sturdy troop he is weak.",
+        "mistake": "Placing him at a random spot instead of in line with a tower."
+      },
+      "sources": ["data-2023", "supercell-2024-10-08", "supercell-2026-08-04", "heroes-list"]
+    },
+    "26000063": {
+      "name": "Electro Dragon",
+      "facts": {"targets": "air and ground", "hits": "single", "flying": true, "speed": "medium", "range": 3.5, "hitSpeed": 2.1, "units": 1, "hitpoints": 1049, "damage": 192, "special": "Each attack jumps to at most three targets that stand close together."},
+      "evolution": {"cycles": 1, "does": "The lightning keeps jumping between enemies that stay close, with weaker hits and no extra stun."},
+      "play": {
+        "job": "Flying support whose lightning jumps over three targets and stuns each.",
+        "strongAgainst": ["Minions", "Minion Horde", "Bats", "Inferno Dragon", "Skeleton Army", "Sparky", "Lava Hound", "Goblin Gang", "Balloon", "Inferno Tower"],
+        "weakTo": ["Musketeer", "Rocket", "Lightning", "Mega Minion", "Archer Queen", "Hunter", "Electro Wizard"],
+        "worksWith": ["Golem", "Lava Hound", "Tornado", "Balloon", "Baby Dragon"],
+        "why": "He keeps several defenders stunned at the same time. He attacks slowly, and against one target he does little.",
+        "mistake": "Using him against a single troop."
+      },
+      "disputed": ["Inferno Dragon"],
+      "sources": ["data-2023", "supercell-2026-06-01", "evolutions-list"]
+    },
+    "26000064": {
+      "name": "Firecracker",
+      "facts": {"targets": "air and ground", "hits": "area", "speed": "fast", "range": 6.0, "hitSpeed": 3.0, "units": 1, "hitpoints": 304, "damage": 64, "special": "Each shot splits into five sparks behind the target; the damage given is for one spark. The recoil pushes her back."},
+      "evolution": {"cycles": 2, "does": "Leaves sparks around the target that keep hurting and slow down whatever walks through."},
+      "play": {
+        "job": "Long-range splash support that keeps her distance by bouncing back after each shot.",
+        "strongAgainst": ["Skeleton Army", "Minions", "Goblin Gang", "Bats", "Witch", "Lava Hound", "Minion Horde", "Skeleton Dragons"],
+        "weakTo": ["The Log", "Arrows", "Fireball", "Bandit", "Miner", "Dart Goblin", "Goblin Barrel", "Knight", "Vines"],
+        "worksWith": ["Hog Rider", "Knight", "Mega Knight", "Royal Giant", "Earthquake"],
+        "why": "Her sparks fan out behind the target, so troops standing in line all get hit. She dies to every small spell that kills Archers.",
+        "mistake": "Placing her in front, or in line with the tower where The Log reaches both."
+      },
+      "sources": ["data-2023", "evolutions-list"]
+    },
+    "26000065": {
+      "name": "Mighty Miner",
+      "facts": {"targets": "ground", "hits": "single", "speed": "medium", "range": 1.6, "units": 1, "hitpoints": 2250, "special": "His damage rises in steps on the same target; a new target or a stun resets it."},
+      "ability": {"elixir": 1, "does": "Explosive Escape: digs under the arena to the same spot in the other lane and leaves a big bomb behind."},
+      "play": {
+        "job": "Champion tank killer who drills harder the longer he stays on one target, and can switch lanes.",
+        "strongAgainst": ["Giant", "Golem", "P.E.K.K.A", "Royal Giant", "Mega Knight", "Electro Giant", "Goblin Giant", "Barbarian King", "Hog Rider"],
+        "weakTo": ["Skeletons", "Skeleton Army", "Goblin Gang", "Minions", "Electro Wizard", "Zap", "Balloon", "Ronin", "Baby Dragon", "Bats"],
+        "worksWith": ["Hog Rider", "Wall Breakers", "Miner", "Goblin Drill", "Princess", "Cannon"],
+        "why": "No tank likes to stand next to him for long. Every new target starts his drill from weak again, so cheap troops hold him up.",
+        "mistake": "Leaving him against a swarm."
+      },
+      "disputed": ["Ronin"],
+      "sources": ["data-2023", "supercell-2026-08-04", "supercell-2022-04", "cards-list"]
+    },
+    "26000067": {
+      "name": "Elixir Golem",
+      "facts": {"targets": "buildings", "hits": "single", "speed": "slow", "range": 0.8, "hitSpeed": 1.1, "units": 1, "hitpoints": 1568, "damage": 254, "special": "Splits into two smaller golems and then blobs; each piece that dies gives the opponent some elixir."},
+      "play": {
+        "job": "Very cheap tank that splits twice, but hands elixir to the opponent as it dies.",
+        "strongAgainst": ["Mortar", "X-Bow"],
+        "weakTo": ["P.E.K.K.A", "Mini P.E.K.K.A", "Cannon", "Barbarians", "Bowler", "Valkyrie", "Mega Knight", "Inferno Dragon", "Skeleton Army"],
+        "worksWith": ["Battle Healer", "Electro Dragon", "Night Witch", "Rage", "Baby Dragon", "Tornado", "Skeleton Dragons"],
+        "why": "Three elixir buys a tank with a full push behind it straight away. If that push fails, the opponent has the elixir to end the game.",
+        "mistake": "Playing him without enough behind him to break the tower."
+      },
+      "sources": ["data-2023"]
+    },
+    "26000068": {
+      "name": "Battle Healer",
+      "facts": {"targets": "ground", "hits": "single", "speed": "medium", "range": 1.6, "hitSpeed": 2, "units": 1, "hitpoints": 1920, "damage": 268, "special": "Heals friendly troops nearby when she arrives and with every hit, but not herself."},
+      "play": {
+        "job": "Sturdy fighter who heals the troops around her when she attacks.",
+        "strongAgainst": ["Knight", "Skeleton Army", "Goblins", "Royal Ghost", "Archers"],
+        "weakTo": ["P.E.K.K.A", "Mini P.E.K.K.A", "Inferno Dragon", "Minions", "Mega Knight", "Balloon", "Prince", "Baby Dragon"],
+        "worksWith": ["Elixir Golem", "Golem", "Barbarians", "Zappies", "Electro Dragon", "Witch"],
+        "why": "Many troops with moderate health gain most from her. She no longer heals herself, so she does not hold out alone.",
+        "mistake": "Playing her without troops around her to heal."
+      },
+      "disputed": ["Skeleton Army"],
+      "sources": ["data-2023", "supercell-2026-08-04"]
+    },
+    "26000069": {
+      "name": "Skeleton King",
+      "facts": {"targets": "ground", "hits": "area", "speed": "medium", "range": 1.2, "hitSpeed": 1.6, "units": 1, "hitpoints": 2300, "damage": 222, "special": "Collects souls from troops that die while he is on the field."},
+      "ability": {"does": "Raises Skeletons around him, more with every soul he has collected."},
+      "play": {
+        "job": "Champion tank with splash who can call up a crowd of Skeletons.",
+        "strongAgainst": ["Barbarians", "Skeleton Army", "Goblin Gang", "Knight", "Goblins", "Graveyard", "Archers", "Guards"],
+        "weakTo": ["P.E.K.K.A", "Mini P.E.K.K.A", "Minions", "Inferno Dragon", "Baby Dragon", "Balloon", "Valkyrie", "Poison"],
+        "worksWith": ["Miner", "Goblin Drill", "Goblin Curse", "Night Witch", "Goblin Demolisher", "Skeleton Barrel"],
+        "why": "The longer a fight around him lasts, the more souls he collects and the bigger the ability. Splash and Poison clear the Skeletons again.",
+        "mistake": "Using the ability early, with hardly any souls."
+      },
+      "sources": ["data-2023", "supercell-2026-12-08", "cards-list"]
+    },
+    "26000072": {
+      "name": "Archer Queen",
+      "facts": {"targets": "air and ground", "hits": "single", "speed": "medium", "range": 5.0, "hitSpeed": 1.2, "units": 1, "hitpoints": 1000, "damage": 232},
+      "evolution": {"cycles": 1, "does": "Two Sneaky Archers join her; her ability hides them as well. She only fits in the Wild Slot."},
+      "ability": {"does": "Cloaking Cape: turns her invisible for a few seconds and makes her shoot much faster."},
+      "play": {
+        "job": "Champion with high single-target damage at range; kills tanks and flying troops from behind another troop.",
+        "strongAgainst": ["Giant", "Golem", "Lava Hound", "Balloon", "Royal Giant", "Mega Knight", "Electro Giant", "Minion Giant"],
+        "weakTo": ["Skeleton Army", "Rocket", "Lightning", "Knight", "Mini P.E.K.K.A", "Valkyrie", "Electro Wizard", "Bandit"],
+        "worksWith": ["Ice Golem", "Royal Hogs", "Barbarian Barrel", "Cannon"],
+        "why": "Invisible, she cannot be targeted by troops, so her fast shots go through safely. Spells and splash still hit her, and she has little health of her own.",
+        "mistake": "Using the ability before she has a target worth the elixir."
+      },
+      "disputed": ["Rocket", "Valkyrie", "Electro Wizard"],
+      "sources": ["data-2023", "supercell-2026-08-04", "evolutions-list", "cards-list"]
+    },
+    "26000074": {
+      "name": "Golden Knight",
+      "facts": {"targets": "ground", "hits": "single", "speed": "medium", "range": 1.2, "hitSpeed": 0.9, "units": 1, "hitpoints": 1800, "damage": 184},
+      "ability": {"does": "Dashing Dash: dashes from enemy to enemy within a few tiles and cannot be stopped by a stun on the way."},
+      "play": {
+        "job": "Champion fighter who chains dashes from one enemy to the next.",
+        "strongAgainst": ["Princess", "Musketeer", "Archers", "Goblin Gang", "Witch", "Royal Ghost", "Dart Goblin", "Bandit"],
+        "weakTo": ["P.E.K.K.A", "Mini P.E.K.K.A", "Skeleton Army", "Minions", "Valkyrie", "Barbarians", "Inferno Dragon", "Ronin"],
+        "worksWith": ["Royal Hogs", "Battle Ram", "Goblin Barrel", "Royal Recruits", "Flying Machine", "Executioner", "Goblin Cage"],
+        "why": "The ability needs targets that stand close enough to jump to, all the way to the tower. Without them he is only a sturdy fighter.",
+        "mistake": "Using the dash with a single target nearby."
+      },
+      "sources": ["data-2023", "supercell-2026-12-08", "cards-list"]
+    },
+    "26000077": {
+      "name": "Monk",
+      "facts": {"targets": "ground", "hits": "single", "speed": "medium", "range": 1.2, "hitSpeed": 0.8, "units": 1, "hitpoints": 2214, "damage": 140, "special": "Every third hit is a stronger one that pushes enemies away."},
+      "ability": {"does": "Reflects projectiles back at whoever sent them and takes much less damage for a few seconds."},
+      "play": {
+        "job": "Champion who turns shots and spells back while his shield is up.",
+        "strongAgainst": ["Musketeer", "Fireball", "Archers", "Princess", "Magic Archer", "Wizard", "Rocket", "Firecracker", "Sparky"],
+        "weakTo": ["P.E.K.K.A", "Mini P.E.K.K.A", "Minions", "Inferno Dragon", "Skeleton Army", "Baby Dragon", "Balloon", "Mega Knight"],
+        "worksWith": ["Ram Rider", "Fisherman", "Hunter", "Royal Giant", "Electro Dragon"],
+        "why": "The threat of his ability alone keeps the opponent from using a big spell. Against melee and air he is an ordinary tank with low damage.",
+        "mistake": "Using the ability when no shot or spell is on its way."
+      },
+      "disputed": ["Rocket"],
+      "sources": ["data-2023", "supercell-2025-07-07", "cards-list"]
+    },
+    "26000080": {
+      "name": "Skeleton Dragons",
+      "facts": {"targets": "air and ground", "hits": "area", "flying": true, "speed": "fast", "range": 3.5, "hitSpeed": 2, "units": 2, "hitpoints": 560, "damage": 151},
+      "play": {
+        "job": "Two small flying splash troops for cheap air support.",
+        "strongAgainst": ["Skeleton Army", "Goblin Gang", "Minions", "Bats", "Barbarians", "Goblins", "Graveyard", "Skeletons"],
+        "weakTo": ["Arrows", "Fireball", "Musketeer", "Electro Dragon", "Wizard", "Executioner", "Archer Queen", "Electro Wizard", "Hunter"],
+        "worksWith": ["Lava Hound", "Balloon", "Giant", "Golem", "Miner", "Elixir Golem"],
+        "why": "They split the damage over two bodies, so a single shooter needs time. One medium spell usually kills both.",
+        "mistake": "Leaving them close together when a Fireball is ready."
+      },
+      "disputed": ["Fireball"],
+      "sources": ["data-2023", "supercell-2024-08-06", "supercell-2026-04-07", "supercell-2026-05-04"]
+    },
+    "26000083": {
+      "name": "Mother Witch",
+      "facts": {"targets": "air and ground", "hits": "single", "speed": "medium", "range": 5.5, "hitSpeed": 1.0, "units": 1, "hitpoints": 531, "damage": 133, "special": "Whatever dies while cursed becomes a hog that runs at buildings."},
+      "play": {
+        "job": "Ranged support that turns the enemies she curses into hogs on her side.",
+        "strongAgainst": ["Skeleton Army", "Goblin Gang", "Graveyard", "Goblin Barrel", "Barbarians", "Witch", "Skeletons", "Tombstone", "Royal Hogs", "Minion Horde"],
+        "weakTo": ["Fireball", "Lightning", "Rocket", "Bandit", "Knight", "Mini P.E.K.K.A", "Balloon", "Miner"],
+        "worksWith": ["Goblin Giant", "Tornado", "Royal Giant", "Zappies", "Giant Skeleton", "Battle Ram", "Goblin Demolisher"],
+        "why": "Against decks full of small troops she turns every defence into a hog attack. Against one big troop she adds little, because nothing dies in between.",
+        "mistake": "Playing her against a deck without swarms."
+      },
+      "disputed": ["Witch", "Lightning", "Bandit", "Knight"],
+      "sources": ["data-2023", "supercell-2024-10-08"]
+    },
+    "26000084": {
+      "name": "Electro Spirit",
+      "facts": {"targets": "air and ground", "hits": "area", "speed": "very fast", "range": 2.5, "units": 1, "hitpoints": 215, "damage": 99, "special": "Jumps at a target and passes on to others close by, up to nine, with a short stun each."},
+      "play": {
+        "job": "One-elixir spirit that jumps from target to target and stuns each briefly.",
+        "strongAgainst": ["Bats", "Skeletons", "Skeleton Army", "Sparky", "Inferno Dragon", "Inferno Tower", "Goblin Gang"],
+        "weakTo": ["The Log", "Arrows", "Zap", "Archers", "Musketeer", "Knight"],
+        "worksWith": ["Hog Rider", "X-Bow", "Royal Giant", "Skeletons"],
+        "why": "The stun resets charges and beams for a single elixir, and the chain kills the smallest swarms.",
+        "mistake": "Using it for damage; it is there to interrupt."
+      },
+      "disputed": ["The Log", "Musketeer"],
+      "sources": ["data-2023", "supercell-2026-08-04"]
+    },
+    "26000085": {
+      "name": "Electro Giant",
+      "facts": {"targets": "buildings", "hits": "single", "speed": "slow", "range": 1.2, "hitSpeed": 1.8, "units": 1, "hitpoints": 3952, "damage": 184, "special": "Attacks buildings; everyone who hits him from inside his circle is shocked and stunned."},
+      "evolution": {"cycles": 1, "does": "Regular pulses shrink the enemies around him and lower their level by one while he lives."},
+      "play": {
+        "job": "Tank that shocks and stuns everything that attacks him from close by.",
+        "strongAgainst": ["Skeleton Army", "Barbarians", "Goblin Gang", "Mini P.E.K.K.A", "Knight", "Valkyrie", "Elite Barbarians", "Tesla"],
+        "weakTo": ["Inferno Dragon", "Inferno Tower", "Musketeer", "Princess", "P.E.K.K.A", "Hunter", "Cannon Cart", "Flying Machine", "Archer Queen"],
+        "worksWith": ["Tornado", "Lightning", "Baby Dragon", "Dark Prince", "Electro Dragon", "Bowler"],
+        "why": "Melee troops and swarms hurt themselves on him. Shooters who stay out of his reach are not touched by the shock.",
+        "mistake": "Playing him into an Inferno Tower that is already there."
+      },
+      "disputed": ["Mini P.E.K.K.A", "Elite Barbarians"],
+      "sources": ["data-2023", "supercell-2026-05-04", "supercell-2026-07-06", "supercell-2026-08-04", "evolutions-list"]
+    },
+    "26000087": {
+      "name": "Phoenix",
+      "facts": {"targets": "air and ground", "hits": "single", "flying": true, "speed": "medium", "range": 1.6, "hitSpeed": 1.0, "units": 1, "hitpoints": 1052, "damage": 217, "special": "Explodes when defeated and leaves an egg that hatches after a few seconds."},
+      "play": {
+        "job": "Flying fighter that comes back from an egg if nobody breaks it.",
+        "strongAgainst": ["Knight", "Valkyrie", "Mini P.E.K.K.A", "Mega Knight", "Hog Rider", "Balloon", "Prince", "Barbarians"],
+        "weakTo": ["Musketeer", "Electro Wizard", "Wizard", "Minion Horde", "Inferno Dragon", "Archers", "Rocket"],
+        "worksWith": ["Lava Hound", "Miner", "Mega Knight", "Golem"],
+        "why": "The opponent has to kill it twice, or keep a troop free for the egg. The explosion also hurts what stands below it.",
+        "mistake": "Letting it die where the egg lies in reach of a tower."
+      },
+      "sources": ["data-2023"]
+    },
+    "26000093": {
+      "name": "Little Prince",
+      "facts": {"targets": "air and ground", "hits": "single", "units": 1, "damage": 110, "special": "Shoots faster the longer he stands still."},
+      "judged": ["targets"],
+      "ability": {"does": "Royal Rescue: his guard Guardienne charges in, pushes enemies back and stays to fight."},
+      "play": {
+        "job": "Cheap Champion shooter who fires faster while he stands still and can call his guard.",
+        "strongAgainst": ["Balloon", "Baby Dragon", "Giant", "Knight", "Minions", "Hog Rider", "Mega Minion", "Goblin Gang"],
+        "weakTo": ["Fireball", "Arrows", "Bandit", "Miner", "Lightning", "Skeleton Army", "Goblin Barrel", "Royal Ghost"],
+        "worksWith": ["Knight", "Goblin Barrel", "Cannon", "Poison", "Graveyard", "Ram Rider", "Mega Knight"],
+        "why": "Protected, his damage keeps climbing. The guard comes with a charge that pushes enemies away and then stands in front of him.",
+        "mistake": "Placing him where he has to move all the time."
+      },
+      "sources": ["cards-list", "supercell-2026-08-04", "supercell-2026-12-08"]
+    },
+    "26000095": {
+      "name": "Goblin Demolisher",
+      "facts": {"targets": "ground", "hits": "area", "hitSpeed": 1.1, "units": 1, "special": "At half health he stops throwing, runs at buildings and explodes, with 404 damage around him."},
+      "judged": ["targets", "hits"],
+      "play": {
+        "job": "Throws explosives at ground groups, and runs at a building as a living bomb when he is half dead.",
+        "strongAgainst": ["Skeleton Army", "Goblin Gang", "Barbarians", "Goblins", "Guards", "Royal Recruits", "Archers"],
+        "weakTo": ["Minions", "Baby Dragon", "Balloon", "Mini P.E.K.K.A", "Bats", "Lightning", "Knight"],
+        "worksWith": ["Goblin Giant", "Miner", "Knight", "Graveyard"],
+        "why": "He is worth something twice: as splash and as a bomb. Once he starts running, one cheap troop in front of a building stops him.",
+        "mistake": "Letting him get hurt far from anything his explosion can reach."
+      },
+      "sources": ["cards-list", "supercell-2024-07-02", "supercell-2025-06-02", "supercell-2025-12-01"]
+    },
+    "26000096": {
+      "name": "Goblin Machine",
+      "facts": {"targets": "air and ground", "units": 1, "hitpoints": 2265, "damage": 232, "special": "Punches nearby ground troops; every five seconds a rocket goes to a target further away, for 304 damage."},
+      "judged": ["targets"],
+      "play": {
+        "job": "Tank that punches up close and fires a rocket at far targets.",
+        "strongAgainst": ["Musketeer", "Princess", "Goblin Gang", "Knight", "Skeleton Army", "Archers"],
+        "weakTo": ["P.E.K.K.A", "Mini P.E.K.K.A", "Inferno Dragon", "Inferno Tower", "Barbarians", "Minions", "Balloon"],
+        "worksWith": ["Goblin Giant", "Mega Minion", "Goblin Curse", "Rage", "Inferno Dragon", "Bomber"],
+        "why": "The rocket has a blind spot: troops right next to him are hit by punches only. It is slow and easy to walk out of.",
+        "mistake": "Relying on the rocket against moving troops."
+      },
+      "sources": ["cards-list", "supercell-2026-08-04"]
+    },
+    "26000097": {
+      "name": "Suspicious Bush",
+      "facts": {"targets": "buildings", "speed": "medium", "units": 1, "special": "Invisible while it walks; the two Bush Goblins that come out do 256 damage per hit."},
+      "play": {
+        "job": "Two-elixir hidden attacker: a bush that walks to a building and turns into two Goblins.",
+        "strongAgainst": ["X-Bow", "Elixir Collector", "Mortar", "Inferno Tower", "Cannon", "Princess"],
+        "weakTo": ["Valkyrie", "Skeletons", "Knight", "The Log", "Barbarian Barrel", "Skeleton Army", "Bomber", "Goblin Gang"],
+        "worksWith": ["Wall Breakers", "Royal Ghost", "Mirror", "Goblin Demolisher", "Skeleton Barrel", "Dart Goblin", "Mother Witch"],
+        "why": "Troops do not target the bush, so it often arrives. The two Goblins hit hard but die to any cheap answer near the tower.",
+        "mistake": "Sending it at a tower with a splash troop next to it."
+      },
+      "disputed": ["X-Bow", "Mortar", "Cannon"],
+      "sources": ["cards-list", "supercell-2024-10-08", "supercell-2025-04-09"]
+    },
+    "26000099": {
+      "name": "Goblinstein",
+      "facts": {"units": 2, "hitpoints": 2240, "mixed": true, "special": "The health given is the Monster's; the Doctor is much weaker, shoots from a distance and does 135 damage."},
+      "ability": {"does": "Lightning Link: a current between Monster and Doctor hurts everything close to it for a few seconds."},
+      "play": {
+        "job": "Champion in two parts: a Monster that walks to buildings and a Doctor who stays back.",
+        "strongAgainst": ["Skeleton Army", "Goblin Gang", "Bats", "Mortar", "X-Bow", "Skeletons"],
+        "weakTo": ["Fireball", "P.E.K.K.A", "Mini P.E.K.K.A", "Lightning", "Inferno Tower", "Inferno Dragon", "Barbarians", "Miner"],
+        "worksWith": ["Goblin Giant", "Miner", "Goblin Barrel", "Tornado", "Dark Prince"],
+        "why": "The current between the two hurts everything in the line, so the space between them is the weapon. Killing the Doctor takes that away.",
+        "mistake": "Letting both stand on the same spot when the ability is used."
+      },
+      "sources": ["cards-list", "supercell-2025-01-07", "supercell-2026-08-04"]
+    },
+    "26000101": {
+      "name": "Rune Giant",
+      "facts": {"targets": "buildings", "hits": "single", "units": 1, "hitpoints": 2816, "damage": 153, "special": "Enchants the two nearest friendly troops: every third attack does extra damage. It ends right after she falls."},
+      "judged": ["targets"],
+      "play": {
+        "job": "Cheap tank who gives two troops near her a stronger hit every third attack.",
+        "strongAgainst": ["Mortar", "X-Bow"],
+        "weakTo": ["Inferno Tower", "Inferno Dragon", "P.E.K.K.A", "Mini P.E.K.K.A", "Barbarians", "Lightning", "Fireball"],
+        "worksWith": ["Dart Goblin", "Archers", "Hunter", "Firecracker", "Minions", "Bats", "Electro Wizard"],
+        "why": "Troops that attack fast profit most, because their third hit comes round sooner. Without them she is a weak Giant.",
+        "mistake": "Playing her without a fast attacker close by."
+      },
+      "sources": ["cards-list", "supercell-2026-06-01", "supercell-2026-08-04", "supercell-2026-10-06"]
+    },
+    "26000102": {
+      "name": "Berserker",
+      "facts": {"targets": "ground", "hits": "single", "hitSpeed": 0.6, "units": 1, "hitpoints": 896},
+      "judged": ["targets"],
+      "hero": {"elixir": 3, "does": "Savage Survival: for a few seconds she attacks and moves much faster and cannot be defeated, with little damage to Crown Towers."},
+      "play": {
+        "job": "Two-elixir fighter who attacks extremely fast with two axes.",
+        "strongAgainst": ["Knight", "Hog Rider", "Bandit", "Archers", "Goblins", "Mini P.E.K.K.A", "Musketeer", "Miner"],
+        "weakTo": ["Valkyrie", "Minions", "Mega Knight", "Skeleton Army", "Baby Dragon", "Bats", "Barbarians"],
+        "worksWith": ["Miner", "Goblin Barrel", "Wall Breakers", "Bomb Tower", "Magic Archer", "Fire Spirit"],
+        "why": "She does the damage of a much more expensive troop as long as nothing hits her with splash. A slow, heavy attacker loses to her; splash and swarms do not.",
+        "mistake": "Sending her against a group instead of one target."
+      },
+      "sources": ["cards-list", "supercell-2025-04-09", "supercell-2025-10-24", "heroes-list"]
+    },
+    "26000103": {
+      "name": "Boss Bandit",
+      "facts": {"targets": "ground", "hits": "single", "hitSpeed": 1.1, "units": 1, "hitpoints": 2624, "damage": 245, "special": "Dashes at ground troops for double damage and is untouchable while dashing."},
+      "judged": ["targets"],
+      "ability": {"does": "Getaway Grenade: invisible for a moment, she teleports a few tiles back. Can be used twice."},
+      "play": {
+        "job": "Expensive Champion who dashes in, teleports back and dashes again.",
+        "strongAgainst": ["Musketeer", "Wizard", "Witch", "Knight", "Electro Wizard", "Hog Rider", "Princess", "Bowler", "Archers"],
+        "weakTo": ["Ronin", "Skeleton Army", "P.E.K.K.A", "Guards", "Goblin Gang", "Minions", "Mini P.E.K.K.A", "Barbarians"],
+        "worksWith": ["Battle Ram", "Bandit", "Royal Ghost", "Magic Archer", "Zap", "Goblin Barrel"],
+        "why": "Every jump back gives her a new run-up for double damage. Swarms take the dash on something worthless.",
+        "mistake": "Using both teleports on defence, with nothing left at the tower."
+      },
+      "disputed": ["Witch"],
+      "sources": ["supercell-2025-04-06-season", "supercell-2025-07-07", "supercell-2026-01-12", "cards-list"]
+    },
+    "26000106": {
+      "name": "Ronin",
+      "facts": {"targets": "ground", "hits": "single", "speed": "fast", "hitSpeed": 1.3, "units": 1, "hitpoints": 1779, "damage": 337, "special": "Blocks one melee hit every few seconds, also right after landing, and returns about double the damage. Ranged attacks and spells get through."},
+      "play": {
+        "job": "Melee duellist who blocks one melee hit every few seconds and returns it harder.",
+        "strongAgainst": ["P.E.K.K.A", "Mini P.E.K.K.A", "Mega Knight", "Prince", "Dark Prince", "Knight", "Boss Bandit", "Bandit", "Lumberjack", "Golden Knight"],
+        "weakTo": ["Skeleton Army", "Goblin Gang", "Musketeer", "Minions", "Inferno Dragon", "Baby Dragon", "Poison", "Lightning", "Princess", "Magic Archer", "Balloon"],
+        "worksWith": ["Hog Rider", "Royal Giant", "Goblin Barrel", "Ram Rider"],
+        "why": "The harder the opponent's melee troop hits, the more it hurts itself. Swarms use up the block on a weak hit, and ranged or flying attackers ignore it.",
+        "mistake": "Playing him where a Skeleton takes the block before the real target swings."
+      },
+      "disputed": ["Magic Archer"],
+      "sources": ["guide-ronin", "supercell-2026-07-06-season", "supercell-2026-09-23"]
+    },
+    "26000107": {
+      "name": "Minion Giant",
+      "facts": {"targets": "buildings", "hits": "single", "flying": true, "speed": "medium", "range": 4, "hitSpeed": 1.7, "units": 1, "hitpoints": 1817, "damage": 153, "special": "Flies, attacks buildings only and is not moved by a push."},
+      "play": {
+        "job": "Cheap flying win condition that shoots at buildings from four tiles away.",
+        "strongAgainst": ["Cannon", "Mortar", "X-Bow", "Knight", "Valkyrie", "P.E.K.K.A", "Mega Knight", "Bomb Tower", "Goblin Cage"],
+        "weakTo": ["Musketeer", "Tesla", "Inferno Tower", "Inferno Dragon", "Archer Queen", "Minions", "Archers", "Mega Minion", "Electro Wizard"],
+        "worksWith": ["Bats", "Baby Dragon", "Skeletons", "Lava Hound", "Mega Minion", "Ice Wizard", "Lightning"],
+        "why": "Four elixir is little for a flying tank, so it can start a push and still leave elixir for support. It does small damage per hit and needs time at the tower.",
+        "mistake": "Sending it in alone while the opponent has an air building and a shooter ready."
+      },
+      "sources": ["guide-minion-giant", "supercell-2026-09-07-season", "supercell-2026-10-06"]
+    },
+    "26000108": {
+      "name": "Barbarian King",
+      "facts": {"targets": "ground", "hits": "single", "speed": "medium", "range": 1.6, "hitSpeed": 1.4, "units": 1, "hitpoints": 3520, "damage": 419, "special": "After the opponent has played four cards he is enraged until he is defeated."},
+      "ability": {"elixir": 3, "does": "Gauntlet Grab: pulls nearby enemy troops together, air included, and hits them all with one heavy blow."},
+      "play": {
+        "job": "Expensive Champion tank who gets permanent Rage when the opponent keeps playing cards.",
+        "strongAgainst": ["Barbarians", "Skeleton Army", "Knight", "Valkyrie", "Musketeer", "Goblin Gang", "Mega Knight", "Witch", "Elite Barbarians"],
+        "weakTo": ["P.E.K.K.A", "Inferno Tower", "Inferno Dragon", "Minions", "Balloon", "Skeletons", "Mini P.E.K.K.A", "Lava Hound"],
+        "worksWith": ["Ram Rider", "Wizard", "Electro Wizard", "Barbarian Barrel", "Zap", "Baby Dragon", "Rage"],
+        "why": "Cheap cycle cards feed his Rage, so answer him with few, strong cards. His sword hits one ground target at a time; once the ability is used, flying troops and swarms get their chance.",
+        "mistake": "Playing him together with his ability at once, which leaves nothing for a counter in the other lane."
+      },
+      "disputed": ["Mini P.E.K.K.A"],
+      "sources": ["guide-barbarian-king", "supercell-2026-12-01-season", "supercell-2026-12-08", "cards-list"]
+    },
+    "27000000": {
+      "name": "Cannon",
+      "facts": {"targets": "ground", "hits": "single", "range": 5.5, "hitSpeed": 1, "units": 1, "hitpoints": 824, "damage": 202, "special": "Shoots ground troops only and disappears after half a minute."},
+      "evolution": {"cycles": 2, "does": "Bombs rain down over a large part of the arena shortly after it is placed, hurting and pushing back air and ground."},
+      "play": {
+        "job": "The cheapest defensive building; pulls win conditions away from the tower.",
+        "strongAgainst": ["Hog Rider", "Giant", "Royal Hogs", "Ram Rider", "Battle Ram", "Elite Barbarians", "Goblin Giant", "Elixir Golem"],
+        "weakTo": ["Balloon", "Lava Hound", "Minions", "Fireball", "Lightning", "Earthquake", "Bomber"],
+        "worksWith": ["Hog Rider", "Musketeer", "Skeletons", "Ice Golem", "Fireball", "The Log"],
+        "why": "Placed in the middle, it makes building-targeting troops walk past both towers. It cannot shoot at air, so the rest of the deck has to.",
+        "mistake": "Placing it before the attack comes, so its lifetime runs out for nothing."
+      },
+      "disputed": ["Royal Hogs"],
+      "sources": ["data-2023", "supercell-2025-03-04", "supercell-2026-04-07", "evolutions-list"]
+    },
+    "27000001": {
+      "name": "Goblin Hut",
+      "facts": {"targets": "air and ground", "units": 1, "hitpoints": 1180, "special": "Only works when enemies are near, and leaves a few Spear Goblins when it goes."},
+      "play": {
+        "job": "Building that sends out Spear Goblins while enemies are close; steady defence at a distance.",
+        "strongAgainst": ["Knight", "Valkyrie", "Minions", "Mega Minion", "Bandit", "Ice Golem"],
+        "weakTo": ["Lightning", "Poison", "Rocket", "Earthquake", "Fireball", "Giant", "Royal Giant", "Miner"],
+        "worksWith": ["Furnace", "Graveyard", "Poison", "Electro Giant", "Bowler", "Tornado", "Barbarian Barrel"],
+        "why": "The Goblins keep coming as long as there is something to shoot at, in the air too. A big spell on the hut is worth its elixir.",
+        "mistake": "Placing it where one spell hits hut and tower together."
+      },
+      "sources": ["cards-list", "supercell-2025-05-05", "supercell-2025-10-24", "supercell-2026-12-08"]
+    },
+    "27000002": {
+      "name": "Mortar",
+      "facts": {"targets": "ground", "hits": "area", "range": 11.5, "hitSpeed": 4.7, "units": 1, "hitpoints": 1369, "damage": 266, "special": "Shoots ground only, far away; it has a blind spot around itself."},
+      "evolution": {"cycles": 2, "does": "Every shell also drops a Goblin where it lands."},
+      "play": {
+        "job": "Cheap siege building that hits a tower from your own side.",
+        "strongAgainst": ["Skeleton Army", "Goblin Gang", "Archers", "Barbarians", "Princess", "Goblin Hut", "Witch", "Zappies"],
+        "weakTo": ["Giant", "Royal Giant", "Miner", "Golem", "Goblin Barrel", "Royal Hogs", "Battle Ram", "Rocket", "Earthquake", "Balloon", "Lightning"],
+        "worksWith": ["Archers", "Knight", "Miner", "Goblin Gang", "Skeleton Barrel", "Dart Goblin"],
+        "why": "It only counts while it is protected and aimed at the tower. Anything it can aim at first, like a tank, takes its shells away from the tower.",
+        "mistake": "Placing it at the river without troops to defend it."
+      },
+      "disputed": ["Rocket"],
+      "sources": ["data-2023", "supercell-2026-08-04", "evolutions-list"]
+    },
+    "27000003": {
+      "name": "Inferno Tower",
+      "facts": {"targets": "air and ground", "hits": "single", "range": 6.0, "units": 1, "hitpoints": 1749, "special": "The beam grows in three steps and starts over on a new target or after a stun."},
+      "play": {
+        "job": "Building that melts tanks, on the ground and in the air.",
+        "strongAgainst": ["Golem", "Giant", "Balloon", "Royal Giant", "Lava Hound", "P.E.K.K.A", "Mega Knight", "Electro Giant", "Hog Rider", "Barbarian King"],
+        "weakTo": ["Zap", "Electro Wizard", "Lightning", "Skeleton Army", "Goblin Gang", "Earthquake", "Royal Hogs", "Electro Spirit", "Minion Horde", "Freeze"],
+        "worksWith": ["Goblin Barrel", "Princess", "Miner", "Knight", "Goblin Gang", "Rocket", "Mega Knight"],
+        "why": "The biggest tank melts within a few seconds. Small troops around it take the beam away, and a stun starts it again from weak.",
+        "mistake": "Placing it before the tank comes, or leaving it without protection from small troops."
+      },
+      "sources": ["data-2023", "supercell-2017-03"]
+    },
+    "27000004": {
+      "name": "Bomb Tower",
+      "facts": {"targets": "ground", "hits": "area", "range": 6.0, "hitSpeed": 1.8, "units": 1, "hitpoints": 1356, "damage": 222, "special": "Shoots ground only and drops a bomb when it falls."},
+      "play": {
+        "job": "Sturdy building with splash damage against ground pushes.",
+        "strongAgainst": ["Hog Rider", "Royal Hogs", "Barbarians", "Skeleton Army", "Goblin Gang", "Giant", "Royal Recruits", "Battle Ram", "Witch", "Goblin Giant"],
+        "weakTo": ["Balloon", "Lava Hound", "Minions", "Baby Dragon", "Lightning", "Earthquake", "Royal Giant", "Sparky"],
+        "worksWith": ["Balloon", "Graveyard", "Tornado", "Miner", "Poison"],
+        "why": "It holds a mixed ground push better than a building that shoots one target. It does nothing against air.",
+        "mistake": "Relying on it against a single strong tank."
+      },
+      "sources": ["data-2023", "supercell-2023-10-03"]
+    },
+    "27000005": {
+      "name": "Barbarian Hut",
+      "facts": {"targets": "ground", "units": 1, "hitpoints": 1166, "special": "Sends Barbarians at intervals and a last one when it goes."},
+      "play": {
+        "job": "Expensive building that keeps sending Barbarians; slow pressure and a lot of defence.",
+        "strongAgainst": ["Hog Rider", "Prince", "Royal Hogs", "Ram Rider"],
+        "weakTo": ["Rocket", "Lightning", "Earthquake", "Poison", "Giant", "Golem", "Valkyrie", "Balloon", "Fireball"],
+        "worksWith": ["Goblin Hut", "Furnace", "Rocket", "Elixir Collector", "Graveyard", "Barbarians"],
+        "why": "Every wave asks for an answer. It costs so much that a Rocket or a fast attack in the other lane is hard to pay back.",
+        "mistake": "Playing it while the opponent can attack right away."
+      },
+      "disputed": ["Ram Rider"],
+      "sources": ["data-2023"]
+    },
+    "27000006": {
+      "name": "Tesla",
+      "facts": {"targets": "air and ground", "hits": "single", "range": 5.5, "hitSpeed": 1.1, "units": 1, "hitpoints": 1182, "damage": 220, "special": "Hides underground without a target; only Earthquake and Freeze reach it then."},
+      "evolution": {"cycles": 2, "does": "Sends out an electric wave each time it comes up, with light damage and a short stun around it."},
+      "play": {
+        "job": "Defensive building that shoots air and ground and hides underground when nothing is near.",
+        "strongAgainst": ["Hog Rider", "Balloon", "Giant", "Minion Giant", "Royal Hogs", "Lava Hound", "Ram Rider", "Miner"],
+        "weakTo": ["Lightning", "Earthquake", "Royal Giant", "Skeleton Army", "Electro Giant"],
+        "worksWith": ["Hog Rider", "X-Bow", "Miner", "Archers", "Skeletons", "Ice Spirit"],
+        "why": "Hidden, it cannot be hit by most spells, so it survives until the attack arrives. It is one of the few buildings that also stops Balloon.",
+        "mistake": "Placing it too close to the tower, where one Lightning or Earthquake hits both."
+      },
+      "disputed": ["Giant"],
+      "sources": ["data-2023", "supercell-2024-07-02", "supercell-2024-10-08", "supercell-2026-06-01", "evolutions-list"]
+    },
+    "27000007": {
+      "name": "Elixir Collector",
+      "facts": {"units": 1, "special": "Makes elixir over its lifetime and does not attack."},
+      "play": {
+        "job": "Investment: costs elixir now and gives more back over time.",
+        "strongAgainst": [],
+        "weakTo": ["Rocket", "Lightning", "Miner", "Earthquake", "Fireball", "Poison", "Royal Hogs", "Battle Ram", "Wall Breakers", "Suspicious Bush"],
+        "worksWith": ["Golem", "Three Musketeers", "Royal Recruits", "Barbarian Hut"],
+        "why": "If it stays up, the owner can simply afford more for the rest of the game. A heavy deck uses that best. A spell on it takes the profit away.",
+        "mistake": "Placing it while the opponent has the elixir for a fast attack."
+      },
+      "disputed": ["Poison"],
+      "sources": ["cards-list", "supercell-2026-10-06"]
+    },
+    "27000008": {
+      "name": "X-Bow",
+      "facts": {"targets": "ground", "hits": "single", "range": 11.5, "hitSpeed": 0.4, "units": 1, "hitpoints": 1600, "damage": 61, "special": "Needs a few seconds to set up, then shoots ground targets very fast from far away."},
+      "play": {
+        "job": "Siege building that shoots a tower from your own side of the river.",
+        "strongAgainst": ["Knight", "Valkyrie", "Skeletons", "Goblin Gang", "Skeleton Army", "Barbarians", "Musketeer", "Bandit"],
+        "weakTo": ["Giant", "Royal Giant", "Golem", "P.E.K.K.A", "Earthquake", "Lightning", "Rocket", "Balloon", "Electro Giant", "Lava Hound", "Miner"],
+        "worksWith": ["Tesla", "Archers", "Skeletons", "Ice Spirit", "Knight", "Fireball", "The Log", "Electro Spirit"],
+        "why": "It either forces a full answer or takes the tower, and it is also a strong defence in the middle. A tank in front of it absorbs everything.",
+        "mistake": "Placing it for attack while the opponent has a tank and the elixir for it."
+      },
+      "sources": ["data-2023", "supercell-2026-08-04", "supercell-2026-10-06"]
+    },
+    "27000009": {
+      "name": "Tombstone",
+      "facts": {"targets": "ground", "units": 1, "hitpoints": 530, "special": "Makes two Skeletons at a time while enemies are near and four when it falls."},
+      "hero": {"elixir": 5, "does": "Tomb Queen: destroys the building and wakes a queen who walks to buildings, shoots at long range and calls Skeletons when hit."},
+      "play": {
+        "job": "Cheap building that makes Skeletons and leaves a small group when it falls.",
+        "strongAgainst": ["Mini P.E.K.K.A", "P.E.K.K.A", "Hog Rider", "Giant", "Prince", "Royal Giant", "Ram Rider", "Golem", "Sparky", "Battle Ram"],
+        "weakTo": ["Valkyrie", "Bomber", "The Log", "Arrows", "Poison", "Bowler", "Wizard", "Balloon", "Baby Dragon", "Earthquake", "Electro Spirit"],
+        "worksWith": ["Lava Hound", "Graveyard", "Balloon", "Miner", "Poison", "Bowler"],
+        "why": "It pulls a building attacker and surrounds it in one go. Any splash damage clears the Skeletons.",
+        "mistake": "Placing it against a deck with a lot of splash."
+      },
+      "disputed": ["Mini P.E.K.K.A", "Giant"],
+      "sources": ["data-2023", "heroes-list"]
+    },
+    "27000010": {
+      "name": "Furnace",
+      "facts": {"targets": "air and ground", "hits": "single", "speed": "medium", "range": 5.5, "hitSpeed": 1.7, "units": 1, "hitpoints": 727, "special": "Is a troop since August 2025; attacks weakly itself and releases a Fire Spirit every few seconds."},
+      "judged": ["targets", "hits"],
+      "evolution": {"cycles": 2, "does": "Releases the Fire Spirits much faster while it is attacking."},
+      "play": {
+        "job": "Walking oven that keeps sending out Fire Spirits; support for a slow push or a defence.",
+        "strongAgainst": ["Skeleton Army", "Goblin Gang", "Bats", "Minions", "Goblin Barrel", "Goblins", "Skeletons", "Spear Goblins"],
+        "weakTo": ["Fireball", "Lightning", "Rocket", "Knight", "Miner", "Bandit", "Mini P.E.K.K.A", "Musketeer"],
+        "worksWith": ["Royal Giant", "Miner", "Goblin Hut", "Graveyard", "Golem"],
+        "why": "It gives a small splash attacker every few seconds without spending elixir again. It has little health, so a Fireball at once is the best answer.",
+        "mistake": "Letting it walk in front."
+      },
+      "disputed": ["Lightning"],
+      "sources": ["supercell-2025-08-04", "supercell-2025-08-04-season", "supercell-2025-10-24", "supercell-2026-01-12", "supercell-2026-06-01", "supercell-2026-12-08", "evolutions-list"]
+    },
+    "27000012": {
+      "name": "Goblin Cage",
+      "facts": {"targets": "ground", "units": 1, "hitpoints": 780, "special": "The Goblin Brawler comes out when the cage is destroyed or its time is over."},
+      "evolution": {"cycles": 2, "does": "The Brawler grabs one ground troop near the cage, pulls it in and hits it until he or it is gone."},
+      "play": {
+        "job": "Cheap building that pulls an attacker and lets out a strong Goblin when it breaks.",
+        "strongAgainst": ["Hog Rider", "Mini P.E.K.K.A", "Ram Rider", "Battle Ram", "Prince", "Royal Hogs", "Bandit", "Miner", "Knight"],
+        "weakTo": ["Balloon", "Minions", "Skeleton Army", "Goblin Gang", "Earthquake", "Baby Dragon", "Lightning", "Bats", "Inferno Dragon"],
+        "worksWith": ["Royal Hogs", "Royal Recruits", "Flying Machine", "Goblin Giant", "Miner", "Graveyard"],
+        "why": "The opponent has to beat the cage and then the Brawler, who can counterattack. The Brawler cannot reach air and is stopped by swarms.",
+        "mistake": "Placing it before the attack comes."
+      },
+      "disputed": ["Mini P.E.K.K.A"],
+      "sources": ["data-2023", "supercell-2024-06-16", "supercell-2026-09-23", "evolutions-list"]
+    },
+    "27000013": {
+      "name": "Goblin Drill",
+      "facts": {"targets": "ground", "units": 1, "hitpoints": 1440, "special": "Can be placed anywhere outside; pushes away what stands on top when it comes up."},
+      "evolution": {"cycles": 2, "does": "Goes under again as it loses health and comes up on another side of the tower, each time with a Goblin."},
+      "play": {
+        "job": "Win condition that comes up next to a tower and keeps sending Goblins out.",
+        "strongAgainst": ["Elixir Collector", "Princess", "Musketeer", "Mortar", "X-Bow", "Dart Goblin"],
+        "weakTo": ["Valkyrie", "Bowler", "Bomb Tower", "Poison", "Earthquake", "Barbarian Barrel", "Knight", "The Log", "Tornado", "Skeleton Army"],
+        "worksWith": ["Wall Breakers", "Bomber", "Skeletons", "Poison"],
+        "why": "It has to be answered at the tower itself, with the right troop on the right side. A splash troop in the middle clears drill and Goblins.",
+        "mistake": "Placing it on the side where the opponent already has a splash troop."
+      },
+      "disputed": ["Earthquake"],
+      "sources": ["data-2023", "evolutions-list"]
+    },
+    "28000000": {
+      "name": "Fireball",
+      "facts": {"targets": "air and ground", "hits": "area", "radius": 2.5, "damage": 689, "towerDamage": 159, "special": "Pushes lighter troops back."},
+      "play": {
+        "job": "Medium spell for ranged support troops, small groups and tower damage.",
+        "strongAgainst": ["Musketeer", "Archers", "Witch", "Wizard", "Electro Wizard", "Barbarians", "Minion Horde", "Firecracker", "Three Musketeers", "Flying Machine", "Magic Archer"],
+        "weakTo": ["Giant", "P.E.K.K.A", "Golem", "Hog Rider"],
+        "worksWith": ["Hog Rider", "The Log", "Zap", "Royal Giant", "Mortar", "X-Bow"],
+        "why": "It kills or almost kills most support troops of 4 elixir, and a Zap or The Log finishes the rest. It also pushes lighter troops back.",
+        "mistake": "Spending it on something cheaper than itself, or missing the tower when a troop stands next to it."
+      },
+      "sources": ["data-2023", "supercell-2026-09-23"]
+    },
+    "28000001": {
+      "name": "Arrows",
+      "facts": {"targets": "air and ground", "hits": "area", "radius": 3.5, "damage": 366, "towerDamage": 75, "special": "Hits in three waves over a wide area; the damage given is all three together."},
+      "play": {
+        "job": "Wide, cheap answer to swarms and weak troops, in the air and on the ground.",
+        "strongAgainst": ["Minions", "Minion Horde", "Skeleton Army", "Bats", "Princess", "Goblin Gang", "Firecracker", "Dart Goblin", "Goblin Barrel", "Archers"],
+        "weakTo": ["Musketeer", "Wizard", "Mega Minion", "Baby Dragon"],
+        "worksWith": ["Balloon", "Giant", "Lava Hound", "Graveyard", "Golem"],
+        "why": "Three waves together kill what a smaller spell leaves standing, such as Minions and Archers. It does not stun or push back, so it never resets a charge.",
+        "mistake": "Throwing it at one cheap troop when the opponent still has a flying swarm in hand."
+      },
+      "sources": ["data-2023", "supercell-2025-03-04", "supercell-2026-06-01"]
+    },
+    "28000002": {
+      "name": "Rage",
+      "facts": {"targets": "air and ground", "hits": "area", "radius": 3, "damage": 179, "towerDamage": 45, "lasts": 4.5, "special": "Friendly troops and buildings move and attack 30% faster inside the area."},
+      "play": {
+        "job": "Speeds up a push for a few seconds and does a little damage on landing.",
+        "strongAgainst": ["Skeletons", "Bats", "Goblins", "Skeleton Army", "Spear Goblins"],
+        "weakTo": ["Tornado", "Knight", "Giant Snowball", "Freeze"],
+        "worksWith": ["Balloon", "Elite Barbarians", "Sparky", "Goblin Giant", "Prince", "Barbarians", "Elixir Golem", "Witch"],
+        "why": "It is worth it when several strong attackers are already hitting something. As a pure damage spell it only clears the smallest troops.",
+        "mistake": "Playing it on a single weak troop, or before the push arrives."
+      },
+      "sources": ["data-2023", "supercell-2025-08-04", "supercell-2025-10-24", "supercell-2026-06-01"]
+    },
+    "28000003": {
+      "name": "Rocket",
+      "facts": {"targets": "air and ground", "hits": "area", "radius": 2, "damage": 1484, "towerDamage": 342, "special": "Slow to land and with a small area."},
+      "play": {
+        "job": "The heaviest damage spell; kills expensive support troops and finishes a tower.",
+        "strongAgainst": ["Sparky", "Wizard", "Three Musketeers", "Elixir Collector", "Witch", "X-Bow", "Executioner", "Musketeer", "Bowler", "Barbarian Hut", "Goblin Hut", "Magic Archer"],
+        "weakTo": ["Skeletons", "Goblin Barrel", "Monk", "Bats", "Hog Rider"],
+        "worksWith": ["Goblin Barrel", "Princess", "Tornado", "Ice Wizard", "Knight", "Inferno Tower", "Goblin Gang", "Skeleton Army"],
+        "why": "It removes nearly every support troop for equal or less elixir, and a low tower is no longer safe. It flies slowly, so moving troops walk out of it.",
+        "mistake": "Using it on cheap troops, or throwing it at a target that is walking."
+      },
+      "disputed": ["Monk"],
+      "sources": ["data-2023", "supercell-2026-06-01"]
+    },
+    "28000004": {
+      "name": "Goblin Barrel",
+      "facts": {"targets": "ground", "hits": "single", "units": 3, "hitpoints": 202, "damage": 125, "special": "Can land anywhere in the arena and releases three Goblins."},
+      "evolution": {"cycles": 2, "does": "A second barrel lands on the mirrored spot with weak decoy Goblins, so the opponent has to guess."},
+      "play": {
+        "job": "Win condition that drops Goblins straight on a tower and forces a small spell every time.",
+        "strongAgainst": ["Inferno Tower", "P.E.K.K.A", "Sparky", "Mini P.E.K.K.A", "Musketeer", "X-Bow"],
+        "weakTo": ["The Log", "Arrows", "Barbarian Barrel", "Valkyrie", "Skeleton Army", "Goblin Gang", "Knight", "Giant Snowball"],
+        "worksWith": ["Princess", "Goblin Gang", "Skeleton Army", "Dart Goblin", "Knight", "Inferno Tower", "Rocket"],
+        "why": "Its value comes from the other bait: once The Log or Arrows is spent on Princess or Goblin Gang, the barrel does heavy damage. A spell that is waiting for it stops it almost for free.",
+        "mistake": "Always throwing it at the same spot, or while the opponent's small spell is in hand."
+      },
+      "sources": ["data-2023", "supercell-2026-08-04", "evolutions-list"]
+    },
+    "28000005": {
+      "name": "Freeze",
+      "facts": {"targets": "air and ground", "hits": "area", "radius": 3, "damage": 148, "towerDamage": 37, "lasts": 3.5, "special": "Frozen troops and buildings do nothing at all; it also does a little damage."},
+      "play": {
+        "job": "Stops everything in an area for a few seconds, buildings and towers too.",
+        "strongAgainst": ["Inferno Tower", "Inferno Dragon", "Skeletons", "Bats", "Skeleton Army", "Sparky", "Goblins", "Tesla"],
+        "weakTo": ["Knight", "Valkyrie", "Hog Rider", "Mega Knight"],
+        "worksWith": ["Balloon", "Graveyard", "Hog Rider", "Sparky", "Giant"],
+        "why": "At the right moment it turns a stopped attack into a tower. After that the opponent expects it, so the first one counts most.",
+        "mistake": "Playing it before the attacker is at the tower."
+      },
+      "disputed": ["Skeleton Army"],
+      "sources": ["data-2023", "supercell-2025-12-01", "supercell-2026-06-01", "supercell-2026-09-23"]
+    },
+    "28000006": {
+      "name": "Mirror",
+      "facts": {"special": "The copy is one level higher than the Mirror card itself."},
+      "evolution": {"cycles": 2, "does": "If the copied card has an Evolution, the copy arrives evolved."},
+      "play": {
+        "job": "Plays the last card again for one elixir more.",
+        "strongAgainst": [],
+        "weakTo": ["The Log", "Arrows", "Fireball", "Valkyrie"],
+        "worksWith": ["Goblin Barrel", "Skeleton Army", "Elite Barbarians", "Wall Breakers", "Goblin Drill", "Suspicious Bush", "Balloon", "Minion Horde"],
+        "why": "Twice the same threat asks for the same answer twice, and most decks have it once. It takes the place of a card that would do something of its own.",
+        "mistake": "Mirroring an expensive card without a clear advantage."
+      },
+      "sources": ["cards-list", "evolutions-list"]
+    },
+    "28000007": {
+      "name": "Lightning",
+      "facts": {"targets": "air and ground", "hits": "single", "radius": 3.5, "damage": 1056, "towerDamage": 265, "special": "Three bolts, one after the other, on different targets."},
+      "play": {
+        "job": "Big spell that strikes the three healthiest targets in a wide area and stuns them.",
+        "strongAgainst": ["Musketeer", "Wizard", "Witch", "Electro Wizard", "Inferno Tower", "Three Musketeers", "Executioner", "Goblin Hut", "Sparky", "Tesla", "Inferno Dragon", "Bomb Tower"],
+        "weakTo": ["Skeleton Army", "Skeletons", "Goblin Gang", "Minion Horde", "Goblin Barrel"],
+        "worksWith": ["Golem", "Royal Giant", "Electro Giant", "Hog Rider", "Fisherman"],
+        "why": "It clears two or three support troops or a defensive building out of the way of a tank. Against decks with only cheap troops it has no good target.",
+        "mistake": "Casting it when a tank stands inside: one bolt is then lost on it."
+      },
+      "disputed": ["Skeletons"],
+      "sources": ["data-2023", "supercell-2026-06-01"]
+    },
+    "28000008": {
+      "name": "Zap",
+      "facts": {"targets": "air and ground", "hits": "area", "radius": 2.5, "damage": 192, "towerDamage": 48, "special": "Stuns for half a second, which resets charges and beams."},
+      "evolution": {"cycles": 2, "does": "Zaps the same place a second time over a wider area, with another stun."},
+      "play": {
+        "job": "Instant small spell with a short stun, on air and ground.",
+        "strongAgainst": ["Bats", "Skeletons", "Skeleton Army", "Sparky", "Inferno Dragon", "Inferno Tower", "Spear Goblins", "Goblin Gang"],
+        "weakTo": ["Minions", "Archers", "Firecracker", "Goblins", "Musketeer"],
+        "worksWith": ["Sparky", "Balloon", "Prince", "Fireball", "Mini P.E.K.K.A", "Bandit", "Ram Rider", "Giant"],
+        "why": "The stun resets charging attacks and beams, which is worth more than the damage. At equal levels it does not kill Goblins, Minions or Archers on its own.",
+        "mistake": "Relying on it as the only answer to a swarm it does not kill."
+      },
+      "sources": ["data-2023", "supercell-2017-03", "supercell-2026-06-01", "evolutions-list"]
+    },
+    "28000009": {
+      "name": "Poison",
+      "facts": {"targets": "air and ground", "hits": "area", "radius": 3.5, "damage": 728, "towerDamage": 168, "lasts": 8, "special": "Damages about once a second for eight seconds."},
+      "play": {
+        "job": "Damage over time in an area; keeps cheap troops away from an attack.",
+        "strongAgainst": ["Skeleton Army", "Witch", "Musketeer", "Goblin Gang", "Archers", "Graveyard", "Goblin Hut", "Tombstone", "Three Musketeers", "Zappies", "Minion Horde", "Goblin Drill"],
+        "weakTo": ["Knight", "Mega Knight", "Hog Rider", "Valkyrie", "Giant", "Ice Golem"],
+        "worksWith": ["Graveyard", "Miner", "Knight", "Bowler", "Wall Breakers", "Baby Dragon"],
+        "why": "Together with Graveyard or Miner it keeps every small defender out for its whole duration. Troops that walk out of it take only part of the damage.",
+        "mistake": "Casting it on troops that are about to leave the area."
+      },
+      "disputed": ["Three Musketeers", "Ice Golem"],
+      "sources": ["data-2023", "supercell-2026-06-01"]
+    },
+    "28000010": {
+      "name": "Graveyard",
+      "facts": {"targets": "ground", "hits": "single", "radius": 4, "units": 12, "hitpoints": 81, "damage": 81, "special": "Twelve Skeletons come up in a fixed order over several seconds, anywhere on the map."},
+      "play": {
+        "job": "Win condition that makes Skeletons appear around a tower, one after another.",
+        "strongAgainst": ["Mini P.E.K.K.A", "P.E.K.K.A", "Inferno Tower", "Musketeer", "Prince", "Ice Golem", "Sparky"],
+        "weakTo": ["Valkyrie", "Poison", "Bowler", "Baby Dragon", "Arrows", "Mother Witch", "Archers", "Wizard", "Skeleton King", "Bomber", "Dark Prince", "Tornado"],
+        "worksWith": ["Poison", "Knight", "Ice Wizard", "Baby Dragon", "Tornado", "Freeze", "Bowler", "Guards"],
+        "why": "While a tank takes the tower's shots, every Skeleton that is not killed bites. One good splash troop at the tower stops nearly all of it.",
+        "mistake": "Playing it without a tank in front of the tower."
+      },
+      "disputed": ["Prince", "Bomber"],
+      "sources": ["data-2023", "supercell-2026-06-01"]
+    },
+    "28000011": {
+      "name": "The Log",
+      "facts": {"targets": "ground", "hits": "area", "damage": 268, "towerDamage": 35, "special": "Only hits ground. Rolls a long way forward and pushes ground troops back."},
+      "play": {
+        "job": "Cheap ground spell that clears small ground troops, pushes others back and finishes a tower.",
+        "strongAgainst": ["Goblin Barrel", "Princess", "Goblin Gang", "Skeleton Army", "Dart Goblin", "Firecracker", "Wall Breakers", "Goblins"],
+        "weakTo": ["Minions", "Bats", "Baby Dragon", "Balloon"],
+        "worksWith": ["Hog Rider", "Fireball", "Miner", "X-Bow", "Mortar"],
+        "why": "It rolls over everything in its lane, so it answers bait cards and resets charging troops for 2 elixir. It never touches flying troops, so a deck needs another answer to those.",
+        "mistake": "Using it on a lone cheap troop while the opponent still holds Goblin Barrel or Princess."
+      },
+      "sources": ["data-2023", "supercell-2025-09-01-season", "supercell-2026-06-01"]
+    },
+    "28000012": {
+      "name": "Tornado",
+      "facts": {"targets": "air and ground", "hits": "area", "radius": 5.5, "damage": 84, "lasts": 1, "special": "Pulls troops towards the middle for about a second and does a little damage; buildings are not hurt or moved."},
+      "play": {
+        "job": "Pulls everything in an area together, for splash damage or to drag an attacker away.",
+        "strongAgainst": ["Hog Rider", "Goblin Barrel", "Graveyard", "Battle Ram", "Balloon", "Skeletons", "Royal Hogs", "Bats", "Goblin Drill", "Miner"],
+        "weakTo": ["Golem", "Giant", "Royal Giant", "P.E.K.K.A", "Mega Knight", "Minion Giant"],
+        "worksWith": ["Executioner", "Bowler", "Ice Wizard", "Baby Dragon", "Electro Giant", "Rocket", "Graveyard", "Wizard", "Sparky"],
+        "why": "It makes one splash hit count for a whole push, and dragging a Hog Rider to the King Tower wakes that tower for the rest of the game.",
+        "mistake": "Using it without anything that profits from the pull."
+      },
+      "sources": ["data-2023", "supercell-2025-04-09"]
+    },
+    "28000013": {
+      "name": "Clone",
+      "facts": {"radius": 3, "special": "The copies are fragile and appear behind the originals."},
+      "play": {
+        "job": "Makes a fragile copy of every friendly troop in the area.",
+        "strongAgainst": ["P.E.K.K.A", "Mini P.E.K.K.A", "Musketeer", "Inferno Tower"],
+        "weakTo": ["Zap", "The Log", "Arrows", "Valkyrie", "Giant Snowball", "Baby Dragon", "Electro Spirit", "Electro Wizard"],
+        "worksWith": ["Balloon", "Lava Hound", "Golem", "Witch", "Night Witch", "Giant Skeleton", "Sparky"],
+        "why": "Copies hit just as hard, so it doubles an attack that is already there. Any splash damage removes all copies at once.",
+        "mistake": "Casting it while the opponent holds a small spell."
+      },
+      "sources": ["data-2023"]
+    },
+    "28000014": {
+      "name": "Earthquake",
+      "facts": {"targets": "ground", "hits": "area", "radius": 3.5, "towerDamage": 147, "lasts": 3, "special": "Hits the ground three times, slows troops, and also reaches a hidden Tesla."},
+      "play": {
+        "job": "Slow ground spell with extra damage to buildings.",
+        "strongAgainst": ["Inferno Tower", "Cannon", "Tesla", "Bomb Tower", "Goblin Cage", "Tombstone", "X-Bow", "Mortar", "Elixir Collector", "Goblin Hut", "Barbarian Hut", "Furnace", "Goblin Drill"],
+        "weakTo": ["Minions", "Baby Dragon", "Balloon", "Bats", "Mega Minion", "Musketeer", "Lava Hound"],
+        "worksWith": ["Hog Rider", "Royal Hogs", "Firecracker", "Mighty Miner", "Ram Rider"],
+        "why": "With a fast building attacker it takes the building that should have stopped the attack. It does nothing to anything in the air.",
+        "mistake": "Using it against a deck without buildings as if it were a Fireball."
+      },
+      "disputed": ["Goblin Drill"],
+      "sources": ["data-2023", "supercell-2026-06-01"]
+    },
+    "28000015": {
+      "name": "Barbarian Barrel",
+      "facts": {"targets": "ground", "hits": "area", "damage": 215, "special": "Only hits ground, rolls a short distance and then drops one Barbarian."},
+      "hero": {"elixir": 1, "does": "Rowdy Reroll: rolls on a second time over a few tiles and gets some health back."},
+      "play": {
+        "job": "Small ground spell that leaves a Barbarian behind, so it clears and defends at once.",
+        "strongAgainst": ["Skeleton Army", "Goblin Gang", "Goblins", "Princess", "Dart Goblin", "Wall Breakers", "Goblin Barrel", "Firecracker"],
+        "weakTo": ["Minions", "Bats", "Valkyrie", "Baby Dragon"],
+        "worksWith": ["P.E.K.K.A", "Bandit", "Golem", "Graveyard", "Royal Ghost", "Balloon"],
+        "why": "The roll removes weak ground troops and the Barbarian then deals with what is left or distracts a hard hitter. It rolls a short way only and does not reach air.",
+        "mistake": "Using it from too far away, since it rolls much less far than The Log."
+      },
+      "disputed": ["Goblins"],
+      "sources": ["data-2023", "supercell-2026-10-06", "heroes-list"]
+    },
+    "28000016": {
+      "name": "Heal Spirit",
+      "facts": {"targets": "air and ground", "hits": "area", "speed": "very fast", "units": 1, "hitpoints": 215, "damage": 110, "special": "Jumps at an enemy, does a little damage and heals friendly troops around it."},
+      "play": {
+        "job": "One-elixir spirit that heals the troops around its target.",
+        "strongAgainst": ["Skeletons", "Bats"],
+        "weakTo": ["The Log", "Arrows", "Zap", "Archers", "Musketeer", "Tesla"],
+        "worksWith": ["Elixir Golem", "Battle Ram", "Barbarians", "Battle Healer"],
+        "why": "The more friendly troops nearby, the more it gives for one elixir. Without company it does almost nothing.",
+        "mistake": "Playing it alone for damage."
+      },
+      "disputed": ["The Log"],
+      "sources": ["data-2023", "supercell-2026-08-04"]
+    },
+    "28000017": {
+      "name": "Giant Snowball",
+      "facts": {"targets": "air and ground", "hits": "area", "radius": 2.5, "damage": 179, "towerDamage": 45, "lasts": 3, "special": "Pushes back lighter troops and slows for a few seconds."},
+      "evolution": {"cycles": 2, "does": "Rolls on and takes what it hits along, then slows everything around where it stops."},
+      "play": {
+        "job": "Small spell that pushes back and slows, on air and ground.",
+        "strongAgainst": ["Bats", "Skeletons", "Skeleton Army", "Goblins", "Goblin Gang", "Spear Goblins", "Goblin Barrel", "Princess", "Dart Goblin", "Firecracker"],
+        "weakTo": ["Minions", "Archers", "Musketeer", "Knight"],
+        "worksWith": ["Balloon", "Ram Rider", "Giant", "Goblin Drill", "Graveyard", "Bomber", "Bowler"],
+        "why": "The push moves defenders away from a tower for a moment, just long enough for an extra hit. It breaks a charge.",
+        "mistake": "Pushing the enemy in the direction it wanted to go."
+      },
+      "disputed": ["Firecracker"],
+      "sources": ["data-2023", "supercell-2023-10-03", "supercell-2026-06-01", "evolutions-list"]
+    },
+    "28000018": {
+      "name": "Royal Delivery",
+      "facts": {"targets": "air and ground", "hits": "area", "radius": 3, "damage": 384, "special": "Only on your own side of the arena; it leaves one Royal Recruit, who has a shield."},
+      "play": {
+        "job": "Defensive drop with area damage that leaves a shielded Recruit.",
+        "strongAgainst": ["Skeleton Army", "Goblin Gang", "Minions", "Bats", "Goblin Barrel", "Graveyard", "Dart Goblin", "Archers", "Goblins", "Firecracker"],
+        "weakTo": ["Valkyrie", "Mega Knight", "Balloon", "Knight", "Bowler", "Giant", "Musketeer"],
+        "worksWith": ["Royal Hogs", "Hog Rider", "Miner", "Earthquake", "Archer Queen", "Cannon", "Ice Spirit"],
+        "why": "It clears an attack and leaves a body that defends on or walks into a counterattack. It lands late, so the moment has to be planned.",
+        "mistake": "Playing it too late, when the target has walked on."
+      },
+      "disputed": ["Bats", "Musketeer"],
+      "sources": ["data-2023", "supercell-2026-08-04"]
+    },
+    "28000023": {
+      "name": "Void",
+      "facts": {"targets": "air and ground", "hits": "area", "damage": 696, "towerDamage": 97, "special": "Strikes three times about a second apart. The damage given is one strike on a single target; with 2 to 4 targets it is about half, with 5 or more about a quarter."},
+      "play": {
+        "job": "Big spell that does its full damage only when it hits a single target.",
+        "strongAgainst": ["Musketeer", "Wizard", "Witch", "Electro Wizard", "Sparky", "Archer Queen", "Inferno Tower", "Princess"],
+        "weakTo": ["Skeleton Army", "Goblin Gang", "Minion Horde", "Barbarians", "Bats"],
+        "worksWith": ["X-Bow", "Inferno Dragon", "Lava Hound", "Goblin Drill", "Ram Rider", "Night Witch"],
+        "why": "It strikes three times, and each strike is divided into steps by how many targets are inside. Extra troops next to the target protect it.",
+        "mistake": "Casting it while a cheap troop stands next to the target."
+      },
+      "disputed": ["Witch", "Princess"],
+      "sources": ["supercell-2026-08-04", "supercell-2026-12-08"]
+    },
+    "28000024": {
+      "name": "Goblin Curse",
+      "facts": {"targets": "air and ground", "hits": "area", "radius": 3, "special": "Damages about once a second and slows by 15%; what dies inside becomes a Goblin on your side."},
+      "judged": ["targets"],
+      "play": {
+        "job": "Cheap area spell that slows, does steady damage and turns victims into your Goblins.",
+        "strongAgainst": ["Skeleton Army", "Skeletons", "Goblin Gang", "Graveyard", "Bats", "Witch", "Tombstone", "Goblins", "Spear Goblins"],
+        "weakTo": ["Knight", "Mini P.E.K.K.A", "P.E.K.K.A", "Hog Rider", "Mega Knight", "Fireball"],
+        "worksWith": ["Miner", "Goblin Machine", "Night Witch", "Skeleton King", "Golem"],
+        "why": "Enemies that die inside it change sides, so it pays off against many small troops. Against one big troop it does very little.",
+        "mistake": "Using it on a single target."
+      },
+      "sources": ["supercell-2024-07-02", "supercell-2025-09-01", "supercell-2026-08-04"]
+    },
+    "28000025": {
+      "name": "Spirit Empress",
+      "facts": {"targets": "air and ground", "hits": "single", "flying": true, "range": 5, "units": 1, "hitpoints": 1121, "damage": 320, "special": "Flies with six or more elixir in hand, otherwise she is a melee ground troop. The range given is for the flying form."},
+      "judged": ["targets"],
+      "play": {
+        "job": "One card with two forms: a ground fighter for three elixir or a flying shooter for six.",
+        "strongAgainst": ["Knight", "Valkyrie", "Giant", "Mega Knight", "Balloon", "Prince"],
+        "weakTo": ["Inferno Dragon", "Minion Horde", "Electro Wizard", "Archer Queen", "Musketeer"],
+        "worksWith": ["Miner", "Giant", "Bandit", "Arrows"],
+        "why": "She fits every moment of the game, because the cost follows the elixir in hand. In both forms she hits one target at a time, and on the ground a swarm or a tank killer beats her like any melee troop.",
+        "mistake": "Playing her with just enough elixir for the flying form when the ground form was needed."
+      },
+      "sources": ["supercell-2025-07-07-season", "supercell-2025-08-04", "supercell-2026-05-04", "supercell-2026-09-23"]
+    },
+    "28000026": {
+      "name": "Vines",
+      "facts": {"targets": "air and ground", "hits": "single", "damage": 306, "towerDamage": 70, "lasts": 2, "special": "Picks at most three targets, the ones with the most health, buildings included."},
+      "play": {
+        "job": "Holds the three healthiest targets in an area for two seconds and pulls flyers to the ground.",
+        "strongAgainst": ["Balloon", "Hog Rider", "Inferno Dragon", "Musketeer", "Baby Dragon", "Mega Minion", "Flying Machine", "Archers", "Firecracker", "Minions", "Lava Hound"],
+        "weakTo": ["Skeleton Army", "Goblin Gang", "Bats", "Minion Horde", "Skeletons"],
+        "worksWith": ["Balloon", "Ram Rider", "Giant", "Bowler", "Valkyrie"],
+        "why": "A flying troop that is held can be hit by ground troops. With more than three targets the rest just walk on.",
+        "mistake": "Casting it on a swarm."
+      },
+      "sources": ["supercell-2025-09-01-season", "supercell-2025-10-24", "supercell-2026-06-01"]
+    }
+  }
+}
