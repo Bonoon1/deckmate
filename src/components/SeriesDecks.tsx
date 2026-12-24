@@ -153,7 +153,6 @@ export function SeriesDecks() {
           </li>
           <li>The win rate is at equal levels. {predictionSource(app)}</li>
           <li>The app looks for the highest prediction, so expect less in real games. That goes most of all for decks marked Experimental, which the app put together itself.</li>
-          <li>Supercell does not say which special slots a deck has in Crown Series. The app fills an Evolution, a Hero and a Wild slot in every deck, as in Ranked. Check that in the game.</li>
         </ul>
       </section>
     </>

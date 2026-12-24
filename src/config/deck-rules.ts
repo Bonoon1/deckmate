@@ -63,10 +63,7 @@ export const SERIES_LEAGUES = [
   { league: 8, name: "League 8, Queen", cap: 15 },
   { league: 9, name: "Leagues 9 to 13, King's", cap: 16 },
 ] as const;
-/**
- * Supercell does not say which special slots a deck has in Crown Series. In Ranked,
- * events and challenges a deck has all three, so the app assumes the same here.
- */
+/** Each deck of a Duel Deck has all three special slots, as in Ranked. */
 export const SERIES_SLOTS = SLOT_RULES;
 
 /**
@@ -110,6 +107,11 @@ export const RULE_SOURCES = [
   {
     rule: "Crown Series: names of the leagues, and own card levels up to a cap per league",
     source: "https://support.supercell.com/clash-royale/en/articles/crown-series.html",
+    checked: "2026-12-24",
+  },
+  {
+    rule: "Crown Series: an Evolution, a Hero and a Wild slot in each of the four decks",
+    source: "Confirmed by the owner of this app. Supercell's pages do not mention it.",
     checked: "2026-12-24",
   },
   {
