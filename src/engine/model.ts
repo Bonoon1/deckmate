@@ -1,10 +1,10 @@
 import { DECK_SIZE } from "../config/deck-rules.ts";
-import type { GameMode } from "./baseline.ts";
-import type { CardId, Deck, Form, MetaDeck, ModelFile, ModelMember, Team, Weights } from "./types.ts";
+import type { CardId, Deck, Form, Group, GroupSettings, MetaDeck, ModelFile, ModelMember, Team, Weights } from "./types.ts";
 
 export const pairKey = (a: CardId, b: CardId) => (a < b ? `${a}-${b}` : `${b}-${a}`);
 export const formKey = (id: CardId, form: Form) => `${id}:${form}`;
 const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
+export const logit = (p: number) => Math.log(p / (1 - p));
 
 /** Weight of card a in one deck against card b in the other; antisymmetric. */
 function matchupWeight(member: ModelMember, a: CardId, b: CardId): number {
@@ -48,24 +48,28 @@ function strangeness(model: ModelFile, cards: readonly CardId[], uses: (a: CardI
 const scaled = (scale: number, weights: Weights = {}, extra: Weights = {}): Weights =>
   Object.fromEntries([...new Set([...Object.keys(weights), ...Object.keys(extra)])].map((key) => [key, scale * ((weights[key] ?? 0) + (extra[key] ?? 0))]));
 
+/** A model from before there were three groups counts the same in all of Ranked. */
+const settings = ({ modes }: ModelFile, group: Group): GroupSettings | undefined => modes?.[group] ?? modes?.[group === "ladder" ? "ladder" : "ranked"];
+
 /**
- * The model as it counts in one mode. The same cards do differently in Ranked and
- * on Trophy Road, so everything below expects a model that went through here.
+ * The model as it counts in one group of battles. The same cards do differently in
+ * Ranked and on Trophy Road, so everything below expects a model that went through here.
  */
-export function forMode(model: ModelFile, mode: GameMode): ModelFile {
-  const { modes, ...rest } = model;
-  const scale = modes?.[mode].scale ?? 1;
-  if (scale === 1 && !model.members.some((m) => m.ranked)) return rest;
+export function forGroup(model: ModelFile, group: Group): ModelFile {
+  const rest = { ...model };
+  delete rest.modes;
+  const { scale = 1, matchups = scale, cards: added = {} } = settings(model, group) ?? {};
+  if (scale === 1 && matchups === 1 && !Object.keys(added).length && !model.members.some((m) => m.ranked)) return rest;
   return {
     ...rest,
     members: model.members.map(({ ranked, ...member }) => {
-      const extra = mode === "ranked" ? ranked : undefined;
+      const extra = group === "ladder" ? undefined : ranked;
       return {
         ...member,
-        cards: scaled(scale, member.cards, extra?.cards),
+        cards: scaled(1, scaled(scale, member.cards, extra?.cards), added),
         forms: scaled(scale, member.forms, extra?.forms),
         pairs: scaled(scale, member.pairs),
-        matchups: scaled(scale, member.matchups),
+        matchups: scaled(matchups, member.matchups),
         unusual: scale * ((member.unusual ?? 0) + (extra?.unusual ?? 0)),
       };
     }),
@@ -75,21 +79,20 @@ export function forMode(model: ModelFile, mode: GameMode): ModelFile {
 /** The level of each card in a deck. */
 export type Levels = ReadonlyMap<CardId, number>;
 
-/** Log-odds that one level more on a card adds, or null when nobody knows what a level is worth. */
-export const levelWorth = (model: ModelFile, card: CardId): number | null =>
-  model.levelWeight === null ? null : (model.cardLevels?.[card] ?? model.levelWeight / DECK_SIZE);
+/** Log-odds that one level more on a card adds, or null when nobody knows what a level is worth. Takes the model as it came. */
+export const levelWorth = (model: ModelFile, card: CardId, group: Group): number | null =>
+  model.levelWeight === null ? null : (model.cardLevels?.[card] ?? model.levelWeight / DECK_SIZE) + (settings(model, group)?.level ?? 0) / DECK_SIZE;
 
 /**
  * Log-odds that the levels of deck A add against deck B; 0 when the model does not
- * know what a level is worth. Takes the model as it came, not from `forMode`.
+ * know what a level is worth. Takes the model as it came, not from `forGroup`.
  */
-export function levelLead(model: ModelFile, a: Levels, b: Levels, mode: GameMode): number {
-  const extra = (model.modes?.[mode].level ?? 0) / DECK_SIZE;
+export function levelLead(model: ModelFile, a: Levels, b: Levels, group: Group): number {
   const all = [...a.values(), ...b.values()];
   const middle = all.reduce((n, level) => n + level, 0) / all.length;
   const side = (levels: Levels) => {
     let sum = 0;
-    for (const [card, level] of levels) sum += (level - middle) * ((levelWorth(model, card) ?? 0) + extra);
+    for (const [card, level] of levels) sum += (level - middle) * (levelWorth(model, card, group) ?? 0);
     return sum;
   };
   return model.levelWeight === null ? 0 : side(a) - side(b);
@@ -189,6 +192,8 @@ export interface FieldResult {
   /** Win rate (0-1) against each known deck, in the same order. */
   each: number[];
   mean: number;
+  /** The mean without a lead. */
+  even: number;
   /** Spread between known decks. */
   deviation: number;
   /** Spread between the models in the ensemble. */
@@ -242,12 +247,17 @@ export function compileField(model: ModelFile, field: readonly { deck: Deck; met
   const total = new Float64Array(field.length);
   const x = new Float64Array(field.length);
 
-  /** `ahead` is a lead in log-odds that has nothing to do with the cards, such as higher levels. */
-  return ({ cards, forms }: Deck, ahead = 0): FieldResult => {
+  const averageOf = (chances: readonly number[]) => chances.reduce((n, p, i) => n + popularity[i]! * p, 0);
+
+  /**
+   * `lead` is one in log-odds that has nothing to do with the cards, such as higher levels.
+   * `trust` turns what the cards say, as log-odds on average, into what is believed of it.
+   */
+  return ({ cards, forms }: Deck, lead = 0, trust?: (odds: number) => number): FieldResult => {
     total.fill(0);
     const odd = strangeness(model, cards, uses);
     const means = members.map(({ member, pair, row, opponent }) => {
-      let own = ahead + (member.unusual ?? 0) * odd;
+      let own = (member.unusual ?? 0) * odd;
       for (let i = 0; i < cards.length; i++) {
         const form = forms[cards[i]!];
         if (form) own += member.forms?.[formKey(cards[i]!, form)] ?? 0;
@@ -266,15 +276,20 @@ export function compileField(model: ModelFile, field: readonly { deck: Deck; met
       }
       return mean;
     });
-    const each = Array.from(total, sigmoid);
-    let mean = 0;
-    each.forEach((p, i) => (mean += popularity[i]! * p));
+    const chances = (more: number) => Array.from(total, (odds) => sigmoid(odds + more));
+    let fair = chances(0);
+    let even = averageOf(fair);
+    const believed = trust ? trust(logit(even)) - logit(even) : 0;
+    if (believed) even = averageOf((fair = chances(believed)));
+    const each = lead ? chances(believed + lead) : fair;
+    const mean = lead ? averageOf(each) : even;
     let variance = 0;
     each.forEach((p, i) => (variance += popularity[i]! * (p - mean) ** 2));
     const average = means.reduce((a, b) => a + b, 0) / means.length;
     return {
       each,
       mean,
+      even,
       deviation: Math.sqrt(variance),
       disagreement: Math.sqrt(means.reduce((n, m) => n + (m - average) ** 2, 0) / means.length),
     };

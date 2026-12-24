@@ -500,21 +500,27 @@ def mode_stats(battles, now, since):
         (me, me["c"] > other["c"]) for b in battles for me, other in ((b["a"], b["b"]), (b["b"], b["a"]))
     )
 
-    played, beaten = defaultdict(Counter), defaultdict(Counter)
+    played, beaten, levels = defaultdict(Counter), defaultdict(Counter), Counter()
     for battle in battles:
         for me, other in ((battle["a"], battle["b"]), (battle["b"], battle["a"])):
             if where := height(battle, me):
                 played[where][deck_key(me)] += 1
                 beaten[where][deck_key(me)] += me["c"] > other["c"]
+                levels[where] += sum(card[1] for card in me["k"]) / len(me["k"])
     return {
         "battles": len(battles),
         "from": iso(battles[0]["t"]) if battles else None,
         "to": iso(battles[-1]["t"]) if battles else None,
         "periods": periods,
         "decks": popular(games, won, layouts, MAX_DECKS, MIN_DECK_GAMES),
-        # What is played differs by height. "games" counts played decks, two per battle.
+        # What is played differs by height. "games" counts played decks, two per battle, and "level" is their average card level.
         "heights": [
-            {**place(where), "games": played[where].total(), "decks": popular(played[where], beaten[where], layouts, HEIGHT_DECKS, HEIGHT_DECK_GAMES)}
+            {
+                **place(where),
+                "games": played[where].total(),
+                "level": round(levels[where] / played[where].total(), 2),
+                "decks": popular(played[where], beaten[where], layouts, HEIGHT_DECKS, HEIGHT_DECK_GAMES),
+            }
             for where in HEIGHTS
             if where in played
         ],

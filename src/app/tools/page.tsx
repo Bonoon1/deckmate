@@ -113,9 +113,9 @@ function Swaps({ deck, onSwap }: { deck: Deck; onSwap: (swap: TestedSwap) => voi
 }
 
 function Analysis({ deck }: { deck: Deck }) {
-  const { engine } = useApp();
+  const { engine, collection } = useApp();
   const weak = engine.weaknesses(deck).filter((w) => w.code !== "bad-matchup");
-  const matchups = engine.matchups(deck);
+  const matchups = engine.matchups(deck, collection);
   const rows = [...matchups.slice(0, 4), ...matchups.slice(4).slice(-4)];
   return (
     <>

@@ -168,7 +168,8 @@ test("a trained model is used everywhere, and says how good it is", async ({ pag
   await expect(page.locator(".deck").first()).toBeVisible();
   await page.getByRole("button", { name: "Win rate" }).first().click();
   await expect(page.locator(".explain").first()).toContainText("its favourite won 56.1% of the time");
-  await expect(page.getByText("probably too high").first()).toBeVisible();
+  await expect(page.locator(".explain").first()).toContainText("It does not count your card levels.");
+  await expect(page.getByText("only 75% of the lead over 50% counts").first()).toBeVisible();
   await shot(page, "live-model-3-decks");
   // Still a model after closing and opening the app.
   await page.goto("/");

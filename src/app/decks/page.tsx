@@ -171,7 +171,7 @@ function Upgrades() {
             A card that more of your decks use helps more, and between equals the lowest level comes first, because that upgrade usually costs least.
           </li>
           <li>The points come from battles between players with different levels. Those players can differ in skill as well, so see them as a rough guide.</li>
-          <li>The win rate on a deck does not count your levels. It is always at equal levels. Only the predictions in your battle log count them.</li>
+          <li>The win rate on a deck counts the levels you have now. Tap it to see what it would be at equal levels.</li>
         </ul>
       </section>
     </>

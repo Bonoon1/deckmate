@@ -73,6 +73,7 @@ const ENOUGH_DECKS = 3;
 /**
  * Four war decks need more cards than are up to level, so there a low card costs
  * points per level instead. About what one level did in the collected battles.
+ * Only for when the win rate itself does not count levels.
  */
 const LOW_LEVEL_COST = 1.5;
 /** A search finds decks the model thinks too highly of, so in a war a deck that people really play gets this many points. */
@@ -252,7 +253,7 @@ export function createSearch(engine: Engine, player: Player) {
   }
 
   /** What the player finds important may never lead to a deck that is too weak to suggest. */
-  const worthPlaying = (built: BuiltDeck, cost = 10) => worth(built) - cost * Math.max(0, MIN_WIN_RATE - built.metrics.winRate);
+  const worthPlaying = (built: BuiltDeck, cost = 10) => worth(built) - cost * Math.max(0, MIN_WIN_RATE - built.metrics.evenWinRate);
 
   /**
    * Up to five different decks: known strong ones first, then own ideas. Decks
@@ -271,7 +272,7 @@ export function createSearch(engine: Engine, player: Player) {
         return built ? [{ ...built, name: meta.name, experimental: false }] : [];
       });
     const good = playable
-      .filter((d) => d.metrics.winRate >= MIN_WIN_RATE)
+      .filter((d) => d.metrics.evenWinRate >= MIN_WIN_RATE)
       .map((built) => ({ built, low: built.deck.cards.filter((id) => tooLow(id, deckFloor)).length }))
       .sort((a, b) => a.low - b.low || worth(b.built) - worth(a.built));
     const take = (list: typeof good) => {
@@ -300,7 +301,7 @@ export function createSearch(engine: Engine, player: Player) {
           });
         if (found && worthPlaying(found) > (best ? worthPlaying(best) : -Infinity)) best = found;
       }
-      if (best && best.metrics.winRate >= MIN_WIN_RATE)
+      if (best && best.metrics.evenWinRate >= MIN_WIN_RATE)
         decks.push({ ...best, name: null, experimental: true });
     }
     if (decks.length - known < 2)
@@ -453,7 +454,7 @@ export function createSearch(engine: Engine, player: Player) {
     if (!rivals.length) return [];
     const against = engine.against(rivals);
     // The uncertainty of a deck costs as much here as in its normal score.
-    const value = (built: BuiltDeck) => against(built.deck).mean - built.metrics.winRate + worthPlaying(built);
+    const value = (built: BuiltDeck) => against(built.deck, collection).mean - built.metrics.winRate + worthPlaying(built);
     const known = engine.metaDecks.flatMap(({ meta }) => {
       const usable = valid(meta.cards) && !unwanted(meta.cards) && !meta.cards.some((id) => tooLow(id, deckFloor));
       return (usable && build(meta.cards, meta.forms)) || [];
@@ -465,9 +466,9 @@ export function createSearch(engine: Engine, player: Player) {
       ...Array.from({ length: 2 }, () => randomDeck(from, [], random)),
     ];
     const climbed = starts.flatMap((cards) => (cards && climb(cards, { pool: from, maxSwaps: 8, value })) || []);
-    return pickDifferent([...known, ...climbed].filter((b) => b.metrics.winRate >= MIN_WIN_RATE), value, MAX_SHARED_CARDS).map((built) => ({
+    return pickDifferent([...known, ...climbed].filter((b) => b.metrics.evenWinRate >= MIN_WIN_RATE), value, MAX_SHARED_CARDS).map((built) => ({
       ...suggestion(built),
-      ...against(built.deck),
+      ...against(built.deck, collection),
     }));
   }
 
@@ -491,7 +492,8 @@ export function createSearch(engine: Engine, player: Player) {
         const { exactGames, similarGames } = built.metrics;
         const proven = exactGames ? PROVEN_DECK : similarGames ? PROVEN_DECK / 2 : 0;
         // A war needs four decks, so a weak one still beats one full of cards that are too low.
-        return worthPlaying(built, 1) + proven - LOW_LEVEL_COST * built.deck.cards.reduce((n, id) => n + behind(id), 0);
+        const lowCost = built.metrics.levelsIncluded ? 0 : LOW_LEVEL_COST;
+        return worthPlaying(built, 1) + proven - lowCost * built.deck.cards.reduce((n, id) => n + behind(id), 0);
       },
       climb: (start, from, value) => climb(start, { pool: from, maxSwaps: 8, value }),
     });
@@ -527,7 +529,7 @@ export function createSearch(engine: Engine, player: Player) {
         const level = collection.get(card)?.level;
         if (!level || level >= MAX_GAME_LEVEL) return [];
         const holds = (d: Deck) => d.cards.includes(card);
-        const each = decks.map((d) => (holds(d) ? engine.levelGain(d, card)! : 0));
+        const each = decks.map((d) => (holds(d) ? engine.levelGain(d, card, collection)! : 0));
         return [{ card, level, used: decks.filter(holds).length, each, mean: each.reduce((a, b) => a + b, 0) / decks.length }];
       })
       // Hundredths of a point are no reason to prefer one card.

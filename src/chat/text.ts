@@ -134,8 +134,9 @@ const en = {
     }`,
   whyAll: "What each card does:",
   whyNotIn: (card: string) => `${card} is not in this deck.`,
-  rate: (win: number, confidence: number) =>
-    `Predicted win rate at equal levels: ${num(win)}%, with confidence ${num(confidence, 0)} out of 100.`,
+  /** `even` is the win rate at equal levels, when `win` counts the player's own. */
+  rate: (win: number, confidence: number, even: number | null) =>
+    `Predicted win rate ${even === null ? "at equal levels" : "with your card levels"}: ${num(win)}%${even === null ? "" : ` (${num(even)}% at equal levels)`}, with confidence ${num(confidence, 0)} out of 100.`,
   best: (deck: string, win: number) => `Best matchup: ${deck}, ${num(win)}%.`,
   needDeck: "There is no deck in this chat yet. Name a card or a play style first, for example: build something around Hog and Tesla.",
   notOwned: (cards: string) => `You do not own ${cards} yet, so I cannot use it.`,
@@ -155,7 +156,7 @@ const en = {
   goesOn: (title: string) => `"${title}" has the highest score of these now, so the rest is about that one.`,
   nothingToRenew: "This idea has no deck to work out again.",
   deckLine: (name: string, win: number, madeUp: boolean) => `${name}: ${num(win)}%${madeUp ? " (new)" : ""}`,
-  madeUp: "(new) means that the app put the deck together itself, so that figure is probably too high.",
+  madeUp: "(new) means that the app put the deck together itself and few people play it, so that figure is less sure.",
   recommend: "The decks that fit your cards best, with their predicted win rate:",
   fewDecks: "Your cards give no more good decks that really differ from each other.",
   noDecks: "I found no good deck in your collection.",
@@ -266,8 +267,8 @@ const nl: typeof en = {
     }`,
   whyAll: "Wat elke kaart doet:",
   whyNotIn: (card) => `${card} zit niet in dit deck.`,
-  rate: (win, confidence) =>
-    `Voorspelde win rate bij gelijke levels: ${num(win)}%, met confidence ${num(confidence, 0)} van de 100.`,
+  rate: (win, confidence, even) =>
+    `Voorspelde win rate ${even === null ? "bij gelijke levels" : "met jouw kaartlevels"}: ${num(win)}%${even === null ? "" : ` (${num(even)}% bij gelijke levels)`}, met confidence ${num(confidence, 0)} van de 100.`,
   best: (deck, win) => `Beste matchup: ${deck}, ${num(win)}%.`,
   needDeck: "Er staat nog geen deck in deze chat. Noem eerst een kaart of speelstijl, bijvoorbeeld: bouw iets rond Hog en Tesla.",
   notOwned: (cards) => `Je hebt ${cards} nog niet, dus die kan ik niet gebruiken.`,
@@ -287,7 +288,7 @@ const nl: typeof en = {
   goesOn: (title) => `"${title}" heeft nu de hoogste score van deze decks, dus de rest gaat daarover.`,
   nothingToRenew: "In dit idee zit geen deck om opnieuw door te rekenen.",
   deckLine: (name, win, madeUp) => `${name}: ${num(win)}%${madeUp ? " (nieuw)" : ""}`,
-  madeUp: "(nieuw) betekent dat de app het deck zelf heeft samengesteld, dus dat cijfer is waarschijnlijk te hoog.",
+  madeUp: "(nieuw) betekent dat de app het deck zelf heeft samengesteld en dat weinig mensen het spelen, dus dat cijfer is minder zeker.",
   recommend: "De decks die het best bij jouw kaarten passen, met hun voorspelde win rate:",
   fewDecks: "Meer goede decks die echt van elkaar verschillen, zitten er met jouw kaarten niet in.",
   noDecks: "Ik vond geen goed deck in je verzameling.",

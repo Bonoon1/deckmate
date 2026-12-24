@@ -169,7 +169,7 @@ const isMode = (x: unknown): x is ModeStats =>
       p.cards.every((c) => Array.isArray(c) && c.length === 3 && c.every((n) => typeof n === "number")),
   ) &&
   isDecks(x.decks) &&
-  (x.heights === undefined || (Array.isArray(x.heights) && x.heights.every((h) => isHeight(h) && typeof h.games === "number" && isDecks(h.decks))));
+  (x.heights === undefined || (Array.isArray(x.heights) && x.heights.every((h) => isHeight(h) && typeof h.games === "number" && (h.level === undefined || isNumber(h.level)) && isDecks(h.decks))));
 
 const isDuo = (x: unknown): x is DuoStats =>
   isObject(x) &&
@@ -193,6 +193,8 @@ const isWeights = (x: unknown) => isObject(x) && Object.values(x).every(isNumber
 const isTime = (x: unknown) => typeof x === "string" && !Number.isNaN(Date.parse(x));
 const isPart = (x: unknown) => isObject(x) && isNumber(x.games) && (x.accuracy === null || isNumber(x.accuracy));
 const perMode = (x: unknown, is: (part: unknown) => boolean) => isObject(x) && GAME_MODES.every((m) => is(x[m]));
+const isGroup = (x: unknown) =>
+  isObject(x) && isNumber(x.scale) && x.scale >= 0 && (x.matchups === undefined || (isNumber(x.matchups) && x.matchups >= 0)) && (x.cards === undefined || isWeights(x.cards)) && isNumber(x.level);
 const isLevelCheck = (x: unknown) =>
   isObject(x) &&
   typeof x.reliable === "boolean" &&
@@ -231,7 +233,7 @@ export function readModel(x: unknown): ModelFile | null {
         (m.ranked === undefined ||
           (isObject(m.ranked) && isWeights(m.ranked.cards) && (m.ranked.forms === undefined || isWeights(m.ranked.forms)) && (m.ranked.unusual === undefined || isNumber(m.ranked.unusual)))),
     ) &&
-    (x.modes === undefined || perMode(x.modes, (mode) => isObject(mode) && isNumber(mode.scale) && mode.scale >= 0 && isNumber(mode.level))) &&
+    (x.modes === undefined || (perMode(x.modes, isGroup) && ((x.modes as Json).top === undefined || isGroup((x.modes as Json).top)))) &&
     (x.cardLevels === undefined || isWeights(x.cardLevels)) &&
     // A level can only help, so anything else is a damaged file.
     (x.levelWeight === null || (isNumber(x.levelWeight) && x.levelWeight > 0)) &&

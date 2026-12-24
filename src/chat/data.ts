@@ -1,4 +1,4 @@
-import { autoName, CLEAR_GAIN, MAX_GAME_LEVEL, type CardId, type Deck, type GameMode, type Role } from "../engine/index.ts";
+import { autoName, CLEAR_GAIN, MAX_GAME_LEVEL, OWN_TRUST, type CardId, type Deck, type GameMode, type Role } from "../engine/index.ts";
 import type { App } from "../lib/app.ts";
 import { MODES as BATTLE_MODES, percent, readTime, whole } from "../lib/format.ts";
 import { TEXT } from "./text.ts";
@@ -18,7 +18,7 @@ const EASIEST = 3;
 /** Says how far the figures can be trusted. */
 export const sourceNote = ({ predictions, engine }: Pick<App, "predictions" | "engine">) =>
   predictions === "model"
-    ? `Predicted win rates and scores come from a model trained on collected battles, at equal card levels and between equally good players. It learned which cards win, work together and beat each other. In newer battles its favourite won ${percent(engine.model.evaluation?.accuracy ?? 0.5, 1)} of the time, so small differences say little. For a deck played 0 times the win rate is probably too high, because the app looks for the highest prediction.`
+    ? `Predicted win rates and scores come from a model trained on collected battles, ${engine.normalLevel === null ? "at equal card levels" : "with the card levels the player has now"} and between equally good players. It learned which cards win, work together and beat each other. In newer battles its favourite won ${percent(engine.model.evaluation?.accuracy ?? 0.5, 1)} of the time, so small differences say little. A deck played 0 times is less sure, so only ${OWN_TRUST * 100}% of its lead over 50% counts.`
     : predictions === "estimate"
     ? "Predicted win rates and scores are early estimates at equal card levels: the average win rate of the cards, corrected by how that exact deck did. They do not know which cards work well together or counter each other."
     : "Predicted win rates and scores come from a made-up sample model and say nothing about the real game.";
@@ -29,13 +29,13 @@ export function deckLine({ engine, collection }: AppData, title: string, deck: D
     return engine.cardName(id) + (form ? ` (${form === "hero" ? "Hero" : "Evolution"})` : "");
   });
   const m = engine.metrics(deck, collection);
-  return `Deck "${title}": ${cards.join(", ")}. Predicted win rate ${m.winRate.toFixed(1)}%${m.exactGames && engine.model.deckPriorGames ? ` (by its cards alone ${m.cardsWinRate.toFixed(1)}%)` : ""}, score ${m.score.toFixed(1)}, confidence ${m.confidence.toFixed(0)} out of 100, average elixir ${m.averageElixir.toFixed(2)}, cycle ${m.cycle}, attack against defence ${m.attackDefence.toFixed(0)} out of 100, played ${whole(m.exactGames)} times in the collected battles${m.exactGames ? ` and won ${percent(m.exactWins, m.exactGames)}` : ""}.`;
+  return `Deck "${title}": ${cards.join(", ")}. Predicted win rate ${m.winRate.toFixed(1)}%${m.levelsIncluded ? ` with the player's card levels (${m.evenWinRate.toFixed(1)}% at equal levels)` : ""}${m.exactGames && engine.model.deckPriorGames ? ` (by its cards alone ${m.cardsWinRate.toFixed(1)}%)` : ""}, score ${m.score.toFixed(1)}, confidence ${m.confidence.toFixed(0)} out of 100, average elixir ${m.averageElixir.toFixed(2)}, cycle ${m.cycle}, attack against defence ${m.attackDefence.toFixed(0)} out of 100, played ${whole(m.exactGames)} times in the collected battles${m.exactGames ? ` and won ${percent(m.exactWins, m.exactGames)}` : ""}.`;
 }
 
 /** The hardest and easiest popular decks. Several decks can have the same name, so each name comes once. */
-export function matchupLines({ engine }: AppData, title: string, deck: Deck): string[] {
+export function matchupLines({ engine, collection }: AppData, title: string, deck: Deck): string[] {
   const seen = new Set<string>();
-  const once = engine.matchups(deck).filter((m) => !seen.has(m.name) && seen.add(m.name));
+  const once = engine.matchups(deck, collection).filter((m) => !seen.has(m.name) && seen.add(m.name));
   const easiest = once.slice(HARDEST).slice(-EASIEST).reverse();
   const line = (m: (typeof once)[number], kind: string) =>
     `${kind} for "${title}": ${m.name} (${m.deck.cards.map(engine.cardName).join(", ")}), predicted win rate ${m.winRate.toFixed(1)}%.`;
@@ -180,11 +180,11 @@ function upgradeLine({ engine, search }: AppData, deck: Deck | null): string {
 
 /** Everything the app knows, as text. Every figure is counted or predicted by the app. */
 export function allData(app: AppData, deck: Deck | null, title: string): string {
-  const { engine, stats } = app;
+  const { engine, stats, collection } = app;
   const lines = [sourceNote(app), ...(app.opponents ? [`The player plays ${COLLECTED.find(([m]) => m === app.mode)![1]}, at ${app.opponents.own}. Scores and matchups are against the most played decks at ${app.opponents.range}.`] : [])];
   if (deck) {
     lines.push("", "THE DECK BEING DISCUSSED", deckLine(app, title, deck));
-    lines.push(...engine.weaknesses(deck).map((w) => `Weak spot: ${TEXT.en.weak(w)}`), ...matchupLines(app, title, deck));
+    lines.push(...engine.weaknesses(deck, collection).map((w) => `Weak spot: ${TEXT.en.weak(w)}`), ...matchupLines(app, title, deck));
   }
   for (const [mode, name] of COLLECTED) {
     const all = stats?.modes[mode];

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { deckLine, sourceNote } from "../src/chat/data.ts";
-import { compileField, createEngine, formsFromFlag, forMode, predict, predictTeams, type Deck, type Form, type ModelFile, type TrainingReport } from "../src/engine/index.ts";
+import { compileField, createEngine, formsFromFlag, forGroup, predict, predictTeams, type Deck, type Form, type ModelFile, type TrainingReport } from "../src/engine/index.ts";
 import { appFor, foresee } from "../src/lib/app.ts";
 import { readLive, readModel, readTraining, type LiveData } from "../src/lib/live.ts";
 import { sampleBattles, sampleEngineData, samplePlayer, sampleStats } from "../src/lib/sample.ts";
@@ -27,14 +27,15 @@ describe("trained model", () => {
       return { cards: cards.map(([id]) => id!), forms };
     };
     const raw = parity.model as unknown as ModelFile;
-    const file = forMode(raw, "ladder");
+    const file = forGroup(raw, "ladder");
     const engine = createEngine({ ...sampleEngineData, model: raw });
-    for (const { a, b, chance, ranked, levels, withLevels } of parity.battles) {
+    for (const { a, b, chance, ranked, top, levels, withLevels } of parity.battles) {
       expect(Math.abs(predict(file, deck(a), deck(b)) - chance)).toBeLessThan(1e-9);
       expect(predict(file, deck(a), deck(b)) + predict(file, deck(b), deck(a))).toBeCloseTo(1, 12);
-      expect(Math.abs(predict(forMode(raw, "ranked"), deck(a), deck(b)) - ranked)).toBeLessThan(1e-9);
+      expect(Math.abs(predict(forGroup(raw, "ranked"), deck(a), deck(b)) - ranked)).toBeLessThan(1e-9);
+      expect(Math.abs(predict(forGroup(raw, "top"), deck(a), deck(b)) - top)).toBeLessThan(1e-9);
       const had = [a, b].map((side, i) => new Map(side.map(([id], j) => [id!, levels[i]![j]!])));
-      for (const mode of ["ranked", "ladder"] as const) {
+      for (const mode of ["ranked", "ladder", "top"] as const) {
         expect(engine.predictPlayed(deck(a), deck(b), [had[0]!, had[1]!], mode)).toBeCloseTo(100 * withLevels[mode], 7);
         expect(engine.predictPlayed(deck(b), deck(a), [had[1]!, had[0]!], mode)).toBeCloseTo(100 - 100 * withLevels[mode], 7);
       }
@@ -43,20 +44,24 @@ describe("trained model", () => {
 
   it("has figures of its own for Ranked and for Trophy Road", () => {
     const raw = parity.model as unknown as ModelFile;
-    const [ranked, ladder, plain] = ([{ mode: "ranked" }, { mode: "ladder" }, {}] as const).map((x) => createEngine({ ...sampleEngineData, model: raw, ...x }));
+    const [ranked, ladder, plain] = ([{ group: "ranked" }, { group: "ladder" }, {}] as const).map((x) => createEngine({ ...sampleEngineData, model: raw, ...x }));
     const { deck } = ranked!.metaDecks[0]!;
     expect(ranked!.metrics(deck).winRate).not.toBeCloseTo(ladder!.metrics(deck).winRate, 3);
     expect(plain!.metrics(deck)).toEqual(ladder!.metrics(deck));
     // What was made for one mode does not change again.
-    const once = forMode(raw, "ranked");
-    expect(forMode(once, "ranked")).toEqual(once);
+    const once = forGroup(raw, "ranked");
+    expect(forGroup(once, "ranked")).toEqual(once);
+    // A model from before the highest leagues were apart treats them as the rest of Ranked.
+    const { ranked: rest, ladder: road } = raw.modes!;
+    expect(forGroup({ ...raw, modes: { ranked: rest, ladder: road } }, "top")).toEqual(once);
+    expect(forGroup(raw, "top")).not.toEqual(once);
     // A model from before this existed is the same everywhere.
-    expect(forMode(sampleEngineData.model, "ranked")).toEqual(forMode(sampleEngineData.model, "ladder"));
+    expect(forGroup(sampleEngineData.model, "ranked")).toEqual(forGroup(sampleEngineData.model, "ladder"));
   });
 
   it("does the same for teams, one by one and all at once", () => {
     const raw = parity.model as unknown as ModelFile;
-    const file = forMode(raw, "ladder");
+    const file = forGroup(raw, "ladder");
     const deck = (cards: number[][]): Deck => ({ cards: cards.map(([id]) => id!), forms: Object.fromEntries(cards.flatMap(([id, flag]) => formsFromFlag(flag).map((form) => [id, form]))) });
     const teams = parity.teams.map(({ a, b, chance }) => ({ a: [deck(a[0]!), deck(a[1]!)] as const, b: [deck(b[0]!), deck(b[1]!)] as const, chance }));
     const engine = createEngine({ ...sampleEngineData, model: raw });
@@ -73,7 +78,7 @@ describe("trained model", () => {
   });
 
   it("scores the whole field at once exactly like one deck at a time", () => {
-    const file = forMode(parity.model as unknown as ModelFile, "ranked");
+    const file = forGroup(parity.model as unknown as ModelFile, "ranked");
     const plain = (cards: number[][]): Deck => ({ cards: cards.map(([id]) => id!), forms: {} });
     const field = parity.battles.map(({ b }) => ({ deck: plain(b), meta: { name: "x", cards: [], games: 1, wins: 0 } }));
     const score = compileField(file, field);
@@ -88,11 +93,12 @@ describe("trained model", () => {
       { ...model, members: [{ name: "x", share: 1, cards: { 1: "2" } }] }, { ...model, support: {} },
       { ...model, members: model.members.map((m) => ({ ...m, ranked: { cards: { 1: null } } })) }, { ...model, modes: { ranked: { scale: 1, level: 0 } } },
       { ...model, modes: { ranked: { scale: -1, level: 0 }, ladder: { scale: 1, level: 0 } } }, { ...model, cardLevels: [1] },
+      ...[{ scale: 1 }, { scale: 1, matchups: -1, level: 0 }, { scale: 1, cards: { 1: "2" }, level: 0 }].map((top) => ({ ...model, modes: { ranked: { scale: 1, level: 0 }, ladder: { scale: 1, level: 0 }, top } })),
     ])
       expect(readModel(bad)).toBeNull();
     const more = {
       ...model, members: model.members.map((m) => ({ ...m, ranked: { cards: { 26000000: 0.1 } } })), cardLevels: { 26000000: -0.01 },
-      modes: { ranked: { scale: 0.7, level: 0.5 }, ladder: { scale: 1, level: 0 } },
+      modes: { ranked: { scale: 0.7, matchups: 0.7, level: 0.5 }, ladder: { scale: 1, level: 0 }, top: { scale: 0.3, matchups: 1, cards: { 26000000: -0.05 }, level: 0.5 } },
       evaluation: { ...evaluation, withLevels: { accuracy: 0.6, logLoss: 0.66, modes: evaluation.modes }, levels: { reliable: true, games: 900, needed: 500, trained: 0.4, trainedError: 0.01, tested: 0.5, testedError: 0.02, cards: { used: true, returned: 0.9, error: 0.1 } } },
     };
     expect(readModel(more)).toEqual(more);
@@ -137,6 +143,10 @@ describe("predicted against real", () => {
     const modes = { ranked: { scale: 1, level: 0.5 }, ladder: { scale: 1, level: 0 } };
     const knowing = appFor(live({ model: { ...model, levelWeight: 0.4, modes } }));
     const odds = (p: number) => Math.log(p / (100 - p));
+    // The league says which part of Ranked it was.
+    const parts = appFor(live({ model: { ...model, levelWeight: 0.4, modes: { ...modes, top: { scale: 1, level: 1 } } } }));
+    for (const [leagueNumber, worth] of [[5, 0.9], [6, 1.4]] as const)
+      expect(odds(foresee(parts, { ...higher, leagueNumber })!.chance) - odds(equal)).toBeCloseTo(2 * worth, 9);
     // Two levels more on every card.
     expect(odds(foresee(knowing, higher)!.chance) - odds(equal)).toBeCloseTo(2 * 0.9, 9);
     expect(odds(foresee(knowing, { ...higher, type: "PvP" })!.chance) - odds(equal)).toBeCloseTo(2 * 0.4, 9);

@@ -194,7 +194,7 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
         const { deck } = context;
         const line = (m: { name: string; winRate: number }) => t.deckLine(m.name, m.winRate, false);
         if (!cards.length) {
-          const all = engine.matchups(deck);
+          const all = engine.matchups(deck, player.collection);
           say(t.matchupAll, ...bullets([...all.slice(0, 3), ...all.slice(3).slice(-3)].map(line)));
           break;
         }
@@ -203,7 +203,7 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
           say(t.notMet(names(cards)));
           break;
         }
-        const { each, mean } = engine.against(rivals.map((r) => r.deck))(deck);
+        const { each, mean } = engine.against(rivals.map((r) => r.deck))(deck, player.collection);
         say(t.matchupWith(names(cards), rivals.length, mean), ...(rivals.length > 1 ? bullets(rivals.map((r, i) => line({ name: r.meta.name, winRate: each[i]! }))) : []));
         break;
       }
@@ -294,7 +294,7 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
     const names = list(lang);
     const swaps = (from: BuiltDeck, to: BuiltDeck) => swapLines(lang, from, to);
     const weak = (deck: Deck) => {
-      const found = engine.weaknesses(deck);
+      const found = engine.weaknesses(deck, player.collection);
       return found.length ? [t.weakTitle, ...bullets(found.map(t.weak))] : [t.noWeak];
     };
     const done = (): Reply => ({ intent, blocks, context: next });
@@ -413,9 +413,9 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
       }
       case "question":
       case "rate": {
-        const best = engine.matchups(base.deck).at(-1);
+        const best = engine.matchups(base.deck, player.collection).at(-1);
         say(
-          t.rate(base.metrics.winRate, base.metrics.confidence),
+          t.rate(base.metrics.winRate, base.metrics.confidence, base.metrics.levelsIncluded ? base.metrics.evenWinRate : null),
           ...(best ? [t.best(best.name, best.winRate)] : []),
           ...weak(base.deck),
         );
@@ -471,7 +471,7 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
       { lang, intent: "improve", cards: [], excluded: [] },
       { lang, deck, locked: wish.cards.filter((id) => deck.cards.includes(id)), excluded: wish.excluded, ...(wish.style ? { style: wish.style } : {}) },
     );
-    const weak = engine.weaknesses(deck).map(t.weak);
+    const weak = engine.weaknesses(deck, player.collection).map(t.weak);
     return [
       now,
       { type: "text", text: [...(decks.length > 1 ? [t.goesOn(best.title)] : []), ...(weak.length ? [t.weakTitle, ...bullets(weak)] : [t.noWeak])].join("\n") },

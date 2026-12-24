@@ -212,7 +212,11 @@ class Heights(unittest.TestCase):
         low = [at(5500, battle(side("#A", 1, 0), side("#B", 0, 20), i, "PvP")) for i in range(1, 4)]
         high = [at(12500, battle(side("#A", 0, 40), side("#B", 2, 20), i, "PvP")) for i in range(11, 13)]
         read = sorted((c.read_battle(b, KEY) for b in low + high), key=lambda b: b["t"])
+        for b in [b for b in read if b["a"]["r"] == 5500]:
+            b["a"]["k"] = [[card, 9, form] for card, _, form in b["a"]["k"]]
+            b["b"]["k"] = [[card, 12, form] for card, _, form in b["b"]["k"]]
         heights = c.mode_stats(read, NOW, NOW)["heights"]
+        self.assertEqual(heights[0]["level"], 10.5)
         self.assertEqual([(h["from"], h["to"], h["games"]) for h in heights], [(5000, 6000, 6), (12000, 13000, 4)])
         self.assertEqual([[(d["cards"][0] % 100, d["games"], d["wins"]) for d in h["decks"]] for h in heights], [[(0, 3, 3), (20, 3, 0)], [(20, 2, 2), (40, 2, 0)]])
 

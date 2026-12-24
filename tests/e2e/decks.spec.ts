@@ -21,6 +21,8 @@ interface World {
   /** Leaves out the 2v2 battles. */
   noDuo?: boolean;
   cards?: number;
+  /** Puts every card of the player on its highest level. */
+  maxed?: boolean;
 }
 /** What the server sends next; a test can change it. */
 async function open(page: Page, world: World = {}) {
@@ -28,6 +30,7 @@ async function open(page: Page, world: World = {}) {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("**/api/player", (route) => {
     const player = read("player");
+    if (world.maxed) for (const card of player.cards) card.level = card.maxLevel;
     if (world.cards) player.cards = player.cards.slice(0, world.cards);
     const { tag } = route.request().postDataJSON() as { tag: string };
     player.tag = tag;
@@ -126,6 +129,11 @@ test("a model that knows each mode and what a level does per card", async ({ pag
   const ranked = await rate();
   await page.getByRole("button", { name: "Trophy Road" }).click();
   await expect.poll(rate).not.toBe(ranked);
+  await page.getByRole("button", { name: "Win rate" }).first().click();
+  await expect(page.locator(".explain").first()).toContainText(/It counts your card levels, compared with \d+\.\d, the average level of the decks you play\..* At equal levels it is \d+\.\d%\./);
+  await expect(page.getByText(/^Your card levels (add|take off) \d+\.\d points\. At equal levels this deck is at \d+\.\d%\.$/).first()).toBeVisible();
+  await shot(page, "decks-own-levels");
+  await check(page);
   await tab(page, "Upgrades").click();
   await expect(page.getByText("A level is worth more on some cards than on others.")).toBeVisible();
   const more = page.getByRole("button", { name: /Show all/ });
@@ -233,6 +241,35 @@ test("a saved idea is worked out again after a new model", async ({ page }) => {
   await expect(idea).toContainText(new RegExp(`${title}: [\\d.]+%, was [\\d.]+% toen je het bewaarde`));
   await expect(page.getByRole("heading", { name: "The answer you saved" })).toBeVisible();
   await shot(page, "saved-idea-renewed");
+  await check(page);
+  expect(errors).toEqual([]);
+});
+
+test("a saved idea says so when the levels changed since", async ({ page }) => {
+  const world: World = { model: model(0.485) };
+  const errors = await open(page, world);
+  // In Ranked levels only count once the usual level in the league is known, which the sample does not have.
+  await page.getByRole("link", { name: "Decks", exact: true }).click();
+  await page.getByRole("button", { name: "Trophy Road" }).click();
+  await page.getByRole("link", { name: "Chat" }).click();
+  const answer = await ask(page, "bouw iets rond Hog en Tesla");
+  await answer.getByRole("button", { name: "Save idea" }).click();
+  const idea = page.locator(".saved-item").first();
+  const show = async () => {
+    await page.getByRole("link", { name: "Saved" }).click();
+    await idea.locator("summary").first().click();
+    await expect(idea.locator(".deck").first()).toBeVisible();
+  };
+  await show();
+  const note = page.getByText("Figures under a deck count the levels you have now.");
+  await expect(note).toHaveCount(0);
+  world.maxed = true;
+  await page.goto("/");
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect(page.getByRole("button", { name: "Refresh" })).toBeEnabled();
+  await show();
+  await expect(note).toBeVisible();
+  await expect(page.getByText("With the newest model")).toHaveCount(0);
   await check(page);
   expect(errors).toEqual([]);
 });

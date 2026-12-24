@@ -131,6 +131,53 @@ class Training(unittest.TestCase):
         # Without a single battle there is no reason to change anything.
         self.assertEqual(t.too_sure(data, odds[:0], rows[:0]), {"ranked": 1, "ladder": 1})
 
+    def test_strength_and_matchup_get_scales_of_their_own_only_with_proof(self):
+        r = np.random.default_rng(3)
+        data = t.Data(self.battles)
+        rows, columns = np.arange(len(data)), r.normal(size=(len(data), 2))
+        self.assertEqual(set(data.group), {"ladder", "top"})
+        top = data.group == "top"
+        for strong, met in ((0.7, 0.7), (0.2, 1), (0.3, 1.6)):
+            odds = columns @ [strong, met]
+            data.won = (r.random(len(data)) < 1 / (1 + np.exp(-np.where(top, odds, columns.sum(axis=1))))).astype(float)
+            found = t.scales(data, columns, rows)
+            # One scale, and with this few battles luck can move it a little.
+            self.assertEqual(*found["ladder"])
+            self.assertGreater(found["ladder"][0], 0.8)
+            self.assertEqual(found["top"][0] == found["top"][1], strong == met, found)
+            for got, real in zip(found["top"], (strong, min(1, met))):
+                self.assertAlmostEqual(got, real, delta=0.12)
+        self.assertEqual(t.scales(data, columns[:0], rows[:0]), {name: (1, 1) for name in t.GROUPS})
+
+    def test_the_file_keeps_both_scales_apart(self):
+        """Taking the strength out of the matchups and putting it back in the cards may not change a prediction."""
+        with mock.patch.object(t, "scales", return_value={"ladder": (1, 1), "ranked": (0.5, 0.5), "top": (0.3, 0.9)}), mock.patch.object(t, "DECIMALS", 9):
+            model, _ = quiet(self.battles)
+        self.assertNotIn("cards", model["modes"]["ladder"])
+        self.assertEqual((model["modes"]["top"]["scale"], model["modes"]["top"]["matchups"]), (0.3, 0.9))
+        one = {**model, "modes": {**model["modes"], "top": {"scale": 1, "matchups": 1, "level": 0}}}
+        known = [b for b in self.battles if f"{b['t'][:4]}-{b['t'][4:6]}-{b['t'][6:8]}" < model["trainedTo"][:10]]
+        uses = Counter(k[0] for b in known if b["m"] == "ranked" for s in "ab" for k in b[s]["k"])
+        cards = lambda deck: [[k[0], k[2]] for k in deck["k"]]  # noqa: E731
+        against = lambda deck: sum(n * 8 / sum(uses.values()) * self.matchup(model, card, other) for card, _ in deck for other, n in uses.items())  # noqa: E731
+        for b in [b for b in self.battles if b["m"] == "ranked"][:20]:
+            a, z = cards(b["a"]), cards(b["b"])
+            met = sum(self.matchup(model, x, y) for x, _ in a for y, _ in z)
+            general = against(a) - against(z)
+            strong = t.score(one, a, z, "top") - met + general
+            self.assertAlmostEqual(t.score(model, a, z, "top"), 0.3 * strong + 0.9 * (met - general), places=6)
+
+    @staticmethod
+    def matchup(model, x, y):
+        found = sum(m["share"] * m.get("matchups", {}).get(f"{min(x, y)}-{max(x, y)}", 0) for m in model["members"])
+        return found if x < y else -found if x > y else 0
+
+    def test_groups(self):
+        side = {"r": 0}
+        battle = lambda **x: {"m": "ranked", "a": side, "b": side, **x}  # noqa: E731
+        self.assertEqual([t.group(b) for b in (battle(m="ladder", l=7), battle(l=1), battle(l=5), battle(l=6), battle(l=7), battle(), battle(b={"r": 1800}))],
+                         ["ladder", "ranked", "ranked", "top", "top", "ranked", "top"])
+
     def test_learns_what_cards_do_differently_in_ranked(self):
         """The same cards, but in Ranked the strong ones are the weak ones."""
         turn = lambda b: {**b, "a": {**b["a"], "c": b["b"]["c"]}, "b": {**b["b"], "c": b["a"]["c"]}}  # noqa: E731
@@ -334,14 +381,15 @@ class Parity(unittest.TestCase):
         for x in fixture["battles"]:
             self.assertAlmostEqual(chance(t.score(model, x["a"], x["b"])), x["chance"], places=9)
             self.assertAlmostEqual(chance(t.score(model, x["a"], x["b"], "ranked")), x["ranked"], places=9)
+            self.assertAlmostEqual(chance(t.score(model, x["a"], x["b"], "top")), x["top"], places=9)
             levels = [[[card, level] for (card, _), level in zip(x[s], had)] for s, had in zip("ab", x["levels"])]
             for mode, expected in x["withLevels"].items():
                 self.assertAlmostEqual(chance(t.score(model, x["a"], x["b"], mode) + t.lead(model, *levels, mode)), expected, places=9)
         # Many at once gives the same as one by one.
-        for ranked in (False, True):
+        for group in t.GROUPS:
             sides = np.array([[x[s] for x in fixture["battles"]] for s in "ab"])
-            odds = t.score_all(model, sides[..., 0], sides[..., 1], np.full(sides.shape[1], ranked))
-            np.testing.assert_allclose(chance(odds), [x["ranked" if ranked else "chance"] for x in fixture["battles"]], atol=1e-9)
+            odds = t.score_all(model, sides[..., 0], sides[..., 1], np.full(sides.shape[1], group))
+            np.testing.assert_allclose(chance(odds), [x["chance" if group == "ladder" else group] for x in fixture["battles"]], atol=1e-9)
         duos = [{t_: [{"k": [[card, 11, form] for card, form in deck]} for deck in x[t_]] for t_ in "ab"} for x in fixture["teams"]]
         plain = {k: v for k, v in model.items() if k != "duo"}
         np.testing.assert_allclose(t.score_duos(plain, duos), [t.score_teams(plain, x["a"], x["b"]) for x in fixture["teams"]], atol=1e-9)

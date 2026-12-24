@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { deckLink, DECK_SIZE, type CardId, type Deck, type DeckMetrics } from "@/engine";
-import { deckName, testedHere, warApp, type App } from "@/lib/app";
+import { deckLink, DECK_SIZE, OWN_TRUST, type CardId, type Deck, type DeckMetrics } from "@/engine";
+import { deckName, levelsNote, testedHere, warApp, type App } from "@/lib/app";
 import { changeTools, sameDeck, saveDeck, update, useApp, useAppState } from "@/lib/store";
 import { CardGrid, CardTile } from "./CardTile";
 
@@ -35,6 +35,14 @@ function sourceHere(app: App): string {
     : ` At your own height that was ${(here.accuracy * 100).toFixed(1)}% of ${count(here.games)}.`;
 }
 
+/** From this many points on, what the player's levels do to a deck is worth a line of its own. */
+const CLEAR_LEVELS = 1;
+function levelsLine({ winRate, evenWinRate, levelsIncluded }: DeckMetrics): string | null {
+  const change = winRate - evenWinRate;
+  if (!levelsIncluded || Math.abs(change) < CLEAR_LEVELS) return null;
+  return `Your card levels ${change > 0 ? "add" : "take off"} ${Math.abs(change).toFixed(1)} points. At equal levels this deck is at ${evenWinRate.toFixed(1)}%.`;
+}
+
 function figures(m: DeckMetrics, app: App): Figure[] {
   const source = predictionSource(app);
   const field = app.opponents ? `the ${app.engine.field.length} decks played most at ${app.opponents.exact ? "your height" : "the nearest heights with enough battles"} (${app.opponents.range})` : "known decks";
@@ -43,7 +51,9 @@ function figures(m: DeckMetrics, app: App): Figure[] {
     {
       label: "Win rate",
       value: `${m.winRate.toFixed(1)}%`,
-      explain: `Win rate at equal levels: the predicted average against ${field}, weighted by how often they are played. ${source}${sourceHere(app)} It does not count your card levels${app.engine.model.levelWeight ? "; see Upgrades on the Decks screen for those" : ""}. Ranking score: ${m.score.toFixed(1)}, which is the win rate minus a penalty for uncertainty.`,
+      explain: `The predicted average against ${field}, weighted by how often they are played. ${levelsNote(app)}${m.levelsIncluded ? ` At equal levels it is ${m.evenWinRate.toFixed(1)}%.` : ""} ${source}${sourceHere(app)}${
+        app.predictions === "model" && !m.exactGames ? ` This is not one of the popular decks, so only ${OWN_TRUST * 100}% of its lead over 50% counts.` : ""
+      } Ranking score: ${m.score.toFixed(1)}, which is the win rate minus a penalty for uncertainty.`,
     },
     {
       label: "Data",
@@ -87,6 +97,7 @@ function Figures({ metrics, app }: { metrics: DeckMetrics; app: App }) {
   const [open, setOpen] = useState<number | null>(null);
   const id = useId();
   const all = figures(metrics, app);
+  const levels = levelsLine(metrics);
   return (
     <div>
       <div className="figures">
@@ -107,6 +118,7 @@ function Figures({ metrics, app }: { metrics: DeckMetrics; app: App }) {
       <p id={id} className="explain" aria-live="polite">
         {open === null ? "Tap a figure to see what it means." : all[open]!.explain}
       </p>
+      {levels && <p className="note">{levels}</p>}
     </div>
   );
 }
@@ -182,8 +194,8 @@ export function DeckCard({
       {low.length > 0 && (
         <p className="issues">
           {low.map((id) => `${engine.cardName(id)} (level ${collection.get(id)!.level})`).join(", ")}{" "}
-          {low.length === 1 ? "is" : "are"} far behind your best cards in level. The win rate does not count that, so upgrade
-          first.
+          {low.length === 1 ? "is" : "are"} far behind your best cards in level.{" "}
+          {engine.normalLevel === null ? "The win rate does not count that, so upgrade first." : "Hardly anyone plays cards that low, so the win rate is a guess. Upgrade first."}
         </p>
       )}
       {complete && <Figures metrics={engine.metrics(deck, collection)} app={app} />}
@@ -226,8 +238,8 @@ export function DeckCard({
       </header>
       {experimental && app.predictions === "model" && (
         <p className="note">
-          This is not one of the popular decks in the collected battles. The app looked for the highest prediction, so the
-          win rate is probably too high.
+          This is not one of the popular decks in the collected battles. The app looked for the highest prediction, and that
+          finds decks that look better than they are. So the win rate is already lowered: only {OWN_TRUST * 100}% of the lead over 50% counts.
         </p>
       )}
       {facts && <p className="deck-facts">{facts}</p>}

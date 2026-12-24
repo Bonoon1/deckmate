@@ -1,4 +1,5 @@
 import type { DeckStat, GameMode, StatsFile } from "./baseline.ts";
+import type { Group } from "./types.ts";
 
 /**
  * Decks differ by height: how many trophies someone has on Trophy Road, or which
@@ -16,6 +17,8 @@ export interface Height {
 export interface HeightStats extends Height {
   /** Played decks, two per battle. */
   games: number;
+  /** The average card level of those decks. Missing in statistics from before 2026-12-25. */
+  level?: number;
   decks: DeckStat[];
 }
 /** Where a player stands in one mode. */
@@ -29,6 +32,10 @@ export interface Place {
 /** Source: game-modes.md in https://github.com/jthingelstad/cr-agent-api-docs, checked 2026-12-23. */
 export const LEAGUES = ["Master I", "Master II", "Master III", "Champion", "Grand Champion", "Royal Champion", "Ultimate Champion"] as const;
 const TOP_LEAGUE = LEAGUES.length;
+/** From this league on a Ranked battle counts as the highest group. Must match TOP_LEAGUES in scripts/train/train.py. */
+const TOP_LEAGUES = 6;
+export const groupOf = (mode: GameMode, league: number | null | undefined): Group => (mode === "ladder" ? "ladder" : (league ?? 1) >= TOP_LEAGUES ? "top" : "ranked");
+
 /** The game shows leagues by name, but players count them. */
 export const leagueName = (league: number): string => `League ${league}${LEAGUES[league - 1] ? ` (${LEAGUES[league - 1]})` : ""}`;
 
@@ -46,6 +53,8 @@ export interface Opponents {
   ownGames: number;
   /** Whether the player's own height alone had enough. */
   exact: boolean;
+  /** The average card level there; null when that was not counted. */
+  level: number | null;
 }
 
 const whole = (n: number) => n.toLocaleString("en-US");
@@ -103,8 +112,9 @@ export function opponentsFor(stats: StatsFile, place: Place): Opponents | null {
   const found = { own: own ? rangeName(own) : placeName(place), ownGames: own?.games ?? 0 };
   const merged = addDecks(used.map((h) => h.decks));
   // Statistics from before heights were counted, or hardly any battles with a known height.
-  if (!merged.length) return { ...found, decks, games: 2 * battles, range: "every height", exact: false };
+  if (!merged.length) return { ...found, decks, games: 2 * battles, range: "every height", exact: false, level: null };
   used.sort((a, b) => (a.league ?? 0) - (b.league ?? 0) || a.from - b.from);
   const games = used.reduce((n, h) => n + h.games, 0);
-  return { ...found, decks: merged, games, range: rangeName(used[0]!, used.at(-1)), exact: used.length === 1 && used[0] === own && games >= ENOUGH_GAMES };
+  const level = used.every((h) => h.level !== undefined) ? used.reduce((n, h) => n + h.level! * h.games, 0) / games : null;
+  return { ...found, decks: merged, games, range: rangeName(used[0]!, used.at(-1)), exact: used.length === 1 && used[0] === own && games >= ENOUGH_GAMES, level };
 }
