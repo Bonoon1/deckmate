@@ -72,6 +72,10 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
   const ready = player.ready?.cards.length === DECK_SIZE ? player.ready : null;
   const read = createCardReader(engine.catalog);
 
+  const popular = !!player.settings?.popular;
+  /** Whoever only gets popular decks should know that this is why there is no answer. */
+  const orAll = (t: (typeof TEXT)[Lang], text: string) => (popular ? `${text} ${t.onlyPopular}` : text);
+
   const bullets = (lines: string[]) => lines.map((l) => `• ${l}`);
   const change = (from: BuiltDeck, to: BuiltDeck) => ({
     score: to.metrics.score - from.metrics.score,
@@ -139,8 +143,8 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
     switch (intent) {
       case "recommend": {
         const { decks } = search.recommend();
-        if (!decks.length) say(t.noDecks);
-        else show(t.recommend, decks, predicted, ...(decks.length < LIST ? [t.fewDecks] : []));
+        if (!decks.length) say(orAll(t, t.noDecks));
+        else show(t.recommend, decks, predicted, ...(decks.length < LIST ? [orAll(t, t.fewDecks)] : []));
         break;
       }
       case "finish": {
@@ -151,6 +155,7 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
         const found = search.finish(cards);
         if (!("failure" in found)) show(t.finish(names(cards)), found.decks, predicted);
         else if (found.failure === "too-many-cards") say(t.tooMany);
+        else if (found.failure === "not-popular") say(orAll(t, t.noPopular(names(cards))));
         else say(found.failure === "not-owned" ? t.notOwned(names(found.cards)) : t.noDeck(names(cards)));
         break;
       }
@@ -214,7 +219,7 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
           break;
         }
         const found = search.counter(rivals);
-        if (!found.length) say(t.noCounter);
+        if (!found.length) say(orAll(t, t.noCounter));
         else show(cards.length ? t.counter(names(cards), rivals.length) : t.counterThis, found, (_, i) => found[i]!.mean, t.counterNote);
         break;
       }
@@ -242,6 +247,11 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
         say(...wishes.map(([key, level]) => t.priority(key, level)));
         break;
       }
+      case "popular": {
+        settings = { popular: !!parsed.popular };
+        say(parsed.popular ? t.popularOn : t.popularOff);
+        break;
+      }
       case "upgrade": {
         const key = (d: Deck) => d.cards.toSorted((a, b) => a - b).join();
         const decks = [...new Map([...(before.deck ? [before.deck] : []), ...(ready ? [ready] : []), ...saved].filter((d) => d.cards.length === DECK_SIZE).map((d) => [key(d), d])).values()];
@@ -262,7 +272,8 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
       case "war": {
         const found = forWar().search.war();
         if ("short" in found) say(t.warShort, ...bullets(found.short.map(t.shortage)), ...(found.withoutExcluded ? [t.warExcluded] : []));
-        else show(t.war(forWar().range), found.decks, predicted);
+        else if (!found.decks.length) say(orAll(t, t.noPopular("")));
+        else show(t.war(forWar().range, found.decks.length), found.decks, predicted, ...(found.decks.length < WAR_DECKS ? [orAll(t, t.warFew)] : []));
         break;
       }
     }
@@ -303,7 +314,7 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
       const options = { locked: next.locked, excluded: new Set(next.excluded), style: next.style };
       const variant = search.improve(base, options);
       if (!variant) {
-        say(t.noBetter);
+        say(orAll(t, t.noBetter));
         return null;
       }
       say(
@@ -329,18 +340,19 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
       }
       const built = search.buildAround({ locked, excluded: new Set(excluded), style });
       if ("failure" in built) {
-        say(built.failure === "too-many-cards" ? t.tooMany : t.noDeck(names(locked)));
+        say(built.failure === "too-many-cards" ? t.tooMany : built.failure === "not-popular" ? orAll(t, t.noPopular(names(locked))) : t.noDeck(names(locked)));
         return done();
       }
       next = { lang, deck: built.deck, locked, excluded, ...(style ? { style } : {}) };
       say(
-        t.worked(names(locked), built.basedOn),
+        popular ? t.workedPopular(built.basedOn!) : t.worked(names(locked), built.basedOn),
         ...(style ? [t.style(style)] : []),
         ...(excluded.length ? [t.skipped(names(excluded))] : []),
       );
       show(t.ideaTitle, built.deck);
       say(...weak(built.deck));
-      offerVariant(built);
+      // The best popular deck is what was just shown.
+      if (!popular) offerVariant(built);
       return done();
     };
 
@@ -371,7 +383,7 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
         );
       case "cheaper": {
         const found = search.cheaper(base, options);
-        if (!found) say(t.noCheaper);
+        if (!found) say(orAll(t, t.noCheaper));
         else {
           say(
             t.cheaper(base.metrics.averageElixir, found.metrics.averageElixir),
@@ -392,7 +404,7 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
         }
         const found = search.without(base, present, { ...options, locked: next.locked });
         if (!found) {
-          say(t.noWithout);
+          say(orAll(t, t.noWithout));
           return done();
         }
         say(t.removed(names(present)), t.change(change(base, found)), ...swaps(base, found));

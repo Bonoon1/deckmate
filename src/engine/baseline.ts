@@ -112,6 +112,13 @@ export function autoName(cards: readonly CardId[], catalog: Catalog): string {
 export const withNames = (decks: readonly DeckStat[], catalog: Catalog): MetaDeck[] =>
   decks.map((d) => ({ ...d, name: autoName(d.cards, catalog) }));
 
-/** Every popular deck of both modes, with all its collected games. */
-export const metaDecksFrom = (stats: StatsFile, catalog: Catalog): MetaDeck[] =>
-  withNames(addDecks(GAME_MODES.map((mode) => stats.modes[mode].decks)), catalog);
+/** Every deck that is popular in a mode or at one height, most played first within those two groups. */
+export function metaDecksFrom(stats: StatsFile, catalog: Catalog): MetaDeck[] {
+  const key = (deck: DeckStat) => deck.cards.toSorted((a, b) => a - b).join();
+  const modes = GAME_MODES.map((mode) => stats.modes[mode]);
+  const top = addDecks(modes.map((m) => m.decks));
+  const listed = new Set(top.map(key));
+  // The list of a mode counts every height already, so its decks are not added up again.
+  const local = addDecks(modes.flatMap((m) => m.heights ?? []).map((h) => h.decks)).filter((d) => !listed.has(key(d)));
+  return withNames([...top, ...local], catalog);
+}

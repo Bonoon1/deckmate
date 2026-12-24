@@ -82,7 +82,7 @@ describe("saving", () => {
     expect(store.getState().settings.excluded).toEqual([26000001]);
     store.changeSettings({ mode: null, excluded: [], priorities: { f2p: "none" } });
     expect(store.importSaved(file)).toEqual({ added: 0, settings: true });
-    expect(store.getState().settings).toEqual({ mode: "ladder", excluded: [26000000], priorities: { f2p: "high" } });
+    expect(store.getState().settings).toEqual({ mode: "ladder", excluded: [26000000], priorities: { f2p: "high" }, popular: false });
   });
 
   it("refuses damaged files and leaves saved items alone", () => {

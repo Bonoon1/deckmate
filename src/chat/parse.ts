@@ -3,7 +3,7 @@ import { normalise, type Token } from "./cards.ts";
 
 export type Lang = "en" | "nl";
 /** The tools of the app. The engine answers these on its own, also when the AI did the understanding. */
-export const TOOL_INTENTS = ["recommend", "finish", "swaps", "matchup", "counter", "exclude", "allow", "priority", "upgrade", "war"] as const;
+export const TOOL_INTENTS = ["recommend", "finish", "swaps", "matchup", "counter", "exclude", "allow", "priority", "popular", "upgrade", "war"] as const;
 export type ToolIntent = (typeof TOOL_INTENTS)[number];
 export type Intent = "build" | "add" | "cheaper" | "without" | "why" | "improve" | "rate" | "question" | "help" | "unknown" | ToolIntent;
 export const isTool = (intent: Intent): intent is ToolIntent => (TOOL_INTENTS as readonly Intent[]).includes(intent);
@@ -16,14 +16,16 @@ export interface ParsedMessage {
   style?: Style;
   /** Only for "priority". */
   priorities?: Priorities;
+  /** Only for "popular": whether nothing but popular decks may come out from now on. */
+  popular?: boolean;
 }
 
 const words = (list: string) => new Set(list.split(" "));
 const ENGLISH = words(
-  "a add and around avoid better build but can card cards change cheap cheaper create deck defensive do explain fast for give good hate help how i improve is it like make me my no of on play playing please rate remove something strong stronger that the there this to use want weak what why with without you your aggressive again against allow beats best does exclude finish first four high low medium never priority set should show upgrade war which",
+  "a add and around avoid better build but can card cards change cheap cheaper create deck defensive do explain fast for give good hate help how i improve is it like make me my no of on play playing please rate remove something strong stronger that the there this to use want weak what why with without you your aggressive again against allow beats best does exclude finish first four high low medium never priority set should show upgrade war which all only popular",
 );
 const DUTCH = words(
-  "aan aanvallend beoordeel beter bouw dat de deze dit doe een en erbij eruit geef geen goed goedkoop goedkoper graag haal help het hoe iets ik in is je jij kaart kaarten kan kun kunnen leg maak maar me met mij mijn minder niet om ook rond rondom snel speel spelen sterker toe uit van verbeter verdedigend vind voeg voor waarom want wat weg wil zijn zonder zwak zwakke aan afmaken belangrijk beste beter dan niet plaats verlies eerst hoog laag gemiddeld mag moet nooit oorlog prioriteit sluit sta tegen toon upgraden verslaat vervang vier weer welk welke wissel wissels zet",
+  "aan aanvallend beoordeel beter bouw dat de deze dit doe een en erbij eruit geef geen goed goedkoop goedkoper graag haal help het hoe iets ik in is je jij kaart kaarten kan kun kunnen leg maak maar me met mij mijn minder niet om ook rond rondom snel speel spelen sterker toe uit van verbeter verdedigend vind voeg voor waarom want wat weg wil zijn zonder zwak zwakke aan afmaken belangrijk beste beter dan niet plaats verlies eerst hoog laag gemiddeld mag moet nooit oorlog prioriteit sluit sta tegen toon upgraden verslaat vervang vier weer welk welke wissel wissels zet alle alleen gebruik populair populaire",
 );
 const NEGATIVE = words(
   "without no not exclude remove minus dont avoid hate except drop zonder geen niet verwijder haal behalve schrap minus",
@@ -69,6 +71,15 @@ function readPriorities(rest: string): Priorities {
   const about = rest.replace(/\b(?:low|weinig|laag|average|gemiddeld) elixir\b/g, " ");
   const level = HOW_MUCH.find(([pattern]) => pattern.test(about))?.[1];
   return level ? Object.fromEntries(keys.map((key) => [key, level])) : {};
+}
+
+/** Whether someone wants nothing but popular decks from now on, or all decks again; null when the message is about something else. */
+function readPopular(rest: string): boolean | null {
+  const popular = "(?:popular|populaire?|known|bekende|meta)";
+  if (new RegExp(`\\b(?:not|niet) (?:only|just|alleen|enkel)\\b.*\\b${popular}\\b`).test(rest)) return false;
+  if (/\b(?:use|allow|search|try|gebruik|zoek|probeer)\b.*\b(?:all|alle) (?:kinds of |soorten )?decks\b|\b(?:all|alle) decks (?:again|weer)\b/.test(rest)) return false;
+  if (new RegExp(`\\b(?:only|just|nothing but|alleen|enkel|uitsluitend) (?:\\w+ ){0,3}${popular}\\b|\\b${popular} decks? (?:only|alleen)\\b`).test(rest)) return true;
+  return null;
 }
 
 export function detectLanguage(text: string, previous: Lang = "en"): Lang {
@@ -120,6 +131,7 @@ export function parseMessage(
   /** Tools have their own words, so they come before the general rules. */
   const tool = ((): ToolIntent | null => {
     if (says(/\b(?:why|waarom)\b/)) return null;
+    if (readPopular(rest) !== null) return "popular";
     if (says(/\b(?:clan ?(?:wars?|oorlog\w*)|war ?(?:decks?|day)|oorlogs?decks?|river race|(?:4|four|vier) (?:\w+ )?decks)\b/)) return "war";
     if (says(/\b(?:priorit\w*|important|belangrijk\w*|matters?)\b/) && WISHES.some(([pattern]) => pattern.test(rest))) return "priority";
     if (all.length) {
@@ -142,7 +154,7 @@ export function parseMessage(
   if (tool) {
     // Here "never" and "without" are about the tool, not about one deck.
     const priorities = tool === "priority" ? readPriorities(rest) : null;
-    return { lang, intent: tool, cards: all, excluded: [], ...(priorities ? { priorities } : {}) };
+    return { lang, intent: tool, cards: all, excluded: [], ...(priorities ? { priorities } : {}), ...(tool === "popular" ? { popular: readPopular(rest)! } : {}) };
   }
   style ??= STYLES.find(([pattern]) => pattern.test(rest))?.[1];
 

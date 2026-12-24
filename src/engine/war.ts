@@ -171,3 +171,27 @@ export function warDecks({ catalog, slots, cards, known, build, valid, value, cl
   const best = results.toSorted((a, b) => total(b) - total(a))[0];
   return best ? best.toSorted((a, b) => value(b) - value(a)) : null;
 }
+
+/** Far more than any collection needed so far. After this many steps the best set until then is the answer. */
+const MAX_STEPS = 20_000;
+/** As many of these decks as possible without a shared card, and of all such sets the best. */
+export function mostApart<T extends BuiltDeck>(known: readonly T[], count: number, value: (built: T) => number): T[] {
+  type Ranked = { built: T; value: number };
+  let best: { decks: T[]; total: number } = { decks: [], total: 0 };
+  let steps = 0;
+  const add = (picked: T[], total: number, from: readonly Ranked[]) => {
+    if (picked.length > best.decks.length || (picked.length === best.decks.length && total > best.total)) best = { decks: picked, total };
+    if (picked.length === count) return;
+    for (let i = 0; i < from.length && steps < MAX_STEPS; i++) {
+      // The best first, so what is left can never add more than the next few.
+      const next = from.slice(i, i + count - picked.length);
+      const most = picked.length + next.length;
+      if (most < best.decks.length || (most === best.decks.length && total + next.reduce((n, d) => n + d.value, 0) <= best.total)) return;
+      steps++;
+      const { built, value } = from[i]!;
+      add([...picked, built], total + value, from.slice(i + 1).filter((d) => !sharedCards(d.built.deck.cards, built.deck.cards)));
+    }
+  };
+  add([], 0, known.map((built) => ({ built, value: value(built) })).sort((a, b) => b.value - a.value));
+  return best.decks;
+}

@@ -167,7 +167,7 @@ function build(live: LiveData | null, settings: Settings): App {
   const collection = buildCollection(player.cards);
   // Ranked opens every slot, and so does the stand-in; on Trophy Road it depends on the arena.
   const slots = openSlots(live && mode === "ladder" ? arenaNumber(player.arena.rawName) : undefined);
-  const search = createSearch(engine, { collection, excluded: settings.excluded, priorities: settings.priorities, slots });
+  const search = createSearch(engine, { ...settings, collection, slots });
   const ready = currentDeck({ player, slots, battles });
   const war = () => {
     const { search, opponents } = warApp(app);

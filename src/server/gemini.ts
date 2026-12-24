@@ -204,6 +204,11 @@ const PARAMETERS: Record<Action, { description: string; properties?: Json; requi
     description: "Remember how much a property of decks matters to the player, from now on and for every deck. Only when the player talks about what they find important or about priorities.",
     properties: Object.fromEntries(PRIORITY_KEYS.map((key) => [key, { type: "string", enum: PRIORITIES, description: WISH[key] }])),
   },
+  popular_decks_only: {
+    description: "From now on give only popular decks that many people play, or all decks again. Only when the player says so for every deck. A question about which decks are popular is answer_question.",
+    properties: { on: { type: "boolean", description: "true: only popular decks. false: all decks again, also those the app makes itself." } },
+    required: ["on"],
+  },
   answer_question: {
     description:
       "Any question that needs no new deck: why they lose or win, their battles, how to play or counter something, whether a card is good, the best or most popular decks in the game or in Ranked or Trophy Road, a greeting, or anything not about decks.",

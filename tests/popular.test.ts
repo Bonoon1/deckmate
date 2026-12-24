@@ -1,0 +1,192 @@
+import { describe, expect, it } from "vitest";
+import { askAi, type Post } from "../src/lib/ask.ts";
+import { readChoice } from "../src/chat/ai.ts";
+import type { Reply } from "../src/chat/respond.ts";
+import { createSearch, DECK_SIZE, metaDecksFrom, mostApart, seededRandom, sharedCards, WAR_DECKS, type BuiltDeck, type CardId, type Collection } from "../src/engine/index.ts";
+import { appFor } from "../src/lib/app.ts";
+import { findTeams } from "../src/lib/duo.ts";
+import type { LiveData } from "../src/lib/live.ts";
+import { sampleBattles, sampleEngineData, samplePlayer, sampleStats } from "../src/lib/sample.ts";
+import { DEFAULT_SETTINGS } from "../src/lib/settings.ts";
+import { EMPTY_CHAT } from "../src/lib/store.ts";
+import { engine, id, ids } from "./helpers.ts";
+
+const key = (cards: readonly CardId[]) => cards.toSorted((a, b) => a - b).join();
+const played = new Set(engine.metaDecks.map(({ meta }) => key(meta.cards)));
+const everything: Collection = new Map([...engine.catalog.values()].filter((c) => c.roles.length).map((c) => [c.id, { id: c.id, level: 14, forms: c.forms }]));
+const search = createSearch(engine, { collection: everything, popular: true });
+const arePopular = (decks: readonly BuiltDeck[]) => {
+  expect(decks.length).toBeGreaterThan(0);
+  for (const { deck } of decks) expect(played).toContain(key(deck.cards));
+};
+const hog = id("Hog Rider");
+
+describe("only popular decks", () => {
+  it("come out of every search", () => {
+    const { decks, notes } = search.recommend();
+    arePopular(decks);
+    expect(decks.length).toBeGreaterThan(3);
+    expect(decks.every((d) => d.name && !d.experimental)).toBe(true);
+    expect(notes).toEqual([]);
+
+    const around = search.buildAround({ locked: [hog] });
+    if ("failure" in around) throw new Error(around.failure);
+    arePopular([around]);
+    expect(around.deck.cards).toContain(hog);
+    const finished = search.finish([hog]);
+    if ("failure" in finished) throw new Error(finished.failure);
+    arePopular(finished.decks);
+    for (const d of finished.decks) expect(d.deck.cards).toContain(hog);
+    arePopular(search.counter([engine.field[0]!.deck]));
+    arePopular(search.starts());
+  });
+
+  it("change into another popular deck that is close", () => {
+    // One card of a popular deck is another one now, so that popular deck is one swap away.
+    let improved = 0;
+    for (const { meta } of engine.metaDecks) {
+      const other = [...everything.keys()].find((c) => !meta.cards.includes(c) && search.build(meta.cards.with(7, c)));
+      const base = other === undefined ? null : search.build(meta.cards.with(7, other));
+      if (!base) continue;
+      const better = search.improve(base);
+      if (better) {
+        improved++;
+        arePopular([better]);
+        expect(sharedCards(better.deck.cards, base.deck.cards)).toBeGreaterThanOrEqual(DECK_SIZE - 3);
+        expect(better.metrics.score).toBeGreaterThan(base.metrics.score);
+      }
+      const cheap = search.cheaper(base);
+      if (cheap) arePopular([cheap]);
+      const [gone] = meta.cards;
+      const without = search.without(base, [gone!]);
+      if (without) {
+        arePopular([without]);
+        expect(without.deck.cards).not.toContain(gone);
+      }
+    }
+    expect(improved).toBeGreaterThan(0);
+  });
+
+  it("leave out what the player never wants, and say when there is nothing", () => {
+    const picky = createSearch(engine, { collection: everything, popular: true, excluded: [hog] });
+    for (const { deck } of picky.recommend().decks) expect(deck.cards).not.toContain(hog);
+    // A card the player names is allowed again, just as without this choice.
+    expect(picky.buildAround({ locked: [hog] })).toHaveProperty("deck");
+    const strange = ids("Hog Rider, Golem, Lava Hound");
+    expect(search.finish(strange)).toEqual({ failure: "not-popular", cards: strange });
+    const few: Collection = new Map([...everything].slice(0, 12));
+    const poor = createSearch(engine, { collection: few, popular: true });
+    expect(poor.recommend().decks).toEqual([]);
+    expect(poor.recommend().notes.join(" ")).toContain("All decks");
+    expect(poor.war()).toEqual({ decks: [] });
+  });
+
+  it("share no card in a Clan War, and stay fewer when there are no more", () => {
+    const war = search.war();
+    if ("short" in war) throw new Error("short");
+    arePopular(war.decks);
+    expect(war.decks.length).toBeLessThanOrEqual(WAR_DECKS);
+    expect(new Set(war.decks.flatMap((d) => d.deck.cards)).size).toBe(war.decks.length * DECK_SIZE);
+  });
+
+  it("are picked as well as trying every set would", () => {
+    const random = seededRandom(5);
+    for (let round = 0; round < 40; round++) {
+      const decks = Array.from({ length: 9 }, () => {
+        const cards = new Set<number>();
+        while (cards.size < DECK_SIZE) cards.add(Math.floor(random() * 34));
+        return { deck: { cards: [...cards], forms: {} }, metrics: { score: random() * 40 - 10 } } as unknown as BuiltDeck;
+      });
+      const value = (d: BuiltDeck) => d.metrics.score;
+      const worth = (set: readonly BuiltDeck[]) => set.reduce((n, d) => n + value(d), 0);
+      let best: BuiltDeck[] = [];
+      for (let mask = 0; mask < 1 << decks.length; mask++) {
+        const set = decks.filter((_, i) => mask & (1 << i));
+        if (set.length > 3 || new Set(set.flatMap((d) => d.deck.cards)).size < set.length * DECK_SIZE) continue;
+        if (set.length > best.length || (set.length === best.length && worth(set) > worth(best))) best = set;
+      }
+      const found = mostApart(decks, 3, value);
+      expect(found).toHaveLength(best.length);
+      expect(worth(found)).toBeCloseTo(worth(best), 9);
+    }
+  });
+});
+
+it("counts a deck that is only popular at one height, and no games twice", () => {
+  const { modes } = sampleStats!;
+  const [listed] = modes.ranked.decks;
+  const local = { ...listed!, cards: listed!.cards.with(0, [...engine.catalog.keys()].find((c) => !listed!.cards.includes(c))!), games: 9, wins: 5 };
+  const place = { league: null, from: 5000, to: 6000, games: 900 };
+  const stats = { ...sampleStats!, modes: { ...modes, ladder: { ...modes.ladder, heights: [{ ...place, decks: [listed!, local] }, { ...place, from: 6000, to: 7000, decks: [local] }] } } };
+  const [before, after] = [sampleStats!, stats].map((s) => metaDecksFrom(s, engine.catalog));
+  expect(after!.slice(0, before!.length)).toEqual(before);
+  expect(after!.slice(before!.length)).toMatchObject([{ cards: local.cards, games: 18, wins: 10 }]);
+});
+
+const live: LiveData = { fetchedAt: "2026-12-23T21:00:00Z", player: samplePlayer, battles: sampleBattles, cards: [...sampleEngineData.cards], stats: sampleStats, model: null, training: null };
+const app = appFor(live, { ...DEFAULT_SETTINGS, popular: true });
+const known = (cards: readonly CardId[]) => app.engine.metaDecks.some(({ meta }) => key(meta.cards) === key(cards));
+const textOf = (r: Reply) => r.blocks.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n");
+const decksOf = (r: Reply) => r.blocks.flatMap((b) => (b.type === "deck" ? [b.deck] : []));
+
+it("counts for both decks of a 2v2 team", () => {
+  const found = findTeams(app, samplePlayer, null);
+  if (!found || "short" in found) throw new Error("no teams");
+  const lists = [...app.engine.metaDecks.map(({ meta }) => meta.cards), ...sampleStats!.duo!.decks.map((d) => d.cards)].map(key);
+  expect(found.teams.length).toBeGreaterThan(0);
+  for (const { deck } of found.teams.flatMap((t) => t.decks)) expect(lists).toContain(key(deck.cards));
+});
+
+describe("the chat", () => {
+  it.each([
+    ["only popular decks please", true],
+    ["From now on just give me popular decks", true],
+    ["popular decks only", true],
+    ["alleen populaire decks", true],
+    ["ik wil alleen maar populaire decks", true],
+    ["use all decks", false],
+    ["Use all decks again", false],
+    ["not only popular decks", false],
+    ["gebruik alle decks", false],
+    ["zoek weer in alle decks", false],
+    ["niet alleen populaire decks", false],
+  ])("understands: %s", (text, popular) => {
+    const reply = app.chat.respond(text);
+    expect(reply.intent).toBe("popular");
+    expect(reply.settings).toEqual({ popular });
+    expect(reply.context.lang).toBe(/alle/.test(text) && !/all /.test(text) ? "nl" : "en");
+  });
+  it.each(["give me a popular deck", "wat zijn populaire decks", "what are the best decks for me", "geef me goede decks", "why are popular decks good"])("does not take this for a choice: %s", (text) => {
+    expect(app.chat.respond(text).settings).toBeUndefined();
+  });
+
+  it("gives popular decks, and tells how to change that when it finds none", () => {
+    const built = app.chat.respond("build a deck with Hog Rider");
+    expect(decksOf(built)).toHaveLength(1);
+    expect(known(decksOf(built)[0]!.cards)).toBe(true);
+    expect(textOf(built)).toContain("This popular deck fits best");
+    const none = app.chat.respond("bouw een deck met Golem en Hog Rider");
+    expect(decksOf(none)).toEqual([]);
+    expect(textOf(none)).toMatch(/geen populair deck met .*gebruik alle decks/s);
+    for (const text of ["best decks for me", "clan war decks"]) for (const { cards } of decksOf(app.chat.respond(text))) expect(known(cards)).toBe(true);
+  });
+
+  it("does not ask Gemini for decks that nobody plays", async () => {
+    const steps: string[] = [];
+    const post: Post = async (_path, body) => {
+      const { step } = body as { step: string };
+      steps.push(step);
+      return step === "choose" ? { data: { choice: { name: "build_deck", arguments: { language: "en", cards: ["Hog Rider"] } } } } : { error: "unexpected" };
+    };
+    const { reply, note } = await askAi(app, "build a Hog deck", EMPTY_CHAT, post);
+    expect(steps).toEqual(["choose"]);
+    expect(note).toBe("");
+    expect(known(decksOf(reply)[0]!.cards)).toBe(true);
+  });
+
+  it("lets Gemini change the choice, but only when it says which", () => {
+    const { read } = app.chat;
+    for (const on of [true, false]) expect(readChoice({ name: "popular_decks_only", arguments: { language: "nl", on } }, read)?.parsed).toMatchObject({ intent: "popular", popular: on });
+    expect(readChoice({ name: "popular_decks_only", arguments: { language: "nl" } }, read)).toBeNull();
+  });
+});

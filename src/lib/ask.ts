@@ -165,6 +165,8 @@ export async function askAi(app: App, message: string, chat: Chat, post: Post, {
   const base = baseFor(app, reply, before);
   // A ready-made sentence, such as "you do not own this card", needs no ideas.
   if (!base) return { reply, note: "" };
+  // A change the AI thinks of gives a deck that hardly anyone plays. Only a swap the player asks about is still worked out.
+  if (app.settings.popular && !found.replace.length) return { reply, note: "" };
 
   onStep("Thinking of changes, this can take half a minute…");
   const { locked, excluded } = reply.context;

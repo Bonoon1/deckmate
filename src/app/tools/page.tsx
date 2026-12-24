@@ -6,6 +6,7 @@ import { CardPicker } from "@/components/CardPicker";
 import { CardGrid, CardTile } from "@/components/CardTile";
 import { Choice } from "@/components/Choice";
 import { DeckCard, predictionSource } from "@/components/DeckCard";
+import { DeckKind } from "@/components/DeckKind";
 import { LinkForm, Rows } from "@/components/DeckSource";
 import { HeightPicker } from "@/components/HeightPicker";
 import { NeedPlayer, Page } from "@/components/Shell";
@@ -34,6 +35,7 @@ const FAILURES: Record<BuildFailure, (cards: string) => string> = {
   "locked-excluded": (cards) => `You excluded ${cards}.`,
   "no-valid-deck": () =>
     "No valid deck is possible with these cards. A deck needs a win condition, a damage spell, 2 cards that hit air, and special cards that fit your slots.",
+  "not-popular": (cards) => `You can make no popular deck with ${cards}. Choose All decks to let the app finish it.`,
 };
 
 function Finish({ cards }: { cards: readonly CardId[] }) {
@@ -42,27 +44,32 @@ function Finish({ cards }: { cards: readonly CardId[] }) {
   const [asked, setAsked] = useState("");
   const result = useJob<"finish">(app, asked === key ? { type: "finish", cards } : null);
   const left = DECK_SIZE - cards.length;
-  if (asked !== key)
-    return (
-      <button className="button primary wide" type="button" onClick={() => setAsked(key)}>
-        {left === 1 ? "Find the best last card" : `Find the best ${left} cards`}
-      </button>
-    );
-  if (!result) return <Working text="Trying cards from your collection…" />;
-  if ("failure" in result) return <p className="banner">{FAILURES[result.failure](names(app, result.cards))}</p>;
   return (
-    <section className="results">
-      <h2>Ways to finish it</h2>
-      {result.decks.map((d) => (
-        <DeckCard
-          key={d.deck.cards.join()}
-          deck={d.deck}
-          title={d.name ?? deckName(app.engine, d.deck)}
-          experimental={d.experimental}
-          facts={`Added: ${names(app, d.deck.cards.filter((id) => !cards.includes(id)))}`}
-        />
-      ))}
-    </section>
+    <>
+      <DeckKind />
+      {asked !== key ? (
+        <button className="button primary wide" type="button" onClick={() => setAsked(key)}>
+          {left === 1 ? "Find the best last card" : `Find the best ${left} cards`}
+        </button>
+      ) : !result ? (
+        <Working text="Trying cards from your collection…" />
+      ) : "failure" in result ? (
+        <p className="banner">{FAILURES[result.failure](names(app, result.cards))}</p>
+      ) : (
+        <section className="results">
+          <h2>Ways to finish it</h2>
+          {result.decks.map((d) => (
+            <DeckCard
+              key={d.deck.cards.join()}
+              deck={d.deck}
+              title={d.name ?? deckName(app.engine, d.deck)}
+              experimental={d.experimental}
+              facts={`Added: ${names(app, d.deck.cards.filter((id) => !cards.includes(id)))}`}
+            />
+          ))}
+        </section>
+      )}
+    </>
   );
 }
 
@@ -316,35 +323,44 @@ function Counters({ rivals }: { rivals: readonly Deck[] }) {
   const key = JSON.stringify(rivals);
   const [asked, setAsked] = useState("");
   const result = useJob<"counter">(app, asked === key ? { type: "counter", rivals } : null);
-  if (asked !== key)
-    return (
-      <button className="button primary wide" type="button" onClick={() => setAsked(key)}>
-        {rivals.length === 1 ? "Find decks that beat this one" : "Find decks that beat these"}
-      </button>
-    );
-  if (!result) return <Working text="Looking for counters in your collection…" />;
+  const { popular } = app.settings;
   return (
-    <section className="results">
-      <h2>Counter decks</h2>
-      <p className="note">
-        Made from your cards for {rivals.length === 1 ? "this one deck" : `these ${rivals.length} decks together`}. The app
-        looked for the highest prediction, so expect less in real games. The figures on each deck are its normal ones, against
-        everything around you.
-      </p>
-      {result.length ? (
-        result.map((d) => (
-          <DeckCard
-            key={d.deck.cards.join()}
-            deck={d.deck}
-            title={d.name ?? deckName(app.engine, d.deck)}
-            experimental={d.experimental}
-            facts={`Predicted ${d.mean.toFixed(1)}% against ${rivals.length === 1 ? "this deck" : `these decks (${d.each.map((p) => `${p.toFixed(1)}%`).join(", ")})`}`}
-          />
-        ))
+    <>
+      <DeckKind />
+      {asked !== key ? (
+        <button className="button primary wide" type="button" onClick={() => setAsked(key)}>
+          {rivals.length === 1 ? "Find decks that beat this one" : "Find decks that beat these"}
+        </button>
+      ) : !result ? (
+        <Working text="Looking for counters in your collection…" />
       ) : (
-        <p className="banner">Your collection has no deck that is good enough for this. Cards that are too low in level or excluded were left out.</p>
+        <section className="results">
+          <h2>Counter decks</h2>
+          <p className="note">
+            {popular ? "Popular decks you can make" : "Made from your cards"} for {rivals.length === 1 ? "this one deck" : `these ${rivals.length} decks together`}. The
+            app looked for the highest prediction, so expect less in real games. The figures on each deck are its normal ones,
+            against everything around you.
+          </p>
+          {result.length ? (
+            result.map((d) => (
+              <DeckCard
+                key={d.deck.cards.join()}
+                deck={d.deck}
+                title={d.name ?? deckName(app.engine, d.deck)}
+                experimental={d.experimental}
+                facts={`Predicted ${d.mean.toFixed(1)}% against ${rivals.length === 1 ? "this deck" : `these decks (${d.each.map((p) => `${p.toFixed(1)}%`).join(", ")})`}`}
+              />
+            ))
+          ) : (
+            <p className="banner">
+              {popular
+                ? "You can make no popular deck that is good enough for this. Choose All decks to let the app make one."
+                : "Your collection has no deck that is good enough for this. Cards that are too low in level or excluded were left out."}
+            </p>
+          )}
+        </section>
       )}
-    </section>
+    </>
   );
 }
 
@@ -420,6 +436,11 @@ function PreferencesTab() {
       <section>
         <h2>What you play</h2>
         <HeightPicker />
+      </section>
+      <section>
+        <h2>Which decks you get</h2>
+        <p className="note">This counts for every deck the app gives you, also in the chat. Swaps you try yourself stay as they are.</p>
+        <DeckKind />
       </section>
       <section>
         <h2>Cards you never want</h2>

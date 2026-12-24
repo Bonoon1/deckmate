@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { Settings } from "@/lib/settings";
 import { changeTools, useApp } from "@/lib/store";
+import { DeckKind } from "./DeckKind";
 
 function chosen({ excluded, priorities }: Settings): string {
   const wishes = Object.values(priorities).filter((p) => p !== "none").length;
@@ -13,12 +14,15 @@ function chosen({ excluded, priorities }: Settings): string {
   return parts.length ? `Preferences: ${parts.join(", ")}` : "Exclude cards or set priorities";
 }
 
-/** Says what is set, and leads to where that can be changed. */
+/** Everything that decides which decks come out: what kind, and the preferences with a way to change them. */
 export function PreferencesLink() {
   const { settings } = useApp();
   return (
-    <Link className="button" href="/tools" onClick={() => changeTools({ tab: "preferences" })}>
-      {chosen(settings)}
-    </Link>
+    <>
+      <DeckKind />
+      <Link className="button" href="/tools" onClick={() => changeTools({ tab: "preferences" })}>
+        {chosen(settings)}
+      </Link>
+    </>
   );
 }

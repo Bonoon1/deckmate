@@ -4,6 +4,7 @@ import { deckLine, sourceNote } from "../src/chat/data.ts";
 import { createEngine, createSearch, logit, OWN_TRUST, type Collection, type Deck, type ModelFile } from "../src/engine/index.ts";
 import { appFor, levelsNote, usualLevel } from "../src/lib/app.ts";
 import { readStats, type LiveData } from "../src/lib/live.ts";
+import { DEFAULT_SETTINGS } from "../src/lib/settings.ts";
 import { sampleBattles, sampleEngineData, samplePlayer, sampleStats } from "../src/lib/sample.ts";
 import { collection, engine, id, ids } from "./helpers.ts";
 import { free, HOG, known } from "./tools.ts";
@@ -104,7 +105,7 @@ describe("what the levels are compared with", () => {
       stats, model: { ...trained, sample: false, levelWeight: 0.4, evaluation }, training: null,
     };
   };
-  const app = (mode: "ranked" | "ladder", level?: number) => appFor(live(level), { mode, excluded: [], priorities: {} });
+  const app = (mode: "ranked" | "ladder", level?: number) => appFor(live(level), { ...DEFAULT_SETTINGS, mode });
   it("is the league in Ranked, and the player's own usual level on Trophy Road", () => {
     const [ranked, ladder] = [app("ranked", 13.7), app("ladder", 13.7)];
     expect(ranked.engine.normalLevel).toBe(13.7);

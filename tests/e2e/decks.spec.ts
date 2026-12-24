@@ -214,6 +214,50 @@ for (const width of [375, 430])
     expect(errors).toEqual([]);
   });
 
+test("only popular decks, wherever the app makes decks", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const errors = await open(page, { model: model(0.485) });
+  const kind = (name: string) => page.getByRole("group", { name: "Which decks" }).getByRole("button", { name });
+  const ownDecks = page.locator(".deck").filter({ hasText: "Experimental" });
+  await page.getByRole("link", { name: "Decks", exact: true }).click();
+  await expect(ownDecks.first()).toBeVisible();
+  await kind("Popular only").click();
+  await expect(page.getByText("The popular decks that fit your cards best")).toBeVisible();
+  await expect(page.locator(".deck").first()).toBeVisible();
+  await expect(ownDecks).toHaveCount(0);
+  await check(page);
+  await accessible(page, "only popular decks");
+  await shot(page, "decks-popular");
+
+  await tab(page, "Clan War").click();
+  await expect(kind("Popular only")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".deck").first()).toBeVisible();
+  await expect(ownDecks).toHaveCount(0);
+  const cards = await page.locator(".deck .tile-name").allTextContents();
+  expect(new Set(cards).size).toBe(cards.length);
+  // The sample has too few popular decks for a war, so the app has to say so.
+  await expect(page.getByText("You can make only 3 popular decks without a shared card, and a Clan War needs 4.")).toBeVisible();
+  await check(page);
+  await shot(page, "war-popular");
+
+  // It is the same choice everywhere, and it stays after a reload.
+  await page.reload();
+  await page.getByRole("link", { name: "Tools" }).click();
+  await page.getByRole("button", { name: "Preferences" }).click();
+  await expect(kind("Popular only")).toHaveAttribute("aria-pressed", "true");
+  await check(page);
+  await accessible(page, "only popular decks");
+  await page.getByRole("link", { name: "Chat" }).click();
+  await expect(await ask(page, "build a deck with Hog Rider")).toContainText("This popular deck fits best");
+  await expect(await ask(page, "use all decks")).toContainText("I use all decks again");
+  await expect(await ask(page, "build a deck with Hog Rider")).toContainText("Here is your idea worked out");
+  await page.getByRole("link", { name: "Decks", exact: true }).click();
+  await tab(page, "For you").click();
+  await expect(kind("All decks")).toHaveAttribute("aria-pressed", "true");
+  await expect(ownDecks.first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("a saved idea is worked out again after a new model", async ({ page }) => {
   const world: World = { model: model(null) };
   const errors = await open(page, world);

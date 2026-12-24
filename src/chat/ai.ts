@@ -25,6 +25,7 @@ export const ACTIONS = {
   exclude_cards: "exclude",
   allow_cards: "allow",
   set_priority: "priority",
+  popular_decks_only: "popular",
   answer_question: "question",
 } as const satisfies Record<string, Intent>;
 export type Action = keyof typeof ACTIONS;
@@ -78,6 +79,7 @@ export function readChoice({ name, arguments: args }: Choice, read: Read): ReadC
     }),
   );
   if (intent === "priority" && !Object.keys(priorities).length) return null;
+  if (intent === "popular" && typeof args.on !== "boolean") return null;
   return {
     deck: DECKS.find((d) => d === args.deck) ?? "chat",
     keep: cardsIn(args.keep, read).cards,
@@ -90,6 +92,7 @@ export function readChoice({ name, arguments: args }: Choice, read: Read): ReadC
       excluded: removing ? cards.cards : without.cards,
       ...(isTool(intent) ? {} : { style }),
       ...(intent === "priority" ? { priorities } : {}),
+      ...(intent === "popular" ? { popular: args.on === true } : {}),
     },
   };
 }

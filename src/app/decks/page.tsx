@@ -9,7 +9,7 @@ import { DuoTeams } from "@/components/DuoTeams";
 import { HeightPicker } from "@/components/HeightPicker";
 import { PreferencesLink } from "@/components/PreferencesLink";
 import { NeedPlayer, Page } from "@/components/Shell";
-import { CLEAR_GAIN, MAX_GAME_LEVEL, placeName, type Suggestion } from "@/engine";
+import { CLEAR_GAIN, MAX_GAME_LEVEL, placeName, WAR_DECKS, type Suggestion } from "@/engine";
 import { deckName, myDecks, opponentsNote, warApp } from "@/lib/app";
 import { whole } from "@/lib/format";
 import { update, useApp, useAppState, type DeckTab } from "@/lib/store";
@@ -31,7 +31,8 @@ function Decks({ decks, war }: { decks: readonly Suggestion[]; war?: boolean }) 
 }
 
 function ForYou() {
-  const result = useJob<"recommend">(useApp(), { type: "recommend" });
+  const app = useApp();
+  const result = useJob<"recommend">(app, { type: "recommend" });
   return (
     <>
       <HeightPicker />
@@ -40,7 +41,11 @@ function ForYou() {
         <Working text="Comparing decks from your cards…" />
       ) : (
         <>
-          <p>Known decks come first. Decks marked Experimental were put together by the app, so their figures are less sure.</p>
+          <p>
+            {app.settings.popular
+              ? "The popular decks that fit your cards best, and that really differ from each other."
+              : "Known decks come first. Decks marked Experimental were put together by the app, so their figures are less sure."}
+          </p>
           <Decks decks={result.decks} />
           {result.notes.map((n) => (
             <p key={n} className="banner">
@@ -53,10 +58,14 @@ function ForYou() {
   );
 }
 
+const fewPopular = (found: number) =>
+  `You can make ${found ? `only ${found} popular ${found === 1 ? "deck" : "decks"} without a shared card` : "no popular deck"}, and a Clan War needs ${WAR_DECKS}. Choose All decks to let the app make all of them.`;
+
 function War() {
   const app = useApp();
   const result = useJob<"war">(app, { type: "war" });
   const war = warApp(app);
+  const { popular } = app.settings;
   return (
     <>
       <div className="height">
@@ -70,7 +79,7 @@ function War() {
       </div>
       <PreferencesLink />
       {!result ? (
-        <Working text="Building four decks from your cards…" />
+        <Working text={popular ? "Looking for four popular decks…" : "Building four decks from your cards…"} />
       ) : "short" in result ? (
         <div className="banner">
           <p>{t.warShort}</p>
@@ -83,9 +92,10 @@ function War() {
         </div>
       ) : (
         <>
+          {result.decks.length < WAR_DECKS && <p className="banner">{fewPopular(result.decks.length)}</p>}
           <p>
-            Four decks without a shared card, chosen to be as strong as possible together. A Clan War uses your own card
-            levels, so cards that are far behind are only used when there is nothing better.
+            {popular ? "Popular decks" : "Four decks"} without a shared card, chosen to be as strong as possible together. A Clan
+            War uses your own card levels, so cards that are far behind are only used when there is nothing better.
           </p>
           <p className="note">
             No Clan War battles are collected, so the figures are against Trophy Road decks. In a Clan War everyone needs four

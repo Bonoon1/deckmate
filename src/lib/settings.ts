@@ -13,15 +13,17 @@ export interface Settings {
   mode: GameMode | null;
   excluded: CardId[];
   priorities: Priorities;
+  /** Only decks that many people play, and none the app would put together itself. */
+  popular: boolean;
 }
-export const DEFAULT_SETTINGS: Settings = { mode: null, excluded: [], priorities: {} };
+export const DEFAULT_SETTINGS: Settings = { mode: null, excluded: [], priorities: {}, popular: false };
 
-export const isDefault = (s: Settings) => s.mode === null && !s.excluded.length && !Object.values(s.priorities).some((p) => p !== "none");
+export const isDefault = (s: Settings) => s.mode === null && !s.popular && !s.excluded.length && !Object.values(s.priorities).some((p) => p !== "none");
 
 /** Keeps what is usable, so a damaged file can never break the app. */
 export function readSettings(x: unknown): Settings {
   if (typeof x !== "object" || x === null) return DEFAULT_SETTINGS;
-  const { mode, excluded, priorities } = x as Record<string, unknown>;
+  const { mode, excluded, priorities, popular } = x as Record<string, unknown>;
   const chosen = (typeof priorities === "object" && priorities !== null ? priorities : {}) as Record<string, unknown>;
   return {
     mode: GAME_MODES.find((m) => m === mode) ?? null,
@@ -32,5 +34,6 @@ export function readSettings(x: unknown): Settings {
         return value && value !== "none" ? [[key, value]] : [];
       }),
     ),
+    popular: popular === true,
   };
 }
