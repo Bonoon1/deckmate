@@ -13,26 +13,59 @@ import { changeSettings, EMPTY_CHAT, freshApp, getState, post, saveChat, saveIde
 const STARTERS = ["Best decks for me", "Build something around Hog and Tesla", "I like to play defensive", "Clan War decks", "Which card should I upgrade first?"];
 const FOLLOW_UPS = ["Cheaper", "Better", "What is weak about it?", "Which swaps are there?", "Show the matchups", "What beats this deck?", "Why these cards?"];
 
-/** Keeps the chat inside the part of the screen the keyboard leaves free. */
+/** Longer than the keyboard takes to slide away. */
+const KEYBOARD_GONE = 500;
+/**
+ * Keeps the chat inside the part of the screen the keyboard leaves free. Safari on
+ * iOS 26 keeps giving the old size after the keyboard closed, until someone swipes
+ * (https://developer.apple.com/forums/thread/800125, checked 2026-12-24). So its
+ * figures only count while a text field has the focus: without one there is no keyboard.
+ */
 function useVisibleHeight() {
   useEffect(() => {
     const view = window.visualViewport;
     if (!view) return;
     const root = document.documentElement;
+    let later: ReturnType<typeof setTimeout>;
+    const typing = () => !!document.activeElement?.matches("input, textarea");
     const fit = () => {
       root.style.setProperty("--visible-height", `${view.height}px`);
       root.style.setProperty("--visible-top", `${view.offsetTop}px`);
-      root.toggleAttribute("data-keyboard", root.clientHeight - view.height > 120);
+      root.toggleAttribute("data-keyboard", typing() && root.clientHeight - view.height > 120);
+    };
+    // Safari can also leave the page itself moved up. The chat fills the screen, so its place is always the top.
+    const close = () => {
+      if (typing()) return;
+      fit();
+      scrollTo({ top: 0 });
+    };
+    const left = () => {
+      clearTimeout(later);
+      // While this event runs, the focus has not reached the next field yet.
+      later = setTimeout(() => {
+        close();
+        later = setTimeout(close, KEYBOARD_GONE);
+      });
     };
     fit();
     view.addEventListener("resize", fit);
     view.addEventListener("scroll", fit);
+    document.addEventListener("focusin", fit);
+    document.addEventListener("focusout", left);
     return () => {
+      clearTimeout(later);
       view.removeEventListener("resize", fit);
       view.removeEventListener("scroll", fit);
+      document.removeEventListener("focusin", fit);
+      document.removeEventListener("focusout", left);
       root.removeAttribute("data-keyboard");
     };
   }, []);
+}
+
+/** On a phone the answer needs the space of the keyboard. With a real keyboard, typing just goes on. */
+function closeKeyboard() {
+  if (matchMedia("(pointer: coarse)").matches && document.activeElement instanceof HTMLElement) document.activeElement.blur();
 }
 
 /** Whether the AI answers on this device. null until the server has said so; `ask` waits for that. */
@@ -78,6 +111,9 @@ function SaveIdea({ prompt, blocks }: { prompt: string; blocks: Block[] }) {
   );
 }
 
+/** Space above the newest question, in pixels. */
+const ABOVE_NEWEST = 10;
+
 function promptBefore(messages: Message[], index: number): string | null {
   const before = messages[index - 1];
   return before?.from === "me" ? before.text : null;
@@ -98,7 +134,9 @@ function Conversation({ state }: { state: AppState }) {
   // Start reading at the newest question, or at the deck that was just added.
   const anchor = messages[total - 2]?.from === "me" ? total - 2 : total - 1;
   useEffect(() => {
-    if (total) start.current?.scrollIntoView({ block: "start" });
+    const [item, list] = [start.current, start.current?.parentElement];
+    // Only the list may move: scrollIntoView would move the page as well while the keyboard is open.
+    if (item && list) list.scrollTop += item.getBoundingClientRect().top - list.getBoundingClientRect().top - ABOVE_NEWEST;
   }, [total]);
 
   const send = async (message: string) => {
@@ -209,6 +247,7 @@ function Conversation({ state }: { state: AppState }) {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            closeKeyboard();
             void send(text);
           }}
         >

@@ -301,21 +301,20 @@ button.tile:active, a.tile:active { transform: translateY(1px); }
 /* Chat fills what the keyboard leaves free */
 .chat {
   position: fixed; z-index: 2;
-  top: var(--visible-top, 0px); left: 0; right: 0;
-  height: var(--visible-height, 100dvh);
+  inset: 0;
   max-width: 480px; margin: 0 auto;
   padding: calc(var(--safe-top) + 45px) 0 calc(var(--nav) + var(--safe-bottom));
   display: flex; flex-direction: column;
   background: var(--bg);
 }
-[data-keyboard] .chat { padding-top: 0; padding-bottom: 0; z-index: 5; }
+[data-keyboard] .chat { inset: var(--visible-top, 0px) 0 auto; height: var(--visible-height, 100dvh); padding-top: 0; padding-bottom: 0; z-index: 5; }
 [data-keyboard] .nav { display: none; }
 .chat-bar { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 10px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
 .chat-bar h1 { font-size: 24px; }
 .chat-bar p { grid-row: 2; color: var(--muted); font-size: 14.5px; }
 .chat-tools { grid-area: 1 / 2 / 3 / 3; display: flex; gap: 6px; }
 .messages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 12px; }
-.messages li { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); margin-bottom: 14px; scroll-margin-top: 10px; }
+.messages li { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); margin-bottom: 14px; }
 .messages .deck li { margin: 0; }
 .messages .tiles li { gap: 0; }
 .messages .button.small { justify-self: start; }

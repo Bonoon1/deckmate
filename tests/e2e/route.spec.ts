@@ -160,6 +160,41 @@ test("dark mode and a small visible area", async ({ page }) => {
   await shot(page, "small-chat", false);
 });
 
+test("the chat fills the screen again after sending, also when Safari does not say that the keyboard closed", async ({ page }) => {
+  // Safari on iOS 26 keeps the size from while the keyboard was open.
+  await page.addInitScript((size) => {
+    const view = Object.assign(new EventTarget(), { ...size, offsetTop: 0, offsetLeft: 0, scale: 1 });
+    Object.defineProperty(window, "visualViewport", { value: view });
+    const openKeyboard = () => {
+      Object.assign(view, { height: 300, offsetTop: 260 });
+      view.dispatchEvent(new Event("resize"));
+    };
+    Object.assign(window, { openKeyboard });
+  }, page.viewportSize()!);
+  await openPlayer(page);
+  await page.getByRole("link", { name: "Chat", exact: true }).click();
+  const chat = page.locator(".chat");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  const full = await chat.boundingBox();
+  expect(full).toMatchObject({ y: 0, height: page.viewportSize()!.height });
+
+  const message = page.getByLabel("Message");
+  await message.fill("Build something around Hog and Tesla");
+  await page.evaluate("openKeyboard()");
+  await expect(nav).toBeHidden();
+  expect(await chat.boundingBox()).toMatchObject({ y: 260, height: 300 });
+
+  await message.press("Enter");
+  await expect(nav).toBeVisible();
+  await expect(message).not.toBeFocused();
+  expect(await chat.boundingBox()).toEqual(full);
+  await expect(page.locator(".messages .deck").first()).toBeVisible();
+  // The question that was just asked is at the top, and only the list has moved.
+  const gap = async () => (await page.locator(".from-me").last().boundingBox())!.y - (await page.locator(".messages").boundingBox())!.y;
+  await expect.poll(gap).toBeLessThan(20);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
 test("the app can be installed", async ({ page, request }) => {
   const manifest = await (await request.get("/manifest.webmanifest")).json();
   expect(manifest.display).toBe("standalone");
