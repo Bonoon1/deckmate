@@ -59,7 +59,9 @@ After two of the four runs the same workflow trains a model (`scripts/train/trai
 - that decks full of unusual card pairs do worse
 - what a level is worth, per card, when newer battles confirm it
 
-It gives a chance for deck A against deck B; both chances always add up to 100%. Where unseen battles show that the model is too sure of itself in a mode, its predictions there are toned down. Win rates on a deck are at equal levels. Only the upgrade advice and the battle log count levels.
+It gives a chance for deck A against deck B; both chances always add up to 100%. Where unseen battles show that the model is too sure of itself in a mode, its predictions there are toned down. The two highest Ranked leagues get their own figures for that, one for how strong a deck is in general and one for matchups, when unseen battles clearly show that they need them.
+
+A win rate on a deck counts your own card levels. In Ranked they are compared with the average level in your league. On Trophy Road the game matches people by trophies, so there they are compared with the decks you usually play. A tap on the win rate shows what it would be at equal levels. A deck that is not one of the popular ones keeps only 75% of its lead over 50%, because a search for the highest prediction finds decks that look better than they are.
 
 The model learns from 1v1 only. For 2v2 the app averages its predictions over the four pairs of decks. After every run the trainer checks how often that is right in 2v2, and whether some cards do better or worse there. That correction only goes live once newer 2v2 battles confirm it.
 
@@ -71,7 +73,7 @@ A model only goes live (`model.json` in the release) from 20,000 battles, and on
 - See popular decks, and how often each card is played and wins over 1, 7 and 30 days
 - See for each Ranked and Trophy Road battle what was predicted and what happened
 - See how good the predictions are on battles the model never saw
-- Get up to 5 decks, each with 8 figures that explain themselves when tapped
+- Get up to 5 decks, each with 8 figures that explain themselves when tapped, and a win rate that counts the card levels you have now
 - Every deck is scored against what is played at your own height: your trophies, or your league and rating in Ranked. Where too little was collected, the app uses the nearest heights and says so
 - Tools for one deck: load it from a link, let the app finish it from 1 to 7 cards, see the best swap for each card, and compare it with up to 6 other decks or find counters to them
 - Leave out cards you never want, and set priorities for elixir, cycle, consistency, confidence, balance and F2P
