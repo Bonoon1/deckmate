@@ -60,7 +60,7 @@ for (const width of [375, 430])
     await expect(page.locator(".deck")).toHaveCount(5);
     expect(Date.now() - start).toBeLessThan(3000);
     // A card without a known role may never turn up in a suggested deck.
-    await expect(page.getByRole("listitem", { name: /Brand New Card/ })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /Brand New Card/ })).toHaveCount(0);
     await page.locator(".deck").first().getByRole("button", { name: "Win rate" }).click();
     await expect(page.locator(".explain").first()).toContainText("early estimate");
     await page.locator(".deck").first().getByRole("button", { name: "Data" }).click();
@@ -190,7 +190,7 @@ test("a card that is far too low in level gets a warning, and is not suggested",
   await page.locator(".deck").first().screenshot({ path: "screenshots/live-low-level.png" });
   await page.getByRole("link", { name: "Decks", exact: true }).click();
   await expect(page.locator(".deck").first()).toBeVisible();
-  await expect(page.locator(".deck").getByRole("listitem", { name: /^Fireball/ })).toHaveCount(0);
+  await expect(page.locator(".deck").getByRole("link", { name: /^Fireball/ })).toHaveCount(0);
 });
 
 test("without a player every screen leads to the tag, also after the old sample player", async ({ page }) => {
@@ -247,7 +247,7 @@ test("a missing Evolution picture shows the normal picture, still marked Evo", a
   await expect(tile.locator("img")).toHaveAttribute("src", /\/\d+\.png$/);
   await expect(page.locator(".deck .tile .flag")).toHaveCount(0);
   // Owned, but outside the special slots, so not in play.
-  await expect(page.locator(".deck").getByRole("listitem", { name: /^Cannon/ })).toHaveAccessibleName("Cannon, 3 elixir, level 15");
+  await expect(page.locator(".deck").getByRole("link", { name: /^Cannon/ })).toHaveAccessibleName("Cannon, 3 elixir, level 15");
 });
 
 test("live data stays closed without the PIN", async ({ request }) => {

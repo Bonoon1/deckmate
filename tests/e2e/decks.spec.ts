@@ -187,7 +187,7 @@ for (const width of [375, 430])
     expect(new Set(await last(page).locator(".tile-name").allTextContents()).size).toBe(32);
     await expect(await ask(page, "welke kaart moet ik eerst upgraden?")).toContainText(/level \d+ naar \d+: \+\d/);
     await expect(await ask(page, "hoe doet mijn deck het tegen Hog?")).toContainText(/Hog Rider/);
-    await expect((await ask(page, "maak een deck af met Hog Rider en Musketeer")).getByRole("listitem", { name: /^Hog Rider/ }).first()).toBeVisible();
+    await expect((await ask(page, "maak een deck af met Hog Rider en Musketeer")).getByRole("link", { name: /^Hog Rider/ }).first()).toBeVisible();
     await shot(page, `${width}-chat-tools-3`, false);
     await check(page);
 
@@ -197,7 +197,7 @@ for (const width of [375, 430])
     await page.getByRole("link", { name: "Decks", exact: true }).click();
     await expect(page.getByText("Preferences: 1 card excluded, 1 priority set")).toBeVisible();
     await expect(page.locator(".deck").first()).toBeVisible();
-    await expect(page.locator(".deck").getByRole("listitem", { name: /^Hog Rider/ })).toHaveCount(0);
+    await expect(page.locator(".deck").getByRole("link", { name: /^Hog Rider/ })).toHaveCount(0);
     await page.getByRole("link", { name: "Chat" }).click();
     await expect(await ask(page, "Hog Rider mag weer")).toContainText("weer gebruiken");
     await page.getByRole("link", { name: "Tools" }).click();

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { cardPath, CardLink } from "@/components/CardLink";
+import { cardPath, CardLink, CardMode } from "@/components/CardLink";
 import { CardPicker } from "@/components/CardPicker";
 import { Choice } from "@/components/Choice";
 import { DeckCard } from "@/components/DeckCard";
@@ -88,7 +88,7 @@ function Mode({ stats, mode }: { stats: ModeStats; mode: GameMode }) {
         <h2>Popular decks</h2>
         <p className="note">
           From {whole(stats.battles)} battles, {stats.from && <When date={new Date(stats.from)} />} to{" "}
-          {stats.to && <When date={new Date(stats.to)} />}.
+          {stats.to && <When date={new Date(stats.to)} />}. Tap a card to see what goes with it and what beats it.
         </p>
         {decks.length ? (
           <ul className="deck-list">
@@ -139,7 +139,9 @@ function Collected() {
         members at every height. They cover all heights together.
       </p>
       <Choice label="Game mode" value={mode} options={MODES} onChange={setMode} />
-      <Mode key={mode} stats={stats.modes[mode]} mode={mode} />
+      <CardMode value={mode}>
+        <Mode key={mode} stats={stats.modes[mode]} mode={mode} />
+      </CardMode>
       <p className="note">
         Updated <When date={new Date(stats.updatedAt)} />.
       </p>

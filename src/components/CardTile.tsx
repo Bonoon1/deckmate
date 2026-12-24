@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { use, useState } from "react";
 import type { Card, CardId, Form } from "@/engine";
 import { useApp } from "@/lib/store";
+import { CardMode, cardPath } from "./CardLink";
 
 const FORM_LABEL = { evolution: "Evo", hero: "Hero", champion: "Champ" };
 
@@ -19,6 +21,7 @@ export function CardTile({
   unlocked = [],
   verb,
   onTap,
+  still = false,
 }: {
   id: CardId;
   /** The form this card is played in. */
@@ -29,8 +32,11 @@ export function CardTile({
   /** Makes the tile a button; the verb says what it does, such as "Add". */
   verb?: string;
   onTap?: () => void;
+  /** Without `onTap` a tile opens the page of its card, except on that page itself. */
+  still?: boolean;
 }) {
-  const { engine } = useApp();
+  const { engine, mode } = useApp();
+  const shown = use(CardMode) ?? mode;
   const [broken, setBroken] = useState<readonly string[]>([]);
   const card = engine.catalog.get(id);
   const special = form ? [form] : unlocked;
@@ -97,9 +103,16 @@ export function CardTile({
         {content}
       </button>
     </li>
-  ) : (
+  ) : still || !card ? (
     <li className={look} aria-label={label}>
       {content}
+    </li>
+  ) : (
+    <li className="tile-cell">
+      {/* A screen can hold a hundred tiles, so their pages are only fetched after a tap. */}
+      <Link className={look} href={cardPath(id, shown)} prefetch={false} aria-label={label}>
+        {content}
+      </Link>
     </li>
   );
 }

@@ -51,7 +51,7 @@ for (const width of [375, 430])
     expect(Math.min(...(await points(strong)))).toBeGreaterThan(0);
     // Newer Ranked battles did not confirm what pairs add, so there it stays out.
     await expect(page.getByText("newer Ranked battles did not confirm it")).toBeVisible();
-    await expect(page.locator(".deck").first().getByRole("listitem", { name: /^Hog Rider/ })).toBeVisible();
+    await expect(page.locator(".deck").first().getByRole("link", { name: /^Hog Rider/ })).toBeVisible();
     await shot(page, `${width}-card-1-ranked`);
     await check(page, "a card in Ranked");
 
@@ -90,6 +90,31 @@ test("the table on the meta screen leads to a card in the mode that is shown", a
   await row.click();
   await title(page, name);
   await expect(page.getByRole("button", { name: "Trophy Road" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a card in any deck opens its page, in the mode that is shown", async ({ page }) => {
+  await open(page);
+  const tap = async (tile: ReturnType<Page["locator"]>, mode: string) => {
+    const name = (await tile.locator(".tile-name").textContent())!;
+    await tile.click();
+    await title(page, name);
+    await expect(page.getByRole("button", { name: mode })).toHaveAttribute("aria-pressed", "true");
+  };
+  await tap(page.locator(".deck .tile").first(), "Ranked");
+  await page.goto("/meta");
+  await page.getByRole("button", { name: "Trophy Road" }).click();
+  await tap(page.locator(".deck .tile").nth(9), "Trophy Road");
+  // From a deck on that page on to the next card, but its own card at the top leads nowhere.
+  await expect(page.locator(".card-head a")).toHaveCount(0);
+  await tap(page.locator(".deck .tile").nth(2), "Trophy Road");
+  await page.goto("/decks");
+  await page.getByRole("button", { name: "Crown Series" }).click();
+  await tap(page.locator(".deck .tile").first(), "Ranked");
+  // On the Tools screen a tap still takes a card out.
+  await page.goto("/tools");
+  await page.getByRole("button", { name: /My current deck/ }).click();
+  await page.getByRole("button", { name: /^Take out/ }).first().click();
+  await expect(page.getByRole("heading", { name: "7 of 8 cards" })).toBeVisible();
 });
 
 test("a card without enough data says so instead of guessing", async ({ page }) => {

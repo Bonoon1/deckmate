@@ -242,7 +242,8 @@ summary { min-height: 52px; padding: 8px 12px; cursor: pointer; }
 .place { margin-bottom: 4px; }
 .tile-cell { display: grid; }
 button.tile { width: 100%; padding: 0; text-align: center; cursor: pointer; }
-button.tile:active { transform: translateY(1px); }
+a.tile { text-decoration: none; }
+button.tile:active, a.tile:active { transform: translateY(1px); }
 .empty-slot { min-height: 92px; border-style: dashed; border-width: 1.5px; background: none; }
 .picker { display: grid; gap: 10px; }
 .picker .choice { margin: 0; }

@@ -66,6 +66,10 @@ test("the whole app opens and works without a connection", async ({ page, contex
   await expect(again.getByRole("heading", { level: 1, name, exact: true })).toHaveCount(0);
   await expect(again.getByRole("heading", { name: "Popular decks with it" })).toBeVisible();
   await shot(again, "offline-4-card");
+  const tile = again.locator(".deck .tile").nth(1);
+  const inDeck = (await tile.locator(".tile-name").textContent())!;
+  await tile.click();
+  await expect(again.getByRole("heading", { level: 1, name: inDeck, exact: true })).toBeVisible();
   await nav(again, "Chat");
   await expect(again.getByText("Simple chat: fixed rules, no AI")).toBeVisible();
   await again.getByLabel("Message").fill("bouw iets rond Hog en Tesla");

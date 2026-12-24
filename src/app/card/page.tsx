@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo } from "react";
 import { TEXT } from "@/chat/text";
-import { cardPath, CardLink } from "@/components/CardLink";
+import { cardPath, CardLink, CardMode } from "@/components/CardLink";
 import { CardGrid, CardTile } from "@/components/CardTile";
 import { Choice } from "@/components/Choice";
 import { DeckCard } from "@/components/DeckCard";
-import { GAME_MODE_NAMES } from "@/components/HeightPicker";
+import { GAME_MODE_NAMES, MODE_NAMES } from "@/components/HeightPicker";
 import { NeedPlayer, Page } from "@/components/Shell";
 import {
   cardReport, GAME_MODES, MIN_CARD_GAMES, placeName, type Card, type CardEffect, type CardId, type CardReport, type DeckEffect, type GameMode,
@@ -17,7 +17,6 @@ import { deckName, inMode, type App } from "@/lib/app";
 import { percent, whole } from "@/lib/format";
 import { useApp, useAppState } from "@/lib/store";
 
-const MODE_NAMES = Object.fromEntries(GAME_MODE_NAMES) as Record<GameMode, string>;
 const share = (part: number) => percent(part, 1);
 const signed = (points: number) => `${points < 0 ? "−" : "+"}${Math.abs(points).toFixed(1)}`;
 /** With less than this behind a list, new battles can still change it a lot. */
@@ -58,7 +57,7 @@ function Facts({ card, app }: { card: Card; app: App }) {
   return (
     <div className="card-head">
       <CardGrid>
-        <CardTile id={card.id} />
+        <CardTile id={card.id} still />
       </CardGrid>
       <div>
         <p>
@@ -246,7 +245,9 @@ function Report({ card, wanted }: { card: Card; wanted: GameMode | undefined }) 
       <Use report={report} app={app} />
       <Partners report={report} app={app} name={card.name} />
       <Matchups report={report} app={app} name={card.name} />
-      <DecksWith report={report} app={app} name={card.name} />
+      <CardMode value={mode}>
+        <DecksWith report={report} app={app} name={card.name} />
+      </CardMode>
     </Page>
   );
 }
