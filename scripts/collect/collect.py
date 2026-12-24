@@ -45,9 +45,10 @@ REQUESTS_PER_SECOND = 5
 KEEP_DAYS = 30
 PERIODS = (1, 7, 30)
 MAX_DECKS = 200
-MIN_DECK_GAMES = 5
 HEIGHT_DECKS = 60
-HEIGHT_DECK_GAMES = 2
+MIN_PLAYERS = 3
+"""A battle log holds many games of one player, so games alone would make one player's deck look popular.
+Codes change daily, so three can still be one person on three days: two on the same day prove there are more."""
 DUO_DAYS = 7
 """2v2 runs as an event with rules that can change, so only recent teams count as opponents."""
 DUO_TEAMS = 150
@@ -450,28 +451,28 @@ def iso(when):
 
 
 def count_decks(sides):
-    """Games, wins and layouts per deck, from (side, whether it won)."""
-    games, won, layouts = Counter(), Counter(), {}
-    for side, win in sides:
+    """Games, wins, layouts and players per deck, from (side, whether it won, day). A player counts once a day."""
+    games, won, layouts, players = Counter(), Counter(), {}, defaultdict(set)
+    for side, win, day in sides:
         key = deck_key(side)
         games[key] += 1
         won[key] += win
         layouts.setdefault(key, Counter())[tuple((c[0], c[2]) for c in side["k"])] += 1
-    return games, won, layouts
+        players[key].add((day, side["p"]))
+    return games, won, layouts, players
 
 
 def as_deck(layout):
     return {"cards": [i for i, _ in layout], "forms": {str(i): "evolution" if form == 1 else "hero" for i, form in layout if form in (1, 2)}}
 
 
-def popular(games, won, layouts, most, fewest):
-    """The most played decks, in the layout they have most often."""
+def popular(games, won, layouts, players, most):
+    """The decks most players use, in the layout they have most often."""
+    shared = lambda key: len(players[key]) >= MIN_PLAYERS and len({day for day, _ in players[key]}) < len(players[key])  # noqa: E731
     decks = []
-    for key, count in sorted(games.items(), key=lambda x: (-x[1], x[0]))[:most]:
-        if count < fewest:
-            break
+    for key in sorted(filter(shared, players), key=lambda k: (-len(players[k]), -games[k], k))[:most]:
         layout = min(layouts[key].items(), key=lambda x: (-x[1], x[0]))[0]
-        decks.append({**as_deck(layout), "games": count, "wins": won[key]})
+        decks.append({**as_deck(layout), "games": games[key], "wins": won[key], "players": len(players[key])})
     return decks
 
 
@@ -496,27 +497,32 @@ def mode_stats(battles, now, since):
                     wins.update(ids)
         periods.append({"days": days, "battles": len(inside), "cards": [[i, uses[i], wins[i]] for i in sorted(uses)]})
 
-    games, won, layouts = count_decks(
-        (me, me["c"] > other["c"]) for b in battles for me, other in ((b["a"], b["b"]), (b["b"], b["a"]))
+    counted = count_decks(
+        (me, me["c"] > other["c"], b["t"][:8]) for b in battles for me, other in ((b["a"], b["b"]), (b["b"], b["a"]))
     )
 
-    played, beaten = defaultdict(Counter), defaultdict(Counter)
+    sides, levels = defaultdict(list), Counter()
     for battle in battles:
         for me, other in ((battle["a"], battle["b"]), (battle["b"], battle["a"])):
             if where := height(battle, me):
-                played[where][deck_key(me)] += 1
-                beaten[where][deck_key(me)] += me["c"] > other["c"]
+                sides[where].append((me, me["c"] > other["c"], battle["t"][:8]))
+                levels[where] += sum(card[1] for card in me["k"]) / len(me["k"])
     return {
         "battles": len(battles),
         "from": iso(battles[0]["t"]) if battles else None,
         "to": iso(battles[-1]["t"]) if battles else None,
         "periods": periods,
-        "decks": popular(games, won, layouts, MAX_DECKS, MIN_DECK_GAMES),
-        # What is played differs by height. "games" counts played decks, two per battle.
+        "decks": popular(*counted, MAX_DECKS),
+        # What is played differs by height. "games" counts played decks, two per battle, and "level" is their average card level.
         "heights": [
-            {**place(where), "games": played[where].total(), "decks": popular(played[where], beaten[where], layouts, HEIGHT_DECKS, HEIGHT_DECK_GAMES)}
+            {
+                **place(where),
+                "games": len(sides[where]),
+                "level": round(levels[where] / len(sides[where]), 2),
+                "decks": popular(*count_decks(sides[where]), HEIGHT_DECKS),
+            }
             for where in HEIGHTS
-            if where in played
+            if where in sides
         ],
     }
 
@@ -531,7 +537,7 @@ def duo_stats(duos, now):
     kept = list(teams.values())
     step = max(1, len(kept) / DUO_TEAMS)
     levels = {card[1] for b in recent for t in "ab" for side in b[t] for card in side["k"]}
-    decks = count_decks((side, b[me][0]["c"] > b[other][0]["c"]) for b in duos for me, other in ("ab", "ba") for side in b[me])
+    decks = count_decks((side, b[me][0]["c"] > b[other][0]["c"], b["t"][:8]) for b in duos for me, other in ("ab", "ba") for side in b[me])
     return {
         "battles": len(duos),
         "days": DUO_DAYS,
@@ -543,7 +549,7 @@ def duo_stats(duos, now):
             [as_deck([(card[0], card[2]) for card in side["k"]]) for side in kept[int(i * step)]]
             for i in range(min(DUO_TEAMS, len(kept)))
         ],
-        "decks": popular(*decks, DUO_DECKS, MIN_DECK_GAMES),
+        "decks": popular(*decks, DUO_DECKS),
     }
 
 

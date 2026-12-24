@@ -59,7 +59,9 @@ After two of the four runs the same workflow trains a model (`scripts/train/trai
 - that decks full of unusual card pairs do worse
 - what a level is worth, per card, when newer battles confirm it
 
-It gives a chance for deck A against deck B; both chances always add up to 100%. Where unseen battles show that the model is too sure of itself in a mode, its predictions there are toned down. Win rates on a deck are at equal levels. Only the upgrade advice and the battle log count levels.
+It gives a chance for deck A against deck B; both chances always add up to 100%. Where unseen battles show that the model is too sure of itself in a mode, its predictions there are toned down. The two highest Ranked leagues get their own figures for that, one for how strong a deck is in general and one for matchups, when unseen battles clearly show that they need them.
+
+A win rate on a deck counts your own card levels. In Ranked they are compared with the average level in your league. On Trophy Road the game matches people by trophies, so there they are compared with the decks you usually play. A tap on the win rate shows what it would be at equal levels. A deck that is not one of the popular ones keeps only 75% of its lead over 50%, because a search for the highest prediction finds decks that look better than they are.
 
 The model learns from 1v1 only. For 2v2 the app averages its predictions over the four pairs of decks. After every run the trainer checks how often that is right in 2v2, and whether some cards do better or worse there. That correction only goes live once newer 2v2 battles confirm it.
 
@@ -71,11 +73,13 @@ A model only goes live (`model.json` in the release) from 20,000 battles, and on
 - See popular decks, and how often each card is played and wins over 1, 7 and 30 days
 - See for each Ranked and Trophy Road battle what was predicted and what happened
 - See how good the predictions are on battles the model never saw
-- Get up to 5 decks, each with 8 figures that explain themselves when tapped
+- Get up to 5 decks, each with 8 figures that explain themselves when tapped, and a win rate that counts the card levels you have now
 - Every deck is scored against what is played at your own height: your trophies, or your league and rating in Ranked. Where too little was collected, the app uses the nearest heights and says so
 - Tools for one deck: load it from a link, let the app finish it from 1 to 7 cards, see the best swap for each card, and compare it with up to 6 other decks or find counters to them
 - Leave out cards you never want, and set priorities for elixir, cycle, consistency, confidence, balance and F2P
 - Get four Clan War decks without a shared card, or read exactly what your collection is missing for that
+- Get three or four decks without a shared card for Crown Series, with the level cap of your league, or read exactly what your collection is missing
+- Open any card to see its best partners, what beats it, what it beats and popular decks with it
 - Build two decks for 2v2: one from your cards and one from those of your partner, chosen together. They share at most one card and never a win condition, and one of the two can be a deck you already have. The app says that these rules are not proven yet
 - See which card to upgrade first for your current and saved decks. Only when the collected battles show clearly what a level is worth; otherwise the app says that it cannot tell
 - Use every tool from the chat as well: best decks, finishing a deck, swaps, matchups, counters, upgrades, Clan War, excluding cards and priorities
@@ -122,7 +126,8 @@ With a Gemini key, your chat messages, card levels, decks and the decks of your 
 | --- | --- |
 | The app warns that collected battles are old | Look at **Collect battles** in the Actions tab. GitHub pauses scheduled workflows after 60 days without activity in the repository; press Enable workflow, or start it by hand |
 | "The game's API refused our key" | Make a new key for the proxy address. Replace `CR_API_KEY` in Vercel (then redeploy) and in the repository secrets |
-| A new card comes out | It shows up by itself, but is not suggested until its role is in `data/card-roles.json` |
+| A new card comes out | It shows up by itself, but is not suggested until its role is in `data/card-roles.json`. Add what it does to `data/card-knowledge.json`, with a source |
+| The game changes the balance of cards | Update `data/card-knowledge.json`, with source and date |
 | 2v2 leaves the game or changes | Without 2v2 battles in the last 7 days the 2v2 tab says so by itself. If cards no longer play at level 11, the tab says that too; then change `DUO_LEVEL` in `src/config/deck-rules.ts` |
 | Deck rules or slots change | Change `src/config/deck-rules.ts`, which holds each rule with its source and date |
 | A new model does badly | Download `model-previous.json` from the release `data`, and upload it as `model.json` |

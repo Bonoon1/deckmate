@@ -149,21 +149,21 @@ class Duos(unittest.TestCase):
 
 
 class DuoStats(unittest.TestCase):
-    def read(self, minutes, one=(0, 10), two=(20, 30), crowns=(1, 0)):
-        sides = lambda starts, crown: [side(f"#{crown}{s}", crown, s, form=1) for s in starts]  # noqa: E731
+    def read(self, minutes, one=(0, 10), two=(20, 30), crowns=(1, 0), who=0):
+        sides = lambda starts, crown: [side(f"#{crown}{s}P{who}", crown, s, form=1) for s in starts]  # noqa: E731
         return c.read_duo(duo(sides(one, crowns[0]), sides(two, crowns[1]), minutes), KEY)
 
     def test_teams_and_decks(self):
         day = 24 * 60
         old = self.read(9 * day, two=(40, 50))
         # The same team in six games is one opponent; a draw says nothing.
-        same = [self.read(10 + i, two=(20, 30 + 10 * (i % 2))) for i in range(6)]
+        same = [self.read(10 + i, two=(20, 30 + 10 * (i % 2)), who=i % 3) for i in range(6)]
         stats = c.duo_stats([old, *same, self.read(5, crowns=(1, 1))], NOW)
         self.assertEqual((stats["battles"], stats["recent"], stats["level"]), (7, 6, 12))
         first = lambda team: tuple(d["cards"][0] % 100 for d in team)  # noqa: E731
         self.assertEqual(sorted(map(first, stats["teams"])), [(0, 10), (20, 30), (20, 40)])
         self.assertEqual(stats["teams"][0][0]["forms"], {str(stats["teams"][0][0]["cards"][0]): "evolution"})
-        self.assertEqual([(d["cards"][0] % 100, d["games"], d["wins"]) for d in stats["decks"]], [(0, 7, 7), (10, 7, 7), (20, 6, 0)])
+        self.assertEqual([(d["cards"][0] % 100, d["games"], d["wins"], d["players"]) for d in stats["decks"]], [(0, 7, 7, 4), (10, 7, 7, 4), (40, 4, 0, 4), (20, 6, 0, 3), (30, 3, 0, 3)])
 
     def test_says_when_levels_differ(self):
         b = self.read(10)
@@ -209,12 +209,17 @@ class Heights(unittest.TestCase):
         self.assertEqual([x["l"] for x in c.merge([old], [c.read_battle(b, KEY)], NOW)], [3])
 
     def test_decks_are_counted_per_height(self):
-        low = [at(5500, battle(side("#A", 1, 0), side("#B", 0, 20), i, "PvP")) for i in range(1, 4)]
-        high = [at(12500, battle(side("#A", 0, 40), side("#B", 2, 20), i, "PvP")) for i in range(11, 13)]
+        low = [at(5500, battle(side(f"#A{i}", 1, 0), side(f"#B{i}", 0, 20), i, "PvP")) for i in range(1, 4)]
+        # Deck 40 is played by two people here, which is not enough.
+        high = [at(12500, battle(side(f"#A{i % 2}", 0, 40), side(f"#B{i}", 2, 20), i, "PvP")) for i in range(11, 14)]
         read = sorted((c.read_battle(b, KEY) for b in low + high), key=lambda b: b["t"])
+        for b in [b for b in read if b["a"]["r"] == 5500]:
+            b["a"]["k"] = [[card, 9, form] for card, _, form in b["a"]["k"]]
+            b["b"]["k"] = [[card, 12, form] for card, _, form in b["b"]["k"]]
         heights = c.mode_stats(read, NOW, NOW)["heights"]
-        self.assertEqual([(h["from"], h["to"], h["games"]) for h in heights], [(5000, 6000, 6), (12000, 13000, 4)])
-        self.assertEqual([[(d["cards"][0] % 100, d["games"], d["wins"]) for d in h["decks"]] for h in heights], [[(0, 3, 3), (20, 3, 0)], [(20, 2, 2), (40, 2, 0)]])
+        self.assertEqual(heights[0]["level"], 10.5)
+        self.assertEqual([(h["from"], h["to"], h["games"]) for h in heights], [(5000, 6000, 6), (12000, 13000, 6)])
+        self.assertEqual([[(d["cards"][0] % 100, d["games"], d["wins"]) for d in h["decks"]] for h in heights], [[(0, 3, 3), (20, 3, 0)], [(20, 3, 3)]])
 
 
 class Requests(unittest.TestCase):
@@ -411,11 +416,19 @@ class Runs(unittest.TestCase):
             fresh = [c.read_battle(battle(side("#A", 1, 0), side("#B", 0, 20), 10 - days * 1440), KEY)]
             self.assertEqual([p["days"] for p in c.mode_stats(fresh, now, NOW)["periods"]], shown)
 
+    def test_one_person_on_three_days_does_not_make_a_deck_popular(self):
+        for tags, shown in ((["#A", "#A", "#A"], 0), (["#A", "#A", "#A", "#B"], 1)):
+            days = [i * 1440 + 10 for i in range(3)] + [20]
+            read = [c.read_battle(battle(side(tag, 1, 0), side(f"#X{i}", 0, 20 + 10 * i), minutes), KEY) for i, (tag, minutes) in enumerate(zip(tags, days))]
+            decks = c.mode_stats(sorted(read, key=lambda b: b["t"]), NOW, NOW)["decks"]
+            self.assertEqual([(d["cards"][0], d["players"]) for d in decks], [(26000000, 4)] * shown)
+
     def test_popular_decks_and_draws(self):
-        many = [c.read_battle(battle(side("#A", i % 2, 0, form=2), side("#B", 0, 20), i), KEY) for i in range(1, 21)]
+        many = [c.read_battle(battle(side(f"#A{i % 6}", i % 2, 0, form=2), side("#B", 0, 20), i), KEY) for i in range(1, 21)]
         stats = c.mode_stats(sorted(many, key=lambda b: b["t"]), NOW, NOW)
         self.assertEqual(stats["battles"], 10)
-        self.assertEqual([(d["games"], d["wins"]) for d in stats["decks"]], [(10, 10), (10, 0)])
+        # Both decks were played ten times, but one of them always by the same person.
+        self.assertEqual([(d["games"], d["wins"], d["players"]) for d in stats["decks"]], [(10, 10, 3)])
         self.assertEqual(stats["decks"][0]["forms"], {"26000000": "hero"})
 
 

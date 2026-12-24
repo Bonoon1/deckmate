@@ -6,6 +6,7 @@ import { changeSettings, useApp } from "@/lib/store";
 import { Choice } from "./Choice";
 
 export const GAME_MODE_NAMES: [GameMode, string][] = [["ladder", "Trophy Road"], ["ranked", "Ranked"]];
+export const MODE_NAMES = Object.fromEntries(GAME_MODE_NAMES) as Record<GameMode, string>;
 
 /** Which mode decks are for, and against which decks they are therefore scored. */
 export function HeightPicker() {

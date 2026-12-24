@@ -1,5 +1,5 @@
 import { ACTIONS, plainText, problemWith, readChoice, soundPart, wronglyCheaper, type Action } from "../chat/ai.ts";
-import { allData, countBattles } from "../chat/data.ts";
+import { allData, countBattles, knowledgeLines } from "../chat/data.ts";
 import { readIdeas, testIdeas, type TestedIdea } from "../chat/ideas.ts";
 import { EMPTY_CONTEXT, type Block, type ChatContext, type Reply } from "../chat/respond.ts";
 import { TEXT } from "../chat/text.ts";
@@ -7,6 +7,7 @@ import { DECK_SIZE, type BuiltDeck, type CardId, type Deck } from "../engine/ind
 import { isTool } from "../chat/parse.ts";
 import { currentDeck, type App } from "./app.ts";
 import { here, type Work } from "./jobs.ts";
+import { loadKnowledge } from "./knowledge.ts";
 import type { LiveErrorCode } from "./live.ts";
 import type { Chat, Message } from "./store.ts";
 
@@ -133,11 +134,21 @@ export async function askAi(app: App, message: string, chat: Chat, post: Post, {
   const fixed = intent === "question" && { greeting: t.greeting, off_topic: t.offTopic, battles: "", playing: "", other: "" }[found.about];
   if (fixed) return { reply: { ...reply, blocks: [{ type: "text", text: fixed }] }, note: "" };
 
+  const cardsIn = (text: string) => read(text).flatMap((x) => ("card" in x ? [x.card] : []));
+  /** What is known about the cards and the kinds of decks this is about. "How do I stop it?" is about the card named before. */
+  const known = async (deck: Deck | null) => {
+    const book = await loadKnowledge();
+    if (!book) return [];
+    const now = cardsIn(message);
+    const before = chat.messages.slice(-4).toReversed().map((m) => (m.from === "me" ? cardsIn(m.text) : []));
+    return knowledgeLines(app, book, deck, now.length || intent !== "question" ? now : before.find((cards) => cards.length), message);
+  };
+
   if (intent === "question" || intent === "rate" || intent === "why") {
     if (intent !== "question" && !before.deck) return { reply, note: "" };
     const facts = [
       ...reply.blocks.flatMap((b) => (b.type === "text" && intent !== "question" ? [b.text] : [])),
-      allData(app, before.deck, t.currentTitle.toLowerCase()),
+      allData(app, before.deck, t.currentTitle.toLowerCase(), await known(before.deck)),
     ].join("\n");
     const { games, total, decks } = countBattles(app);
     const counted: Block[] = intent === "question" && found.about === "battles" && games ? [{ type: "text", text: t.counted(games, total, decks) }] : [];
@@ -165,10 +176,12 @@ export async function askAi(app: App, message: string, chat: Chat, post: Post, {
   const base = baseFor(app, reply, before);
   // A ready-made sentence, such as "you do not own this card", needs no ideas.
   if (!base) return { reply, note: "" };
+  // A change the AI thinks of gives a deck that hardly anyone plays. Only a swap the player asks about is still worked out.
+  if (app.settings.popular && !found.replace.length) return { reply, note: "" };
 
   onStep("Thinking of changes, this can take half a minute…");
   const { locked, excluded } = reply.context;
-  const data = allData(app, base.deck, "Current deck");
+  const data = allData(app, base.deck, "Current deck", await known(base.deck));
   const invented = await send("invent", {
     language: lang,
     locked: locked.map(engine.cardName),
@@ -190,7 +203,7 @@ export async function askAi(app: App, message: string, chat: Chat, post: Post, {
   const analysis = words(field(invented.data, "analysis")).map((text): Block => ({ type: "text", text }));
   const sameCards = (deck: Deck) => deck.cards.toSorted((a, b) => a - b).join();
   const shown = new Set(reply.blocks.flatMap((b) => (b.type === "deck" ? [sameCards(b.deck)] : [])));
-  const tested = testIdeas(app, base, readIdeas(field(invented.data, "ideas"), read), { locked, excluded, cheaper: intent === "cheaper", replace: found.replace, named: read(message).flatMap((x) => ("card" in x ? [x.card] : [])) });
+  const tested = testIdeas(app, base, readIdeas(field(invented.data, "ideas"), read), { locked, excluded, cheaper: intent === "cheaper", replace: found.replace, named: cardsIn(message) });
   // The AI puts its favourite first. An idea the app also found is on screen already.
   const [best, ...others] = tested.filter((i) => !shown.has(sameCards(i.built.deck)));
   if (!best) return { reply: { ...reply, blocks: [...reply.blocks, ...analysis] }, note: tested.length ? "" : NO_IDEAS };

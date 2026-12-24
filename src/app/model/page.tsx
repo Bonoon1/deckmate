@@ -288,10 +288,11 @@ function Limits() {
       <h2>What it cannot know</h2>
       <ul className="plain">
         <li>How well you or your opponent plays. Every prediction assumes two equal players.</li>
-        <li>
-          Your card levels. Win rates assume equal levels on both sides.
-          {engine.model.levelWeight ? " Only the upgrade advice and your battle log look at them." : ""}
-        </li>
+        {engine.normalLevel === null ? (
+          <li>Your card levels. Win rates assume equal levels on both sides.</li>
+        ) : (
+          <li>The card levels of the people you will meet. Win rates count your own levels, but against what is normal, not against each opponent.</li>
+        )}
         <li>Players at heights with few collected battles. The top is covered best.</li>
       </ul>
     </section>

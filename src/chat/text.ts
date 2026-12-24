@@ -44,8 +44,8 @@ const inDutch = (range: string) =>
 
 /** What the tools of the app listen to. */
 const TOOLS: Record<Lang, string> = {
-  en: "I also have the tools of the app: best decks for me, finish a deck with Hog and Tesla, swap Cannon, matchups, what beats this deck, which card should I upgrade, clan war decks, never use Wizard, and cycle priority high.",
-  nl: "Ik heb ook de tools van de app: beste decks voor mij, maak een deck af met Hog en Tesla, wissel Cannon, matchups, wat verslaat dit deck, welke kaart moet ik upgraden, clan war decks, gebruik nooit Wizard, en prioriteit van cycle hoog.",
+  en: "I also have the tools of the app: best decks for me, finish a deck with Hog and Tesla, swap Cannon, matchups, what beats this deck, which card should I upgrade, clan war decks, never use Wizard, cycle priority high, and only popular decks.",
+  nl: "Ik heb ook de tools van de app: beste decks voor mij, maak een deck af met Hog en Tesla, wissel Cannon, matchups, wat verslaat dit deck, welke kaart moet ik upgraden, clan war decks, gebruik nooit Wizard, prioriteit van cycle hoog, en alleen populaire decks.",
 };
 
 /** The part of the deck figures that a comparison names. */
@@ -134,8 +134,9 @@ const en = {
     }`,
   whyAll: "What each card does:",
   whyNotIn: (card: string) => `${card} is not in this deck.`,
-  rate: (win: number, confidence: number) =>
-    `Predicted win rate at equal levels: ${num(win)}%, with confidence ${num(confidence, 0)} out of 100.`,
+  /** `even` is the win rate at equal levels, when `win` counts the player's own. */
+  rate: (win: number, confidence: number, even: number | null) =>
+    `Predicted win rate ${even === null ? "at equal levels" : "with your card levels"}: ${num(win)}%${even === null ? "" : ` (${num(even)}% at equal levels)`}, with confidence ${num(confidence, 0)} out of 100.`,
   best: (deck: string, win: number) => `Best matchup: ${deck}, ${num(win)}%.`,
   needDeck: "There is no deck in this chat yet. Name a card or a play style first, for example: build something around Hog and Tesla.",
   notOwned: (cards: string) => `You do not own ${cards} yet, so I cannot use it.`,
@@ -155,7 +156,7 @@ const en = {
   goesOn: (title: string) => `"${title}" has the highest score of these now, so the rest is about that one.`,
   nothingToRenew: "This idea has no deck to work out again.",
   deckLine: (name: string, win: number, madeUp: boolean) => `${name}: ${num(win)}%${madeUp ? " (new)" : ""}`,
-  madeUp: "(new) means that the app put the deck together itself, so that figure is probably too high.",
+  madeUp: "(new) means that the app put the deck together itself and few people play it, so that figure is less sure.",
   recommend: "The decks that fit your cards best, with their predicted win rate:",
   fewDecks: "Your cards give no more good decks that really differ from each other.",
   noDecks: "I found no good deck in your collection.",
@@ -180,6 +181,12 @@ const en = {
   notExcluded: (cards: string) => `You had not excluded ${cards}, so nothing changes.`,
   priority: (key: PriorityKey, level: Priority) =>
     level === "none" ? `I no longer give extra weight to ${WISH.en[key]}.` : `The priority of ${WISH.en[key]} is now ${LEVEL.en[level]}. Decks that do well on it move up; their figures stay the same.`,
+  popularOn: "From now on I only give popular decks: decks that were played a lot in the collected battles, and none that I put together myself. Ask again for the deck you want. Say \"use all decks\" to change it back.",
+  popularOff: "From now on I use all decks again, also the ones I put together myself.",
+  onlyPopular: "I only look at popular decks now. Say \"use all decks\" to change that.",
+  noPopular: (cards: string) => `You can make no popular deck${cards ? ` with ${cards}` : ""}.`,
+  workedPopular: (deck: string) => `This popular deck fits best: ${deck}. You see it with the special forms you have.`,
+  warFew: "There are no more popular decks without a shared card that you can make, and a Clan War needs 4.",
   priorityWhat: "Tell me what and how much, for example: set the cycle priority to high. You can choose elixir, cycle, consistency, confidence, balance and F2P.",
   upgrades: (decks: number) => `One level more helps most on these cards, counted over ${decks === 1 ? "1 deck" : `${decks} decks`}, in points of win rate:`,
   upgrade: (card: string, level: number, used: number, decks: number, points: number) =>
@@ -189,8 +196,8 @@ const en = {
   allHighest: "Every card in your decks is at the highest level already.",
   noLevels: "I cannot give upgrade advice yet. The model does not reliably know what a card level is worth, so it would be a guess.",
   noOwnDeck: "Use a full deck in the game, or save one here. Then I can see which upgrade helps most.",
-  war: (range: string | null) =>
-    `Four Clan War decks without a shared card, with their predicted win rate${range ? ` against what is played on Trophy Road at ${range}. In a Clan War you mostly meet players with about as many trophies as you` : ""}:`,
+  war: (range: string | null, decks: number) =>
+    `${["", "One", "Two", "Three"][decks] ?? "Four"} Clan War ${decks === 1 ? "deck" : "decks"} without a shared card, with their predicted win rate${range ? ` against what is played on Trophy Road at ${range}. In a Clan War you mostly meet players with about as many trophies as you` : ""}:`,
   warShort: "Four decks without a shared card are not possible yet. This is what is missing:",
   shortage: (s: Shortage) => `${s.want} ${NEED.en[s.need]}: you have ${s.have}`,
   warExcluded: "With the cards you excluded it would be possible.",
@@ -266,8 +273,8 @@ const nl: typeof en = {
     }`,
   whyAll: "Wat elke kaart doet:",
   whyNotIn: (card) => `${card} zit niet in dit deck.`,
-  rate: (win, confidence) =>
-    `Voorspelde win rate bij gelijke levels: ${num(win)}%, met confidence ${num(confidence, 0)} van de 100.`,
+  rate: (win, confidence, even) =>
+    `Voorspelde win rate ${even === null ? "bij gelijke levels" : "met jouw kaartlevels"}: ${num(win)}%${even === null ? "" : ` (${num(even)}% bij gelijke levels)`}, met confidence ${num(confidence, 0)} van de 100.`,
   best: (deck, win) => `Beste matchup: ${deck}, ${num(win)}%.`,
   needDeck: "Er staat nog geen deck in deze chat. Noem eerst een kaart of speelstijl, bijvoorbeeld: bouw iets rond Hog en Tesla.",
   notOwned: (cards) => `Je hebt ${cards} nog niet, dus die kan ik niet gebruiken.`,
@@ -287,7 +294,7 @@ const nl: typeof en = {
   goesOn: (title) => `"${title}" heeft nu de hoogste score van deze decks, dus de rest gaat daarover.`,
   nothingToRenew: "In dit idee zit geen deck om opnieuw door te rekenen.",
   deckLine: (name, win, madeUp) => `${name}: ${num(win)}%${madeUp ? " (nieuw)" : ""}`,
-  madeUp: "(nieuw) betekent dat de app het deck zelf heeft samengesteld, dus dat cijfer is waarschijnlijk te hoog.",
+  madeUp: "(nieuw) betekent dat de app het deck zelf heeft samengesteld en dat weinig mensen het spelen, dus dat cijfer is minder zeker.",
   recommend: "De decks die het best bij jouw kaarten passen, met hun voorspelde win rate:",
   fewDecks: "Meer goede decks die echt van elkaar verschillen, zitten er met jouw kaarten niet in.",
   noDecks: "Ik vond geen goed deck in je verzameling.",
@@ -312,6 +319,12 @@ const nl: typeof en = {
   notExcluded: (cards) => `Je had ${cards} niet uitgesloten, dus er verandert niets.`,
   priority: (key, level) =>
     level === "none" ? `Ik geef geen extra gewicht meer aan ${WISH.nl[key]}.` : `De prioriteit van ${WISH.nl[key]} staat nu op ${LEVEL.nl[level]}. Decks die daar goed op scoren, schuiven omhoog; hun cijfers blijven gelijk.`,
+  popularOn: "Vanaf nu geef ik alleen populaire decks: decks die veel gespeeld zijn in de verzamelde potjes, en geen decks die ik zelf samenstel. Vraag het deck dat je wilt nog een keer. Zeg \"gebruik alle decks\" om het terug te zetten.",
+  popularOff: "Vanaf nu gebruik ik weer alle decks, ook decks die ik zelf samenstel.",
+  onlyPopular: "Ik kijk nu alleen naar populaire decks. Zeg \"gebruik alle decks\" om dat te veranderen.",
+  noPopular: (cards) => `Je kunt geen populair deck${cards ? ` met ${cards}` : ""} maken.`,
+  workedPopular: (deck) => `Dit populaire deck past het best: ${deck}. Je ziet het met de speciale vormen die jij hebt.`,
+  warFew: "Meer populaire decks zonder dubbele kaarten kun je niet maken, en voor een Clan War zijn er 4 nodig.",
   priorityWhat: "Zeg wat en hoeveel, bijvoorbeeld: zet de prioriteit van cycle op hoog. Je kunt kiezen uit elixir, cycle, consistency, confidence, balans en F2P.",
   upgrades: (decks) => `Eén level erbij helpt het meest bij deze kaarten, geteld over ${decks === 1 ? "1 deck" : `${decks} decks`}, in punten win rate:`,
   upgrade: (card, level, used, decks, points) => `${card}, level ${level} naar ${level + 1}: ${points < CLEAR_GAIN ? "geen duidelijke winst" : signed(points)}${decks > 1 ? `, in ${used} van de ${decks} decks` : ""}`,
@@ -320,8 +333,8 @@ const nl: typeof en = {
   allHighest: "Elke kaart in je decks staat al op het hoogste level.",
   noLevels: "Ik kan nog geen upgradeadvies geven. Het model weet niet betrouwbaar wat een level waard is, dus het zou gokken zijn.",
   noOwnDeck: "Zet een volledig deck klaar in het spel, of bewaar er hier een. Dan kan ik zien welke upgrade het meest helpt.",
-  war: (range) =>
-    `Vier decks voor Clan War zonder dubbele kaarten, met hun voorspelde win rate${range ? ` tegen wat er op Trophy Road gespeeld wordt bij ${inDutch(range)}. In een Clan War tref je vooral spelers met ongeveer evenveel trofeeën als jij` : ""}:`,
+  war: (range, decks) =>
+    `${["", "Eén", "Twee", "Drie"][decks] ?? "Vier"} ${decks === 1 ? "deck" : "decks"} voor Clan War zonder dubbele kaarten, met hun voorspelde win rate${range ? ` tegen wat er op Trophy Road gespeeld wordt bij ${inDutch(range)}. In een Clan War tref je vooral spelers met ongeveer evenveel trofeeën als jij` : ""}:`,
   warShort: "Vier decks zonder dubbele kaarten lukt nog niet. Dit ontbreekt:",
   shortage: (s) => `${s.want} ${NEED.nl[s.need]}: je hebt er ${s.have}`,
   warExcluded: "Met de kaarten die je hebt uitgesloten zou het wel kunnen.",

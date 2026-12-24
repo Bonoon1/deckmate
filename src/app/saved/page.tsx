@@ -6,6 +6,7 @@ import { DeckCard } from "@/components/DeckCard";
 import { Page } from "@/components/Shell";
 import { TeamCard } from "@/components/TeamCard";
 import type { Block } from "@/chat/respond";
+import { basisOf } from "@/lib/app";
 import { useJob } from "@/lib/useJob";
 import {
   deleteItem,
@@ -102,9 +103,12 @@ function Idea({ idea: { prompt, blocks, basis } }: { idea: SavedIdea }) {
   const app = useApp();
   const older = app.predictions !== "sample" && basis?.model !== app.engine.model.version;
   const renewed = useJob(app, older ? { type: "renew", idea: { prompt, blocks, ...(basis ? { basis } : {}) } } : null);
+  // The model is the same, but the player's levels or the decks around them are not.
+  const moved = !older && basis?.mode === app.mode && basisOf(app, blocks).wins.some((win, i) => Math.abs(win - (basis.wins[i] ?? win)) >= 0.05);
   return (
     <>
       <p className="note">You asked: {prompt}</p>
+      {moved && <p className="note">Figures in this text are from when you saved it. Figures under a deck count the levels you have now.</p>}
       {older && (
         <>
           <h3>With the newest model</h3>

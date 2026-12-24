@@ -206,8 +206,8 @@ describe("the app for one player", () => {
 });
 
 it("reads settings, and drops what is damaged", () => {
-  const good = { mode: "ranked", excluded: [1, 2], priorities: { elixir: "high" } };
+  const good = { mode: "ranked", excluded: [1, 2], priorities: { elixir: "high" }, popular: true };
   expect(readSettings(good)).toEqual(good);
-  expect(readSettings({ mode: "x", excluded: [1, 1, "2", null], priorities: { elixir: "huge", cycle: "none", wrong: "high" } })).toEqual({ mode: null, excluded: [1], priorities: {} });
+  expect(readSettings({ mode: "x", excluded: [1, 1, "2", null], priorities: { elixir: "huge", cycle: "none", wrong: "high" } })).toEqual({ mode: null, excluded: [1], priorities: {}, popular: false });
   for (const bad of [null, undefined, 3, "x", []]) expect(isDefault(readSettings(bad))).toBe(true);
 });

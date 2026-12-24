@@ -121,6 +121,6 @@
   "Goblin Curse": {"name": "Goblin Curse", "roles": ["support-spell"], "lean": 45},
   "Vines": {"name": "Vines", "roles": ["support-spell"], "lean": 35},
   "Ronin": {"name": "Ronin", "roles": ["tank-killer"], "lean": 35},
-  "Minion Giant": {"name": "Minion Giant", "roles": ["win-condition", "building-targeter"], "lean": 80},
+  "Minion Giant": {"name": "Minion Giant", "roles": ["win-condition", "flying", "building-targeter"], "lean": 80},
   "Barbarian King": {"name": "Barbarian King", "roles": ["tank"], "lean": 60}
 }

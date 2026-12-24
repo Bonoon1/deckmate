@@ -1,6 +1,6 @@
 import { pairKey } from "./model.ts";
 import type { Catalog } from "./levels.ts";
-import { addDecks, type HeightStats } from "./heights.ts";
+import { addDecks, type HeightStats, type Place } from "./heights.ts";
 import type { CardId, Deck, Form, MetaDeck, ModelFile, Weights } from "./types.ts";
 
 export const GAME_MODES = ["ranked", "ladder"] as const;
@@ -12,6 +12,8 @@ export interface DeckStat {
   forms: Record<string, Form>;
   games: number;
   wins: number;
+  /** How many people played it, each counted once a day. Missing in statistics from before 2026-12-25. */
+  players?: number;
 }
 export interface PeriodStats {
   days: number;
@@ -112,6 +114,26 @@ export function autoName(cards: readonly CardId[], catalog: Catalog): string {
 export const withNames = (decks: readonly DeckStat[], catalog: Catalog): MetaDeck[] =>
   decks.map((d) => ({ ...d, name: autoName(d.cards, catalog) }));
 
-/** Every popular deck of both modes, with all its collected games. */
-export const metaDecksFrom = (stats: StatsFile, catalog: Catalog): MetaDeck[] =>
-  withNames(addDecks(GAME_MODES.map((mode) => stats.modes[mode].decks)), catalog);
+/** Below this many trophies people still collect their first cards, and play the decks they started with. */
+const BEGINNER_TROPHIES = 5000;
+/** Whether that is behind a player. Ranked is only open to those who climbed far higher. */
+export const pastBeginner = ({ mode, rating }: Place) => mode === "ranked" || rating >= BEGINNER_TROPHIES;
+
+/**
+ * Every deck that is popular in a mode or at one height, most popular first within those two groups.
+ * Without `beginner`, decks that are popular among beginners only are left out: nobody else plays them.
+ */
+export function metaDecksFrom(stats: StatsFile, catalog: Catalog, beginner = true): MetaDeck[] {
+  const key = (deck: DeckStat) => deck.cards.toSorted((a, b) => a - b).join();
+  const modes = GAME_MODES.map((mode) => stats.modes[mode]);
+  const heights = modes.flatMap((m) => m.heights ?? []);
+  const isFirst = ({ league, to }: HeightStats) => league === null && to !== null && to <= BEGINNER_TROPHIES;
+  const keysAt = (first: boolean) => new Set(heights.filter((h) => isFirst(h) === first).flatMap((h) => h.decks.map(key)));
+  const [low, high] = [keysAt(true), keysAt(false)];
+  const fits = (deck: DeckStat) => beginner || !low.has(key(deck)) || high.has(key(deck));
+  const top = addDecks(modes.map((m) => m.decks));
+  const listed = new Set(top.map(key));
+  // The list of a mode counts every height already, so its decks are not added up again.
+  const local = addDecks(heights.map((h) => h.decks)).filter((d) => !listed.has(key(d)));
+  return withNames([...top, ...local].filter(fits), catalog);
+}

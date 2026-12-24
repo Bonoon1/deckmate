@@ -61,7 +61,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       {children}
       <nav className="nav" aria-label="Main">
         {TABS.map((t) => (
-          <Link key={t.href} href={t.href} aria-current={path === t.href || (path === "/model" && t.href === "/meta") ? "page" : undefined}>
+          <Link key={t.href} href={t.href} aria-current={path === t.href || (t.href === "/meta" && (path === "/model" || path === "/card")) ? "page" : undefined}>
             <svg viewBox="0 0 24 24" aria-hidden>
               <path d={t.icon} />
             </svg>

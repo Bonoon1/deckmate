@@ -1,8 +1,8 @@
-import { DECK_SIZE, MIN_ANTI_AIR, WAR_DECKS, type SlotRule } from "../config/deck-rules.ts";
+import { DECK_SIZE, MIN_ANTI_AIR, type SlotRule } from "../config/deck-rules.ts";
 import { sharedCards } from "./engine.ts";
 import type { Catalog } from "./levels.ts";
 import type { BuiltDeck } from "./search.ts";
-import type { CardId } from "./types.ts";
+import type { CardId, Collection } from "./types.ts";
 
 /** What a collection lacks for a number of decks that share no card. */
 export interface Shortage {
@@ -62,7 +62,13 @@ function deal(start: readonly (readonly CardId[])[], bestFirst: readonly CardId[
   return tryOrder(bestFirst) ?? tryOrder([...bestFirst.filter(isChampion), ...bestFirst.filter((id) => !isChampion(id))]);
 }
 
+/** The collection as it counts where no card plays above a certain level, such as in a Crown Series league. */
+export const capLevels = (collection: Collection, cap: number): Collection =>
+  new Map([...collection].map(([id, card]) => [id, card.level > cap ? { ...card, level: cap } : card]));
+
 export interface WarTools<T extends BuiltDeck> {
+  /** How many decks: four for a Clan War, three or four for Crown Series. */
+  count: number;
   catalog: Catalog;
   slots: readonly SlotRule[];
   /** Every card that may be used, best first. */
@@ -82,17 +88,17 @@ const PASSES = 6;
 const MOVES = 4;
 
 /** The best decks without a shared card, or null when there are not enough cards. */
-export function warDecks({ catalog, slots, cards, known, build, valid, value, climb }: WarTools<BuiltDeck>): BuiltDeck[] | null {
-  if (shortages(cards, WAR_DECKS, catalog, slots).length) return null;
+export function warDecks({ count, catalog, slots, cards, known, build, valid, value, climb }: WarTools<BuiltDeck>): BuiltDeck[] | null {
+  if (shortages(cards, count, catalog, slots).length) return null;
   const without = (decks: readonly (readonly CardId[])[]) => cards.filter((id) => !decks.some((d) => d.includes(id)));
 
   /** Known decks that share nothing and leave enough for the others, starting with one of them. */
   const familyOf = (first: BuiltDeck) => {
     const family: BuiltDeck[] = [];
     for (const deck of [first, ...ranked]) {
-      if (family.length === WAR_DECKS || family.some((d) => sharedCards(d.deck.cards, deck.deck.cards))) continue;
+      if (family.length === count || family.some((d) => sharedCards(d.deck.cards, deck.deck.cards))) continue;
       const decks = [...family, deck].map((d) => d.deck.cards);
-      if (!shortages(without(decks), WAR_DECKS - decks.length, catalog, slots).length) family.push(deck);
+      if (!shortages(without(decks), count - decks.length, catalog, slots).length) family.push(deck);
     }
     return family;
   };
@@ -104,9 +110,9 @@ export function warDecks({ catalog, slots, cards, known, build, valid, value, cl
     .sort((a, b) => b.length - a.length || total(b) - total(a));
   const starts = [...families.slice(0, STARTS), []].flatMap((family) => {
     const own = family.map((d) => d.deck.cards);
-    const dealt = deal([...own, ...Array.from({ length: WAR_DECKS - own.length }, () => [])], without(own), catalog, slots);
+    const dealt = deal([...own, ...Array.from({ length: count - own.length }, () => [])], without(own), catalog, slots);
     const decks = dealt?.flatMap((d) => build(d) ?? []);
-    return decks?.length === WAR_DECKS ? [decks] : [];
+    return decks?.length === count ? [decks] : [];
   });
 
   interface Option {
@@ -170,4 +176,28 @@ export function warDecks({ catalog, slots, cards, known, build, valid, value, cl
   });
   const best = results.toSorted((a, b) => total(b) - total(a))[0];
   return best ? best.toSorted((a, b) => value(b) - value(a)) : null;
+}
+
+/** Far more than any collection needed so far. After this many steps the best set until then is the answer. */
+const MAX_STEPS = 20_000;
+/** As many of these decks as possible without a shared card, and of all such sets the best. */
+export function mostApart<T extends BuiltDeck>(known: readonly T[], count: number, value: (built: T) => number): T[] {
+  type Ranked = { built: T; value: number };
+  let best: { decks: T[]; total: number } = { decks: [], total: 0 };
+  let steps = 0;
+  const add = (picked: T[], total: number, from: readonly Ranked[]) => {
+    if (picked.length > best.decks.length || (picked.length === best.decks.length && total > best.total)) best = { decks: picked, total };
+    if (picked.length === count) return;
+    for (let i = 0; i < from.length && steps < MAX_STEPS; i++) {
+      // The best first, so what is left can never add more than the next few.
+      const next = from.slice(i, i + count - picked.length);
+      const most = picked.length + next.length;
+      if (most < best.decks.length || (most === best.decks.length && total + next.reduce((n, d) => n + d.value, 0) <= best.total)) return;
+      steps++;
+      const { built, value } = from[i]!;
+      add([...picked, built], total + value, from.slice(i + 1).filter((d) => !sharedCards(d.built.deck.cards, built.deck.cards)));
+    }
+  };
+  add([], 0, known.map((built) => ({ built, value: value(built) })).sort((a, b) => b.value - a.value));
+  return best.decks;
 }

@@ -4,6 +4,7 @@ import {
   baselineModel,
   buildCatalog,
   buildCollection,
+  capLevels,
   createEngine,
   createSearch,
   ENOUGH_GAMES,
@@ -12,10 +13,13 @@ import {
   formsFromFlag,
   formsInSlots,
   gameLevel,
+  groupOf,
   hasEstimate,
   metaDecksFrom,
+  pastBeginner,
   leagueName,
   openSlots,
+  SERIES_SLOTS,
   opponentsFor,
   withNames,
   type ApiPlayerCard,
@@ -75,6 +79,17 @@ export function placeOf(player: ApiPlayer, mode: GameMode): Place {
   return { mode, league: leagueNumber, rating: trophies };
 }
 
+/**
+ * The average level of the decks someone plays on Trophy Road. The game matches
+ * people there by trophies, which their usual levels already helped them to, so
+ * only the difference with those counts. Without battles: the deck they have ready.
+ */
+export function usualLevel({ player, battles }: Pick<App, "player" | "battles">): number | null {
+  const decks = battles.flatMap((b) => (b.type === "PvP" && b.team.length === 1 && b.team[0]!.cards.length === DECK_SIZE ? [b.team[0]!.cards] : []));
+  const cards = (decks.length ? decks : [player.currentDeck]).flat().map((c) => gameLevel(c.level, c.maxLevel));
+  return cards.length ? cards.reduce((a, b) => a + b, 0) / cards.length : null;
+}
+
 /** A league that may say nothing: the lowest one is also what the game gives for someone who did not play this season. */
 export function leagueDoubt({ player, battles, place }: Pick<App, "player" | "battles" | "place">): string | null {
   if (place.mode !== "ranked" || place.league !== 1 || count(battles, "pathOfLegend")) return null;
@@ -94,21 +109,33 @@ export function opponentsNote({ opponents }: Pick<App, "opponents">): string {
     : `Too little was collected at your own height (${own}: ${whole(ownGames)} played decks). Every deck is scored against the nearest instead: ${range}, from ${whole(games)} played decks.${little}`;
 }
 
+/** Says how the player's card levels count in a win rate, or that they do not. */
+export function levelsNote({ engine, opponents, mode }: Pick<App, "engine" | "opponents" | "mode">): string {
+  const normal = engine.normalLevel?.toFixed(1);
+  if (!normal) return "It does not count your card levels.";
+  return mode === "ranked"
+    ? `It counts your card levels, compared with the average level of ${normal} at ${opponents!.range}.`
+    : `It counts your card levels, compared with ${normal}, the average level of the decks you play. That is because on Trophy Road you meet players you can handle with your usual levels.`;
+}
+
 /** How the model did in newer battles at the player's own height; null when that was hardly tested. */
 export const testedHere = ({ engine, place }: Pick<App, "engine" | "place">) =>
   engine.model.evaluation?.heights?.find((h) => h.mode === place.mode && isAt(h, place)) ?? null;
 
-let kept: { live: LiveData | null; engines: Map<GameMode, ReturnType<typeof makeEngine>> } | null = null;
+let kept: { live: LiveData | null; engines: Map<string, ReturnType<typeof makeEngine>> } | null = null;
 /** Making the engine is the slow part, so changing a preference or the mode does not repeat it. */
-function engineFor(live: LiveData | null, mode: GameMode) {
+function engineFor(live: LiveData | null, mode: GameMode, equalLevels: boolean) {
   if (kept?.live !== live) kept = null;
   kept ??= { live, engines: new Map() };
-  const made = kept.engines.get(mode) ?? makeEngine(live, placeOf(live?.player ?? samplePlayer, mode));
-  kept.engines.set(mode, made);
+  const player = live?.player ?? samplePlayer;
+  const usual = usualLevel({ player, battles: live?.battles ?? sampleBattles });
+  const key = `${mode}${equalLevels ? ", equal levels" : ""}`;
+  const made = kept.engines.get(key) ?? makeEngine(live, placeOf(player, mode), equalLevels ? null : usual, equalLevels);
+  kept.engines.set(key, made);
   return made;
 }
 
-function makeEngine(live: LiveData | null, place: Place) {
+function makeEngine(live: LiveData | null, place: Place, usual: number | null, equalLevels: boolean) {
   const stats = live ? live.stats : sampleStats;
   const estimate = live && hasEstimate(stats) ? stats : null;
   const cards = live?.cards ?? sampleEngineData.cards;
@@ -116,14 +143,18 @@ function makeEngine(live: LiveData | null, place: Place) {
   const model = estimate && live?.model;
   const opponents = estimate && opponentsFor(estimate, place);
   const catalog = buildCatalog(cards, roles);
+  // In Ranked the league decides who you meet, so there the levels in that league are what counts. As
+  // long as those are not known, levels stay out: the player's usual level said nothing in Ranked.
+  const normalLevel = equalLevels ? null : place.mode === "ranked" ? (opponents?.level ?? null) : usual;
   const engine = createEngine(
     estimate
       ? {
           cards,
           roles,
           model: model ?? baselineModel(estimate),
-          mode: place.mode,
-          metaDecks: metaDecksFrom(estimate, catalog),
+          group: groupOf(place.mode, place.league),
+          normalLevel,
+          metaDecks: metaDecksFrom(estimate, catalog, !pastBeginner(place)),
           ...(opponents ? { field: withNames(opponents.decks, catalog) } : {}),
         }
       : { ...sampleEngineData, cards },
@@ -132,15 +163,15 @@ function makeEngine(live: LiveData | null, place: Place) {
   return { engine, stats, estimate, opponents, predictions };
 }
 
-function build(live: LiveData | null, settings: Settings): App {
+function build(live: LiveData | null, settings: Settings, equalLevels = false): App {
   const player = live?.player ?? samplePlayer;
   const battles = live?.battles ?? sampleBattles;
   const mode = settings.mode ?? usualMode(battles);
-  const { engine, stats, estimate, opponents, predictions } = engineFor(live, mode);
+  const { engine, stats, estimate, opponents, predictions } = engineFor(live, mode, equalLevels);
   const collection = buildCollection(player.cards);
   // Ranked opens every slot, and so does the stand-in; on Trophy Road it depends on the arena.
   const slots = openSlots(live && mode === "ladder" ? arenaNumber(player.arena.rawName) : undefined);
-  const search = createSearch(engine, { collection, excluded: settings.excluded, priorities: settings.priorities, slots });
+  const search = createSearch(engine, { ...settings, collection, slots });
   const ready = currentDeck({ player, slots, battles });
   const war = () => {
     const { search, opponents } = warApp(app);
@@ -169,17 +200,38 @@ function build(live: LiveData | null, settings: Settings): App {
   return app;
 }
 
-const warApps = new WeakMap<App, App>();
+const otherMode = new WeakMap<App, App>();
+/** The same app for either mode, without changing what the player chose. */
+export function inMode(app: App, mode: GameMode): App {
+  if (app.mode === mode) return app;
+  const made = otherMode.get(app) ?? build(app.source, { ...app.settings, mode });
+  otherMode.set(app, made);
+  return made;
+}
 /**
  * The same app as it counts for a Clan War. The game picks opponents there by the
  * player's own trophies, so Trophy Road is what comes closest, whatever mode is chosen.
  */
-export function warApp(app: App): App {
-  if (app.mode === "ladder") return app;
-  const made = warApps.get(app) ?? build(app.source, { ...app.settings, mode: "ladder" });
-  warApps.set(app, made);
+export const warApp = (app: App): App => inMode(app, "ladder");
+/**
+ * The same app as it counts for Crown Series. That has nothing to do with the mode
+ * chosen elsewhere, but opponents there are about as good as the player. No battles of
+ * its own are collected, so the decks around the player in the mode they play most come closest.
+ * Win rates are at equal levels: the leagues cap levels, so what is normal elsewhere says nothing there.
+ */
+export function seriesApp(app: App): App {
+  const made = seriesApps.get(app) ?? build(app.source, { ...app.settings, mode: usualMode(app.battles) }, true);
+  seriesApps.set(app, made);
+  // Its own Crown Series is the same again.
+  seriesApps.set(made, made);
   return made;
 }
+const seriesApps = new WeakMap<App, App>();
+/** Looks for decks as they count there: a card is only too low when it is behind up to the cap of a league. */
+export const seriesSearch = (app: App, cap: number): Search => {
+  const { engine, settings } = seriesApp(app);
+  return createSearch(engine, { ...settings, collection: capLevels(app.collection, cap), slots: SERIES_SLOTS });
+};
 
 let last: { live: LiveData | null; settings: Settings; app: App } | null = null;
 /** Building takes a moment, so the same data gives the same app object. */
@@ -210,7 +262,7 @@ export function myDecks(app: App, saved: readonly { name: string; deck: Deck }[]
 }
 
 /** What the model says about the decks of an answer now, to compare with after a new model. */
-export const basisOf = (app: App, blocks: readonly Block[]): Idea["basis"] => ({
+export const basisOf = (app: App, blocks: readonly Block[]): NonNullable<Idea["basis"]> => ({
   model: app.engine.model.version,
   mode: app.mode,
   wins: blocks.flatMap((b) => (b.type === "deck" ? [(b.war ? warApp(app) : app).engine.metrics(b.deck, app.collection).winRate] : [])),
@@ -239,13 +291,13 @@ export interface Foresight {
 }
 /** What would have been predicted for a battle, or null for battles the model does not cover. */
 export function foresee(app: Pick<App, "engine" | "predictions" | "stats">, battle: ApiBattle): Foresight | null {
-  const { type, team, opponent } = battle;
+  const { type, leagueNumber, team, opponent } = battle;
   const until = app.predictions === "model" ? app.engine.model.trainedTo : app.stats?.modes.ranked.to;
   if (app.predictions === "sample" || !until || (type !== "pathOfLegend" && type !== "PvP")) return null;
   const [mine, theirs] = [team[0]!, opponent[0]!];
   if (team.length !== 1 || opponent.length !== 1 || [mine, theirs].some((s) => new Set(s.cards.map((c) => c.id)).size !== DECK_SIZE || s.cards.length !== DECK_SIZE)) return null;
   const levels = ({ cards }: typeof mine) => new Map(cards.map((c) => [c.id, gameLevel(c.level, c.maxLevel)]));
-  const chance = app.engine.predictPlayed(playedDeck(mine.cards), playedDeck(theirs.cards), [levels(mine), levels(theirs)], type === "PvP" ? "ladder" : "ranked");
+  const chance = app.engine.predictPlayed(playedDeck(mine.cards), playedDeck(theirs.cards), [levels(mine), levels(theirs)], groupOf(type === "PvP" ? "ladder" : "ranked", leagueNumber));
   const drawn = mine.crowns === theirs.crowns || chance === 50;
   return {
     chance,

@@ -140,6 +140,8 @@ function Teams({ partner }: { partner: Partner }) {
           a day. If this stays, the game may not have 2v2 right now.
         </p>
       );
+    if ("short" in result && app.settings.popular)
+      return <p className="banner">{result.short ? `The cards of ${name}` : "Your cards"} make no popular deck yet. Choose All decks to let the app make one.</p>;
     if ("short" in result)
       return (
         <p className="banner">

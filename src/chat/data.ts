@@ -1,6 +1,7 @@
-import { autoName, CLEAR_GAIN, MAX_GAME_LEVEL, type CardId, type Deck, type GameMode, type Role } from "../engine/index.ts";
+import { autoName, CLEAR_GAIN, MAX_GAME_LEVEL, OWN_TRUST, type CardId, type Deck, type GameMode, type Role } from "../engine/index.ts";
 import type { App } from "../lib/app.ts";
 import { MODES as BATTLE_MODES, percent, readTime, whole } from "../lib/format.ts";
+import { kindsOf, spellsAgainst, worseAgainst, type CardKnowledge, type DeckKind, type Knowledge } from "../lib/knowledge.ts";
 import { TEXT } from "./text.ts";
 
 /** The parts of the app the AI gets to see. Names and tags of players are not among them. */
@@ -18,7 +19,7 @@ const EASIEST = 3;
 /** Says how far the figures can be trusted. */
 export const sourceNote = ({ predictions, engine }: Pick<App, "predictions" | "engine">) =>
   predictions === "model"
-    ? `Predicted win rates and scores come from a model trained on collected battles, at equal card levels and between equally good players. It learned which cards win, work together and beat each other. In newer battles its favourite won ${percent(engine.model.evaluation?.accuracy ?? 0.5, 1)} of the time, so small differences say little. For a deck played 0 times the win rate is probably too high, because the app looks for the highest prediction.`
+    ? `Predicted win rates and scores come from a model trained on collected battles, ${engine.normalLevel === null ? "at equal card levels" : "with the card levels the player has now"} and between equally good players. It learned which cards win, work together and beat each other. In newer battles its favourite won ${percent(engine.model.evaluation?.accuracy ?? 0.5, 1)} of the time, so small differences say little. A deck played 0 times is less sure, so only ${OWN_TRUST * 100}% of its lead over 50% counts.`
     : predictions === "estimate"
     ? "Predicted win rates and scores are early estimates at equal card levels: the average win rate of the cards, corrected by how that exact deck did. They do not know which cards work well together or counter each other."
     : "Predicted win rates and scores come from a made-up sample model and say nothing about the real game.";
@@ -29,13 +30,13 @@ export function deckLine({ engine, collection }: AppData, title: string, deck: D
     return engine.cardName(id) + (form ? ` (${form === "hero" ? "Hero" : "Evolution"})` : "");
   });
   const m = engine.metrics(deck, collection);
-  return `Deck "${title}": ${cards.join(", ")}. Predicted win rate ${m.winRate.toFixed(1)}%${m.exactGames && engine.model.deckPriorGames ? ` (by its cards alone ${m.cardsWinRate.toFixed(1)}%)` : ""}, score ${m.score.toFixed(1)}, confidence ${m.confidence.toFixed(0)} out of 100, average elixir ${m.averageElixir.toFixed(2)}, cycle ${m.cycle}, attack against defence ${m.attackDefence.toFixed(0)} out of 100, played ${whole(m.exactGames)} times in the collected battles${m.exactGames ? ` and won ${percent(m.exactWins, m.exactGames)}` : ""}.`;
+  return `Deck "${title}": ${cards.join(", ")}. Predicted win rate ${m.winRate.toFixed(1)}%${m.levelsIncluded ? ` with the player's card levels (${m.evenWinRate.toFixed(1)}% at equal levels)` : ""}${m.exactGames && engine.model.deckPriorGames ? ` (by its cards alone ${m.cardsWinRate.toFixed(1)}%)` : ""}, score ${m.score.toFixed(1)}, confidence ${m.confidence.toFixed(0)} out of 100, average elixir ${m.averageElixir.toFixed(2)}, cycle ${m.cycle}, attack against defence ${m.attackDefence.toFixed(0)} out of 100, played ${whole(m.exactGames)} times in the collected battles${m.exactGames ? ` and won ${percent(m.exactWins, m.exactGames)}` : ""}.`;
 }
 
 /** The hardest and easiest popular decks. Several decks can have the same name, so each name comes once. */
-export function matchupLines({ engine }: AppData, title: string, deck: Deck): string[] {
+export function matchupLines({ engine, collection }: AppData, title: string, deck: Deck): string[] {
   const seen = new Set<string>();
-  const once = engine.matchups(deck).filter((m) => !seen.has(m.name) && seen.add(m.name));
+  const once = engine.matchups(deck, collection).filter((m) => !seen.has(m.name) && seen.add(m.name));
   const easiest = once.slice(HARDEST).slice(-EASIEST).reverse();
   const line = (m: (typeof once)[number], kind: string) =>
     `${kind} for "${title}": ${m.name} (${m.deck.cards.map(engine.cardName).join(", ")}), predicted win rate ${m.winRate.toFixed(1)}%.`;
@@ -178,14 +179,89 @@ function upgradeLine({ engine, search }: AppData, deck: Deck | null): string {
   return `What one level more adds to the win rate of this deck, in points and as a rough figure, most useful first: ${found.slice(0, TO_UPGRADE).map((u) => `${engine.cardName(u.card)} (level ${u.level}, ${gain(u.mean)})`).join(", ")}.`;
 }
 
+/** More cards than this make the facts long and the answer vague. */
+const MOST_ASKED = 5;
+const said = (parts: readonly (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
+/** Counters as a list, and apart from them those that the collected battles contradict. */
+const against = (title: string, names: readonly string[], disputed: readonly string[] = []) => {
+  const agreed = names.filter((n) => !disputed.includes(n));
+  const doubted = names.filter((n) => disputed.includes(n));
+  return said([agreed.length > 0 && `${title}: ${agreed.join(", ")}.`, doubted.length > 0 && `${title}, on paper only: ${doubted.join(", ")}. The collected battles do not show it.`]);
+};
+const isSpell = (id: CardId) => Math.floor(id / 1_000_000) === 28;
+/** A spell does not lose to a card: it just does little to it. */
+const weakTo = (id: CardId, { play, disputed }: CardKnowledge) => against(isSpell(id) ? "Does little to" : "Weak to", play.weakTo, disputed);
+const TARGETS = { ground: "attacks ground only", "air and ground": "attacks air and ground", buildings: "attacks buildings only" };
+
+function askedCard(book: Knowledge, id: CardId, card: CardKnowledge): string[] {
+  const { facts, judged = [], play, evolution, hero, ability, disputed } = card;
+  const sure = (key: keyof typeof facts) => (judged.includes(key) ? " (not confirmed)" : "");
+  const spells = spellsAgainst(book, id);
+  return [
+    // Figures stay on a line without other cards, so that they are never taken for figures of those.
+    said([
+      `${card.name}, how it works: ${[facts.flying ? "flies" : "", facts.targets && TARGETS[facts.targets] + sure("targets"), facts.hits && (facts.hits === "area" ? "area damage" : "one target at a time") + sure("hits"), facts.speed && `${facts.speed} speed`, facts.range && `range ${facts.range} tiles`].filter(Boolean).join(", ")}.`,
+      facts.special,
+      evolution && `Evolution, after ${evolution.cycles} ${evolution.cycles === 1 ? "cycle" : "cycles"}: ${evolution.does}`,
+      hero && `Hero ability, ${hero.elixir} elixir: ${hero.does}`,
+      ability && `Champion ability: ${ability.does}`,
+    ]),
+    said([
+      `${card.name}, how to play it: ${play.job}`,
+      against("Strong against", play.strongAgainst, disputed),
+      weakTo(id, card),
+      spells && (spells.kill.length ? `At equal levels one spell is enough to kill it: ${spells.kill.join(", ")}.` : "At equal levels it survives every single damage spell."),
+      `Works well with: ${play.worksWith.join(", ")}.`,
+      play.why,
+      `Common mistake: ${play.mistake}`,
+    ]),
+  ];
+}
+
+const kindLine = (book: Knowledge, kind: DeckKind) => {
+  const better = kind.betterAgainst.flatMap(({ kind: id }) => book.kinds.find((k) => k.id === id)?.name ?? []);
+  const worse = worseAgainst(book, kind).map((k) => k.name);
+  return said([
+    `${kind.name}: ${kind.plan} It needs ${kind.needs.join("; ")}. Struggles against: ${kind.strugglesAgainst} Tip: ${kind.tip}`,
+    better.length > 0 && `In the collected battles it did better against ${better.join(" and ")} decks.`,
+    worse.length > 0 && `It did worse against ${worse.join(" and ")} decks.`,
+  ]);
+};
+
+/** What is known about how these cards and kinds of decks are played: only those in the deck or the question. */
+export function knowledgeLines({ engine }: Pick<AppData, "engine">, book: Knowledge, deck: Deck | null, asked: readonly CardId[] = [], question = ""): string[] {
+  const about = [...new Set(asked)].slice(0, MOST_ASKED);
+  const kinds = deck ? kindsOf(book, deck.cards, (id) => engine.catalog.get(id)?.elixir) : [];
+  const named = book.kinds.filter((k) => !kinds.includes(k) && k.words.some((w) => new RegExp(`\\b${w}\\b`, "i").test(question)));
+  const inDeck = new Set(deck?.cards.map(engine.cardName));
+  const lines = [
+    ...(kinds.length ? [`The deck being discussed is this kind of deck: ${kinds.map((k) => k.name).join(" and ")}.`] : []),
+    ...[...kinds, ...named].map((k) => kindLine(book, k)),
+    ...about.flatMap((id) => {
+      const card = book.cards.get(id);
+      return card ? askedCard(book, id, card) : [];
+    }),
+    ...(deck?.cards ?? []).flatMap((id) => {
+      const card = about.includes(id) ? undefined : book.cards.get(id);
+      if (!card) return [];
+      const form = deck?.forms[id];
+      const extra = form === "hero" ? card.hero?.does : form === "evolution" ? card.evolution?.does : card.ability?.does;
+      const partners = card.play.worksWith.filter((n) => inDeck.has(n));
+      return [said([`${card.name}: ${card.play.job}`, extra && `In this deck: ${extra}`, weakTo(id, card), partners.length > 0 && `Works well here with ${partners.join(", ")}.`])];
+    }),
+  ];
+  return lines.length ? ["HOW THESE CARDS AND DECKS ARE PLAYED: how cards work is checked with sources, who beats whom is general advice and not counted from battles", ...lines] : [];
+}
+
 /** Everything the app knows, as text. Every figure is counted or predicted by the app. */
-export function allData(app: AppData, deck: Deck | null, title: string): string {
-  const { engine, stats } = app;
+export function allData(app: AppData, deck: Deck | null, title: string, knowledge: readonly string[] = []): string {
+  const { engine, stats, collection } = app;
   const lines = [sourceNote(app), ...(app.opponents ? [`The player plays ${COLLECTED.find(([m]) => m === app.mode)![1]}, at ${app.opponents.own}. Scores and matchups are against the most played decks at ${app.opponents.range}.`] : [])];
   if (deck) {
     lines.push("", "THE DECK BEING DISCUSSED", deckLine(app, title, deck));
-    lines.push(...engine.weaknesses(deck).map((w) => `Weak spot: ${TEXT.en.weak(w)}`), ...matchupLines(app, title, deck));
+    lines.push(...engine.weaknesses(deck, collection).map((w) => `Weak spot: ${TEXT.en.weak(w)}`), ...matchupLines(app, title, deck));
   }
+  if (knowledge.length) lines.push("", ...knowledge);
   for (const [mode, name] of COLLECTED) {
     const all = stats?.modes[mode];
     if (!all?.decks.length || all.battles < MIN_BATTLES) continue;

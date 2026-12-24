@@ -70,8 +70,7 @@ function duoEngine({ source, stats, predictions, engine: { model } }: App) {
 function teamsOf(app: App, partner: TeamPlayer) {
   const made = duoEngine(app);
   if (!made) return null;
-  const { excluded, priorities } = app.settings;
-  const search = (player: TeamPlayer) => createSearch(made.engine, { collection: collectionOf(player), slots: slotsOf(player), excluded, priorities });
+  const search = (player: TeamPlayer) => createSearch(made.engine, { ...app.settings, collection: collectionOf(player), slots: slotsOf(player) });
   return createTeams(made.score, made.engine.catalog, [search(app.player), search(partner)]);
 }
 

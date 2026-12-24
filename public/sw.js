@@ -5,7 +5,7 @@
  */
 const PREFIX = "app-";
 const CACHE = PREFIX + new URL(location.href).searchParams.get("v");
-const PAGES = ["/", "/decks", "/tools", "/meta", "/model", "/chat", "/saved"];
+const PAGES = ["/", "/decks", "/tools", "/meta", "/card", "/model", "/chat", "/saved"];
 const FILES = ["/manifest.webmanifest", "/icon-192.png", "/apple-icon.png"];
 /** A connection this slow counts as none when there is a copy. */
 const PATIENCE_MS = 4000;

@@ -45,7 +45,7 @@ h1 { font-size: 34px; }
 h2 { font-size: 24px; margin-bottom: 10px; }
 h3 { font-size: 21px; }
 a { color: inherit; }
-button, input { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; }
 button, a, summary { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 @media (prefers-color-scheme: dark) { :focus-visible { outline-color: var(--yellow); } }
@@ -222,13 +222,28 @@ summary { min-height: 52px; padding: 8px 12px; cursor: pointer; }
 .card-table th:first-child { text-align: left; font-weight: 500; }
 .card-table thead th { color: var(--muted); font-size: 14.5px; font-weight: 600; }
 
+/* A card and what goes with it */
+.card-table .card-link { display: flex; align-items: center; min-height: 44px; margin: -9px 0; text-decoration: underline 1px var(--muted); text-underline-offset: 4px; }
+.card-table .win { color: var(--win); font-weight: 600; }
+.card-table .loss { color: var(--loss); font-weight: 600; }
+.card-table + h3, .note + h3 { margin-top: 18px; }
+.results .card-table { margin-top: 0; }
+.results h3 + .note, .profile + .note { margin-top: 6px; }
+.results h3 { margin-top: 8px; }
+.card-head { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; gap: 14px; }
+.card-head .tiles { grid-template-columns: minmax(0, 1fr); }
+.card-head p:first-child::first-letter { text-transform: uppercase; }
+.back { justify-self: start; }
+.load + .choice, .note + .load { margin-top: 10px; }
+
 /* Tools */
 .height .choice { margin-bottom: 8px; }
 .height .note + .note { margin-top: 6px; }
 .place { margin-bottom: 4px; }
 .tile-cell { display: grid; }
 button.tile { width: 100%; padding: 0; text-align: center; cursor: pointer; }
-button.tile:active { transform: translateY(1px); }
+a.tile { text-decoration: none; }
+button.tile:active, a.tile:active { transform: translateY(1px); }
 .empty-slot { min-height: 92px; border-style: dashed; border-width: 1.5px; background: none; }
 .picker { display: grid; gap: 10px; }
 .picker .choice { margin: 0; }
@@ -268,6 +283,11 @@ button.tile:active { transform: translateY(1px); }
 
 .team-deck h3 { font-size: 18px; }
 
+/* Crown Series */
+.field { display: grid; gap: 6px; font-weight: 600; }
+.field select { width: 100%; min-height: 48px; padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--surface); font-weight: 400; }
+.field small { color: var(--muted); font-size: 14.5px; font-weight: 400; line-height: 1.45; }
+
 /* Saved */
 .saved-item summary { font-weight: 600; display: list-item; list-style-position: inside; padding-top: 13px; }
 .saved-item details > :not(summary) { margin: 0 12px 12px; }
@@ -281,21 +301,20 @@ button.tile:active { transform: translateY(1px); }
 /* Chat fills what the keyboard leaves free */
 .chat {
   position: fixed; z-index: 2;
-  top: var(--visible-top, 0px); left: 0; right: 0;
-  height: var(--visible-height, 100dvh);
+  inset: 0;
   max-width: 480px; margin: 0 auto;
   padding: calc(var(--safe-top) + 45px) 0 calc(var(--nav) + var(--safe-bottom));
   display: flex; flex-direction: column;
   background: var(--bg);
 }
-[data-keyboard] .chat { padding-top: 0; padding-bottom: 0; z-index: 5; }
+[data-keyboard] .chat { inset: var(--visible-top, 0px) 0 auto; height: var(--visible-height, 100dvh); padding-top: 0; padding-bottom: 0; z-index: 5; }
 [data-keyboard] .nav { display: none; }
 .chat-bar { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 10px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
 .chat-bar h1 { font-size: 24px; }
 .chat-bar p { grid-row: 2; color: var(--muted); font-size: 14.5px; }
 .chat-tools { grid-area: 1 / 2 / 3 / 3; display: flex; gap: 6px; }
 .messages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 12px; }
-.messages li { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); margin-bottom: 14px; scroll-margin-top: 10px; }
+.messages li { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); margin-bottom: 14px; }
 .messages .deck li { margin: 0; }
 .messages .tiles li { gap: 0; }
 .messages .button.small { justify-self: start; }

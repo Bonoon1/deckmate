@@ -8,15 +8,16 @@ import { DeckCard } from "@/components/DeckCard";
 import { DuoTeams } from "@/components/DuoTeams";
 import { HeightPicker } from "@/components/HeightPicker";
 import { PreferencesLink } from "@/components/PreferencesLink";
+import { SeriesDecks } from "@/components/SeriesDecks";
 import { NeedPlayer, Page } from "@/components/Shell";
-import { CLEAR_GAIN, MAX_GAME_LEVEL, placeName, type Suggestion } from "@/engine";
+import { CLEAR_GAIN, MAX_GAME_LEVEL, placeName, WAR_DECKS, type Suggestion } from "@/engine";
 import { deckName, myDecks, opponentsNote, warApp } from "@/lib/app";
 import { whole } from "@/lib/format";
 import { update, useApp, useAppState, type DeckTab } from "@/lib/store";
 import { useJob } from "@/lib/useJob";
 
-const TABS: [DeckTab, string][] = [["you", "For you"], ["war", "Clan War"], ["duo", "2v2"], ["upgrades", "Upgrades"]];
-const TITLES: Record<DeckTab, string> = { you: "Decks for you", war: "Clan War decks", duo: "2v2 decks", upgrades: "Best upgrades" };
+const TABS: [DeckTab, string][] = [["you", "For you"], ["war", "Clan War"], ["series", "Crown Series"], ["duo", "2v2"], ["upgrades", "Upgrades"]];
+const TITLES: Record<DeckTab, string> = { you: "Decks for you", war: "Clan War decks", series: "Crown Series decks", duo: "2v2 decks", upgrades: "Best upgrades" };
 const t = TEXT.en;
 
 const Working = ({ text }: { text: string }) => (
@@ -31,7 +32,8 @@ function Decks({ decks, war }: { decks: readonly Suggestion[]; war?: boolean }) 
 }
 
 function ForYou() {
-  const result = useJob<"recommend">(useApp(), { type: "recommend" });
+  const app = useApp();
+  const result = useJob<"recommend">(app, { type: "recommend" });
   return (
     <>
       <HeightPicker />
@@ -40,7 +42,11 @@ function ForYou() {
         <Working text="Comparing decks from your cards…" />
       ) : (
         <>
-          <p>Known decks come first. Decks marked Experimental were put together by the app, so their figures are less sure.</p>
+          <p>
+            {app.settings.popular
+              ? "The popular decks that fit your cards best, and that really differ from each other."
+              : "Known decks come first. Decks marked Experimental were put together by the app, so their figures are less sure."}
+          </p>
           <Decks decks={result.decks} />
           {result.notes.map((n) => (
             <p key={n} className="banner">
@@ -53,10 +59,14 @@ function ForYou() {
   );
 }
 
+const fewPopular = (found: number) =>
+  `You can make ${found ? `only ${found} popular ${found === 1 ? "deck" : "decks"} without a shared card` : "no popular deck"}, and a Clan War needs ${WAR_DECKS}. Choose All decks to let the app make all of them.`;
+
 function War() {
   const app = useApp();
   const result = useJob<"war">(app, { type: "war" });
   const war = warApp(app);
+  const { popular } = app.settings;
   return (
     <>
       <div className="height">
@@ -70,7 +80,7 @@ function War() {
       </div>
       <PreferencesLink />
       {!result ? (
-        <Working text="Building four decks from your cards…" />
+        <Working text={popular ? "Looking for four popular decks…" : "Building four decks from your cards…"} />
       ) : "short" in result ? (
         <div className="banner">
           <p>{t.warShort}</p>
@@ -83,9 +93,10 @@ function War() {
         </div>
       ) : (
         <>
+          {result.decks.length < WAR_DECKS && <p className="banner">{fewPopular(result.decks.length)}</p>}
           <p>
-            Four decks without a shared card, chosen to be as strong as possible together. A Clan War uses your own card
-            levels, so cards that are far behind are only used when there is nothing better.
+            {popular ? "Popular decks" : "Four decks"} without a shared card, chosen to be as strong as possible together. A Clan
+            War uses your own card levels, so cards that are far behind are only used when there is nothing better.
           </p>
           <p className="note">
             No Clan War battles are collected, so the figures are against Trophy Road decks. In a Clan War everyone needs four
@@ -171,7 +182,7 @@ function Upgrades() {
             A card that more of your decks use helps more, and between equals the lowest level comes first, because that upgrade usually costs least.
           </li>
           <li>The points come from battles between players with different levels. Those players can differ in skill as well, so see them as a rough guide.</li>
-          <li>The win rate on a deck does not count your levels. It is always at equal levels. Only the predictions in your battle log count them.</li>
+          <li>The win rate on a deck counts the levels you have now. Tap it to see what it would be at equal levels.</li>
         </ul>
       </section>
     </>
@@ -188,7 +199,7 @@ export default function DecksPage() {
       ) : (
         <>
           <Choice label="Decks" value={tab} options={TABS} onChange={(decks) => update(() => ({ decks }))} />
-          {tab === "you" ? <ForYou /> : tab === "war" ? <War /> : tab === "duo" ? <DuoTeams /> : <Upgrades />}
+          {tab === "you" ? <ForYou /> : tab === "war" ? <War /> : tab === "series" ? <SeriesDecks /> : tab === "duo" ? <DuoTeams /> : <Upgrades />}
         </>
       )}
     </Page>

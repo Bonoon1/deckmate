@@ -204,6 +204,11 @@ const PARAMETERS: Record<Action, { description: string; properties?: Json; requi
     description: "Remember how much a property of decks matters to the player, from now on and for every deck. Only when the player talks about what they find important or about priorities.",
     properties: Object.fromEntries(PRIORITY_KEYS.map((key) => [key, { type: "string", enum: PRIORITIES, description: WISH[key] }])),
   },
+  popular_decks_only: {
+    description: "From now on give only popular decks that many people play, or all decks again. Only when the player says so for every deck. A question about which decks are popular is answer_question.",
+    properties: { on: { type: "boolean", description: "true: only popular decks. false: all decks again, also those the app makes itself." } },
+    required: ["on"],
+  },
   answer_question: {
     description:
       "Any question that needs no new deck: why they lose or win, their battles, how to play or counter something, whether a card is good, the best or most popular decks in the game or in Ranked or Trophy Road, a greeting, or anything not about decks.",
@@ -269,6 +274,7 @@ const STYLE_OF: Record<Language, string> = {
   nl: `Write in natural, informal Dutch, with "je", the way a good player explains it to a friend. Never translate card names. English game terms such as win condition, spell, counter and push are fine where a Dutch player would use them, but only where the sentence needs them.`,
 };
 const KNOWLEDGE = `You may use your own knowledge about how cards are played, work together and counter each other. Never give damage, hitpoints or other values.
+What stands under HOW THESE CARDS AND DECKS ARE PLAYED goes before your own memory: the game has changed since you learned it.
 The game gets new cards. If you do not know how a card plays, go by its roles in the data and do not make up how it works.`;
 
 export interface Invention {

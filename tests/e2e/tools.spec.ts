@@ -71,7 +71,7 @@ for (const width of [375, 430])
     await page.getByRole("button", { name: "Find the best 2 cards" }).click();
     const results = page.locator(".results .deck");
     await expect(results.first()).toBeVisible();
-    for (const name of [keptName, "Mega Knight"]) await expect(results.first().getByRole("listitem", { name: new RegExp(`^${name},`) })).toBeVisible();
+    for (const name of [keptName, "Mega Knight"]) await expect(results.first().getByRole("link", { name: new RegExp(`^${name},`) })).toBeVisible();
     await expect(results.first().locator(".deck-facts")).toContainText(/^Added: [^,]+, [^,]+$/);
     await shot(page, `${width}-tools-4-finish`);
     await check(page);

@@ -11,7 +11,7 @@ import { sharedCards, type Engine } from "./engine.ts";
 import { mostPreference, preference, type Priorities } from "./preferences.ts";
 import type { CardId, Collection, Deck, DeckMetrics, Style } from "./types.ts";
 import { countRole, isValidSet } from "./validate.ts";
-import { shortages, warDecks, type Shortage } from "./war.ts";
+import { mostApart, shortages, warDecks, type Shortage } from "./war.ts";
 
 export interface Player {
   collection: Collection;
@@ -20,6 +20,8 @@ export interface Player {
   /** Cards the player never wants to be given. Only a card the player puts in a deck stays there. */
   excluded?: readonly CardId[];
   priorities?: Priorities;
+  /** Only give decks that many people play, and none the app would put together itself. */
+  popular?: boolean;
 }
 
 export interface BuiltDeck {
@@ -70,9 +72,12 @@ const LEVEL_GAP = 3;
 const MIN_POOL = 45;
 const MIN_WIN_RATE = 47;
 const ENOUGH_DECKS = 3;
+/** How many decks to show at most. Two of them are the app's own, unless only popular decks may come out. */
+const MOST_DECKS = 5;
 /**
  * Four war decks need more cards than are up to level, so there a low card costs
  * points per level instead. About what one level did in the collected battles.
+ * Only for when the win rate itself does not count levels.
  */
 const LOW_LEVEL_COST = 1.5;
 /** A search finds decks the model thinks too highly of, so in a war a deck that people really play gets this many points. */
@@ -127,7 +132,7 @@ export interface BuildOptions {
   style?: Style;
 }
 
-export type BuildFailure = "too-many-cards" | "not-owned" | "no-role" | "locked-excluded" | "no-valid-deck";
+export type BuildFailure = "too-many-cards" | "not-owned" | "no-role" | "locked-excluded" | "no-valid-deck" | "not-popular";
 /** How many answers a tool gives at most. */
 const ANSWERS = 3;
 
@@ -173,23 +178,51 @@ export function createSearch(engine: Engine, player: Player) {
       .sort((a, b) => a - b);
   }
 
-  /**
-   * Keeps making the best single swap until nothing improves. `value` returns
-   * null for decks that are not allowed.
-   */
-  function climb(
-    start: readonly CardId[],
-    options: {
-      pool: readonly CardId[];
-      locked?: ReadonlySet<CardId>;
-      excluded?: ReadonlySet<CardId>;
-      maxSwaps?: number;
-      value: (built: BuiltDeck) => number | null;
-      /** What `value` can be at most, for skipping the figures of a deck that cannot win anyway. */
-      ceiling?: (deck: Deck) => number;
-      allow?: (cards: readonly CardId[]) => boolean;
-    },
-  ): BuiltDeck | null {
+  let owned: Suggestion[] | null = null;
+  /** The popular decks the player can make, in the forms they have. A card the player never wants is only there when it is locked. */
+  function popularDecks(excluded?: ReadonlySet<CardId>, locked?: ReadonlySet<CardId>): Suggestion[] {
+    owned ??= engine.metaDecks.flatMap(({ meta }) => {
+      const built = valid(meta.cards) ? build(meta.cards, meta.forms) : null;
+      return built ? [{ ...built, name: meta.name, experimental: false }] : [];
+    });
+    return owned.filter(({ deck: { cards } }) => !unwanted(cards, locked) && !cards.some((id) => excluded?.has(id)));
+  }
+  /** Decks with a card that is far too low only count when there are no others. */
+  function upToLevel<T extends BuiltDeck>(decks: readonly T[], locked: ReadonlySet<CardId>): readonly T[] {
+    const ready = decks.filter(({ deck }) => !deck.cards.some((id) => tooLow(id, deckFloor) && !locked.has(id)));
+    return ready.length ? ready : decks;
+  }
+
+  interface Change {
+    pool: readonly CardId[];
+    locked?: ReadonlySet<CardId>;
+    excluded?: ReadonlySet<CardId>;
+    maxSwaps?: number;
+    /** null for decks that are not allowed. */
+    value: (built: BuiltDeck) => number | null;
+    /** What `value` can be at most, for skipping the figures of a deck that cannot win anyway. */
+    ceiling?: (deck: Deck) => number;
+    allow?: (cards: readonly CardId[]) => boolean;
+  }
+  /** The best deck to change another one into: by swaps, or straight to a popular deck when only those may come out. */
+  const change = (start: readonly CardId[], options: Change) => (player.popular ? nearby : climb)(start, options);
+
+  /** The best popular deck within the swaps that are allowed. */
+  function nearby(start: readonly CardId[], { pool, locked, excluded, maxSwaps = DECK_SIZE, value, allow }: Change): BuiltDeck | null {
+    const usable = new Set([...pool, ...start]);
+    let best: { built: BuiltDeck; value: number } | null = null;
+    for (const { deck, metrics } of popularDecks(excluded, locked)) {
+      const { cards } = deck;
+      if (cards.some((id) => !usable.has(id)) || sharedCards(start, cards) < DECK_SIZE - maxSwaps || allow?.(cards) === false) continue;
+      if ([...(locked ?? [])].some((id) => start.includes(id) && !cards.includes(id))) continue;
+      const found = value({ deck, metrics });
+      if (found !== null && found > (best?.value ?? -Infinity)) best = { built: { deck, metrics }, value: found };
+    }
+    return best && best.built;
+  }
+
+  /** Keeps making the best single swap until nothing improves. */
+  function climb(start: readonly CardId[], options: Change): BuiltDeck | null {
     // Every card the player excluded costs more than anything else can gain, so those go first.
     const valueOf = (built: BuiltDeck) => {
       const value = options.value(built);
@@ -252,11 +285,12 @@ export function createSearch(engine: Engine, player: Player) {
   }
 
   /** What the player finds important may never lead to a deck that is too weak to suggest. */
-  const worthPlaying = (built: BuiltDeck, cost = 10) => worth(built) - cost * Math.max(0, MIN_WIN_RATE - built.metrics.winRate);
+  const worthPlaying = (built: BuiltDeck, cost = 10) => worth(built) - cost * Math.max(0, MIN_WIN_RATE - built.metrics.evenWinRate);
 
   /**
-   * Up to five different decks: known strong ones first, then own ideas. Decks
-   * that need upgrades only fill up when hardly anything can be played now.
+   * Up to five different decks: known strong ones first, then own ideas, unless
+   * the player only wants popular decks. Decks that need upgrades only fill up
+   * when hardly anything can be played now.
    */
   function recommend(excluded?: ReadonlySet<CardId>): { decks: Suggestion[]; notes: string[] } {
     const decks: Suggestion[] = [];
@@ -264,49 +298,45 @@ export function createSearch(engine: Engine, player: Player) {
     const different = (cards: readonly CardId[]) =>
       decks.every((d) => sharedCards(d.deck.cards, cards) <= MAX_SHARED_CARDS);
 
-    const playable = engine.metaDecks
-      .filter(({ meta }) => valid(meta.cards, excluded) && !unwanted(meta.cards))
-      .flatMap(({ meta }) => {
-        const built = build(meta.cards, meta.forms);
-        return built ? [{ ...built, name: meta.name, experimental: false }] : [];
-      });
-    const good = playable
-      .filter((d) => d.metrics.winRate >= MIN_WIN_RATE)
+    const good = popularDecks(excluded)
+      .filter((d) => d.metrics.evenWinRate >= MIN_WIN_RATE)
       .map((built) => ({ built, low: built.deck.cards.filter((id) => tooLow(id, deckFloor)).length }))
       .sort((a, b) => a.low - b.low || worth(b.built) - worth(a.built));
-    const take = (list: typeof good) => {
-      for (const { built } of list) if (decks.length < ENOUGH_DECKS && different(built.deck.cards)) decks.push(built);
+    const take = (list: typeof good, most: number) => {
+      for (const { built } of list) if (decks.length < most && different(built.deck.cards)) decks.push(built);
     };
-    take(good.filter((d) => !d.low));
+    take(good.filter((d) => !d.low), player.popular ? MOST_DECKS : ENOUGH_DECKS);
     if (decks.length < ENOUGH_DECKS)
       notes.push(
-        `${["No known decks fit", "Only 1 known deck fits"][decks.length] ?? `Only ${decks.length} known decks fit`} your collection. Known decks need cards you own that are not far behind your best cards in level${never.size ? " and did not exclude" : ""}, a predicted win rate of at least ${MIN_WIN_RATE}%, and at least 3 different cards.`,
+        `${["No known decks fit", "Only 1 known deck fits"][decks.length] ?? `Only ${decks.length} known decks fit`} your collection. Known decks need cards you own that are not far behind your best cards in level${never.size ? " and did not exclude" : ""}, a predicted win rate of at least ${MIN_WIN_RATE}%, and at least 3 different cards.${player.popular ? " Choose All decks to also get decks that the app puts together from your cards." : ""}`,
       );
 
-    const from = pool(excluded, deckFloor);
-    const random = seededRandom(from.reduce((n, id) => (Math.imul(n, 31) + id) | 0, 7));
-    const known = decks.length;
-    for (let n = 0; n < 2; n++) {
-      let best: BuiltDeck | null = null;
-      for (let start = 0; start < 5; start++) {
-        const first = randomDeck(from, [], random, excluded);
-        const found =
-          first &&
-          climb(first, {
-            pool: from,
-            excluded,
-            allow: different,
-            value: (b) => (b.metrics.exactGames || !different(b.deck.cards) ? null : worthPlaying(b)),
-          });
-        if (found && worthPlaying(found) > (best ? worthPlaying(best) : -Infinity)) best = found;
+    if (!player.popular) {
+      const from = pool(excluded, deckFloor);
+      const random = seededRandom(from.reduce((n, id) => (Math.imul(n, 31) + id) | 0, 7));
+      const known = decks.length;
+      for (let n = 0; n < 2; n++) {
+        let best: BuiltDeck | null = null;
+        for (let start = 0; start < 5; start++) {
+          const first = randomDeck(from, [], random, excluded);
+          const found =
+            first &&
+            climb(first, {
+              pool: from,
+              excluded,
+              allow: different,
+              value: (b) => (b.metrics.exactGames || !different(b.deck.cards) ? null : worthPlaying(b)),
+            });
+          if (found && worthPlaying(found) > (best ? worthPlaying(best) : -Infinity)) best = found;
+        }
+        if (best && best.metrics.evenWinRate >= MIN_WIN_RATE)
+          decks.push({ ...best, name: null, experimental: true });
       }
-      if (best && best.metrics.winRate >= MIN_WIN_RATE)
-        decks.push({ ...best, name: null, experimental: true });
+      if (decks.length - known < 2)
+        notes.push("Your collection does not have enough usable cards for two new decks that are different and good enough.");
     }
-    if (decks.length - known < 2)
-      notes.push("Your collection does not have enough usable cards for two new decks that are different and good enough.");
     const ready = decks.length;
-    take(good.filter((d) => d.low));
+    take(good.filter((d) => d.low), ENOUGH_DECKS);
     if (decks.length > ready) notes.push("Some decks need upgrades first. Each of them says which cards are too low.");
     return { decks, notes };
   }
@@ -337,6 +367,13 @@ export function createSearch(engine: Engine, player: Player) {
     const locked = [...new Set(options.locked ?? [])];
     const refused = refuse(locked, excluded);
     if (refused) return refused;
+    if (player.popular) {
+      const given = new Set(locked);
+      const value = ({ deck, metrics }: BuiltDeck) => worth({ deck, metrics }) + (style ? styleFit(engine, deck.cards, metrics, style) : 0);
+      const found = upToLevel(popularDecks(excluded, given).filter(({ deck }) => locked.every((id) => deck.cards.includes(id))), given);
+      if (!found.length) return { failure: "not-popular", cards: locked };
+      return found.map((d) => ({ d, value: value(d) })).sort((a, b) => b.value - a.value).map(({ d: { deck, metrics, name } }) => ({ deck, metrics, basedOn: name }));
+    }
 
     const from = pool(excluded, deckFloor);
     const closest = (target: CardId, options: readonly CardId[]) =>
@@ -398,6 +435,10 @@ export function createSearch(engine: Engine, player: Player) {
     const add = (built: BuiltDeck | null) => built && found.set(built.deck.cards.toSorted((a, b) => a - b).join(), built);
     const shared = DECK_SIZE - Math.min(ANSWERS, gaps);
     const choose = () => pickDifferent([...found.values()], worthPlaying, shared);
+    if (player.popular) {
+      const known = ideasAround({ locked: cards });
+      return "failure" in known ? known : { decks: pickDifferent(known, worthPlaying, shared).map(suggestion) };
+    }
     const fill = (current: readonly CardId[], next: number) => {
       if (current.length === DECK_SIZE) return void (valid(current) && add(build(current)));
       for (let i = next; i < from.length; i++) fill([...current, from[i]!], i + 1);
@@ -453,46 +494,52 @@ export function createSearch(engine: Engine, player: Player) {
     if (!rivals.length) return [];
     const against = engine.against(rivals);
     // The uncertainty of a deck costs as much here as in its normal score.
-    const value = (built: BuiltDeck) => against(built.deck).mean - built.metrics.winRate + worthPlaying(built);
-    const known = engine.metaDecks.flatMap(({ meta }) => {
-      const usable = valid(meta.cards) && !unwanted(meta.cards) && !meta.cards.some((id) => tooLow(id, deckFloor));
-      return (usable && build(meta.cards, meta.forms)) || [];
-    });
+    const value = (built: BuiltDeck) => against(built.deck, collection).mean - built.metrics.winRate + worthPlaying(built);
+    const known = popularDecks().filter(({ deck }) => !deck.cards.some((id) => tooLow(id, deckFloor)));
     const from = pool(undefined, deckFloor);
     const random = seededRandom(rivals.flatMap((d) => d.cards).reduce((n, id) => (Math.imul(n, 31) + id) | 0, 13));
-    const starts = [
-      ...pickDifferent(known, value, MAX_SHARED_CARDS).map((d) => d.deck.cards),
-      ...Array.from({ length: 2 }, () => randomDeck(from, [], random)),
-    ];
+    const starts = player.popular
+      ? []
+      : [
+          ...pickDifferent(known, value, MAX_SHARED_CARDS).map((d) => d.deck.cards),
+          ...Array.from({ length: 2 }, () => randomDeck(from, [], random)),
+        ];
     const climbed = starts.flatMap((cards) => (cards && climb(cards, { pool: from, maxSwaps: 8, value })) || []);
-    return pickDifferent([...known, ...climbed].filter((b) => b.metrics.winRate >= MIN_WIN_RATE), value, MAX_SHARED_CARDS).map((built) => ({
+    return pickDifferent([...known, ...climbed].filter((b) => b.metrics.evenWinRate >= MIN_WIN_RATE), value, MAX_SHARED_CARDS).map((built) => ({
       ...suggestion(built),
-      ...against(built.deck),
+      ...against(built.deck, collection),
     }));
   }
 
-  /** Four decks for a Clan War without a shared card, or what the collection lacks for that. */
-  function war(): { decks: Suggestion[] } | { short: Shortage[]; withoutExcluded: boolean } {
+  /**
+   * Decks without a shared card, four of them for a Clan War, or what the collection lacks for that.
+   * With only popular decks there may be fewer.
+   */
+  function war(count: number = WAR_DECKS): { decks: Suggestion[] } | { short: Shortage[]; withoutExcluded: boolean } {
     const all = playableCards.map((c) => c.id);
     const allowed = all.filter((id) => !never.has(id));
-    const short = shortages(allowed, WAR_DECKS, catalog, slots);
-    if (short.length) return { short, withoutExcluded: !shortages(all, WAR_DECKS, catalog, slots).length };
+    const short = shortages(allowed, count, catalog, slots);
+    if (short.length && !player.popular) return { short, withoutExcluded: !shortages(all, count, catalog, slots).length };
     /** A card that is too low costs what it lacks compared with the player's best cards. */
     const behind = (id: CardId) => (tooLow(id) ? swapFloor + LEVEL_GAP - collection.get(id)!.level : 0);
     const strength = (id: CardId) => engine.model.members.reduce((n, m) => n + m.share * (m.cards[id] ?? 0), 0);
+    const value = (built: BuiltDeck) => {
+      const { exactGames, similarGames, levelsIncluded } = built.metrics;
+      const proven = exactGames ? PROVEN_DECK : similarGames ? PROVEN_DECK / 2 : 0;
+      // Each card can be used once, so a weak one still beats one full of cards that are too low.
+      const lowCost = levelsIncluded ? 0 : LOW_LEVEL_COST;
+      return worthPlaying(built, 1) + proven - lowCost * built.deck.cards.reduce((n, id) => n + behind(id), 0);
+    };
+    if (player.popular) return { decks: mostApart(popularDecks(), count, value) };
     const decks = warDecks({
+      count,
       catalog,
       slots,
       cards: allowed.toSorted((a, b) => behind(a) - behind(b) || strength(b) - strength(a) || a - b),
-      known: engine.metaDecks.flatMap(({ meta }) => (valid(meta.cards) && !unwanted(meta.cards) && !meta.cards.some((id) => tooLow(id)) && build(meta.cards, meta.forms)) || []),
+      known: popularDecks().filter(({ deck }) => !deck.cards.some((id) => tooLow(id))),
       build,
       valid,
-      value: (built) => {
-        const { exactGames, similarGames } = built.metrics;
-        const proven = exactGames ? PROVEN_DECK : similarGames ? PROVEN_DECK / 2 : 0;
-        // A war needs four decks, so a weak one still beats one full of cards that are too low.
-        return worthPlaying(built, 1) + proven - LOW_LEVEL_COST * built.deck.cards.reduce((n, id) => n + behind(id), 0);
-      },
+      value,
       climb: (start, from, value) => climb(start, { pool: from, maxSwaps: 8, value }),
     });
     return { decks: (decks ?? []).map(suggestion) };
@@ -500,18 +547,17 @@ export function createSearch(engine: Engine, player: Player) {
 
   /** Decks to begin a 2v2 team with, each good by itself: known ones and a few new ones. Empty when no deck is possible. */
   function starts(): BuiltDeck[] {
-    const known = engine.metaDecks.flatMap(({ meta }) => (valid(meta.cards) && !unwanted(meta.cards) && build(meta.cards, meta.forms)) || []);
     const from = pool(undefined, deckFloor);
     const random = seededRandom(from.reduce((n, id) => (Math.imul(n, 31) + id) | 0, 17));
-    const own = Array.from({ length: 4 }, () => {
+    const own = Array.from({ length: player.popular ? 0 : 4 }, () => {
       const cards = randomDeck(from, [], random);
       return (cards && climb(cards, { pool: from, value: worthPlaying })) || [];
     }).flat();
-    return [...pickDifferent(known, worthPlaying, MAX_SHARED_CARDS, 6), ...own];
+    return [...pickDifferent(popularDecks(), worthPlaying, MAX_SHARED_CARDS, 6), ...own];
   }
   /** Keeps making the best swap in a deck, by whatever `value` says, which is never above `ceiling`. Forms that are there may change. */
   const refine = (built: BuiltDeck, value: (built: BuiltDeck) => number, ceiling: (deck: Deck) => number): BuiltDeck | null => {
-    const better = climb(built.deck.cards, { pool: pool(undefined, deckFloor), maxSwaps: 8, value, ceiling });
+    const better = change(built.deck.cards, { pool: pool(undefined, deckFloor), maxSwaps: 8, value, ceiling });
     return better && value(better) > value(built) ? better : null;
   };
 
@@ -527,7 +573,7 @@ export function createSearch(engine: Engine, player: Player) {
         const level = collection.get(card)?.level;
         if (!level || level >= MAX_GAME_LEVEL) return [];
         const holds = (d: Deck) => d.cards.includes(card);
-        const each = decks.map((d) => (holds(d) ? engine.levelGain(d, card)! : 0));
+        const each = decks.map((d) => (holds(d) ? engine.levelGain(d, card, collection)! : 0));
         return [{ card, level, used: decks.filter(holds).length, each, mean: each.reduce((a, b) => a + b, 0) / decks.length }];
       })
       // Hundredths of a point are no reason to prefer one card.
@@ -543,7 +589,7 @@ export function createSearch(engine: Engine, player: Player) {
     const locked = options.locked ?? [];
     const baseStyle = style ? styleFit(engine, base.deck.cards, base.metrics, style) : 0;
     const attempt = (keep: readonly CardId[]) => {
-      const found = climb(base.deck.cards, {
+      const found = change(base.deck.cards, {
         pool: pool(excluded),
         locked: new Set(keep),
         excluded,
@@ -570,7 +616,7 @@ export function createSearch(engine: Engine, player: Player) {
   /** Same deck idea for at least 2 elixir less in total, in at most 3 swaps. */
   function cheaper(base: BuiltDeck, options: BuildOptions = {}): BuiltDeck | null {
     const target = base.metrics.averageElixir - 0.25;
-    const found = climb(base.deck.cards, {
+    const found = change(base.deck.cards, {
       pool: pool(options.excluded),
       locked: new Set(options.locked),
       excluded: options.excluded,
@@ -587,6 +633,12 @@ export function createSearch(engine: Engine, player: Player) {
     const from = pool(excluded);
     const keep = (options.locked ?? []).filter((id) => !excluded.has(id));
     const cards = base.deck.cards.filter((id) => !excluded.has(id));
+    if (player.popular) {
+      const close = (built: BuiltDeck) => built.metrics.score + 10 * sharedCards(built.deck.cards, cards);
+      const known = nearby(cards, { pool: from, locked: new Set(keep), excluded, maxSwaps: Math.max(3, DECK_SIZE - cards.length), value: close });
+      const other = known ?? buildAround({ locked: keep, excluded });
+      return "failure" in other ? null : other;
+    }
     let best: BuiltDeck | null = null;
     const fill = (current: CardId[], left: number) => {
       if (!left) {

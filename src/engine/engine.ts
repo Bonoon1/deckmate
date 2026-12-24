@@ -5,9 +5,9 @@ import {
   SLOT_RULES,
   type SlotRule,
 } from "../config/deck-rules.ts";
+import { popularity } from "./heights.ts";
 import { buildCatalog } from "./levels.ts";
-import type { GameMode } from "./baseline.ts";
-import { compileField, compileTeams, formKey, forMode, levelLead, levelWorth, pairTable, predict, type Levels } from "./model.ts";
+import { compileField, compileTeams, formKey, forGroup, levelLead, levelWorth, pairTable, predict, type Levels } from "./model.ts";
 import { arrangeDeck, formsInSlots } from "./slots.ts";
 import { checkDeck, countRole } from "./validate.ts";
 import type {
@@ -16,6 +16,7 @@ import type {
   Collection,
   Deck,
   DeckMetrics,
+  Group,
   Matchup,
   MetaDeck,
   ModelFile,
@@ -37,6 +38,17 @@ const FULL_DATA_GAMES = 2000;
 const FULL_DISAGREEMENT = 6;
 /** Decks are scored against this many of the most played decks. */
 const FIELD_SIZE = 60;
+/**
+ * A search ends at the decks the model thinks too highly of. So of the lead over 50%
+ * of a deck that is not one of the known ones, only this part counts (in log-odds).
+ * Measured on 2026-12-24 by searching with a model of half the battles and judging
+ * with one of the other half, and with made-up results of which the truth is known.
+ */
+export const OWN_TRUST = 0.75;
+
+/** The most and the least that levels did in the collected battles, in log-odds. Nobody knows what more would do. */
+const MOST_LEAD = 1;
+const LEAST_LEAD = -2;
 
 const RARITY_EASE: Record<Rarity, number> = {
   common: 100,
@@ -54,8 +66,10 @@ export interface EngineData {
   cards: readonly ApiCard[];
   roles: RoleTable;
   model: ModelFile;
-  /** Which mode the figures are for. Without it, Trophy Road. */
-  mode?: GameMode;
+  /** Which battles the figures are for. Without it, Trophy Road. */
+  group?: Group;
+  /** The average card level at which a deck gains or loses nothing by its levels. Without it, levels are left out. */
+  normalLevel?: number | null;
   metaDecks: readonly MetaDeck[];
   /** The decks this player meets, which every deck is scored against. Without them, the known decks. */
   field?: readonly MetaDeck[];
@@ -65,14 +79,28 @@ export type Engine = ReturnType<typeof createEngine>;
 export type TeamScore = ReturnType<Engine["teams"]>;
 
 export function createEngine(data: EngineData) {
-  const { mode = "ladder" } = data;
-  const inMode = new Map<GameMode, ModelFile>();
-  const modelIn = (mode: GameMode) => {
-    const model = inMode.get(mode) ?? forMode(data.model, mode);
-    inMode.set(mode, model);
+  const { group = "ladder", normalLevel = null } = data;
+  const inGroup = new Map<Group, ModelFile>();
+  const modelIn = (group: Group) => {
+    const model = inGroup.get(group) ?? forGroup(data.model, group);
+    inGroup.set(group, model);
     return model;
   };
-  const model = modelIn(mode);
+  const model = modelIn(group);
+  /** What one level more on a card does. A higher level never hurts, whatever kind of players happened to have it. */
+  const worthOf = new Map<CardId, number>();
+  const worth = (card: CardId) => {
+    const found = worthOf.get(card) ?? Math.max(0, levelWorth(data.model, card, group) ?? 0);
+    worthOf.set(card, found);
+    return found;
+  };
+  const levelsCount = normalLevel !== null && model.levelWeight !== null;
+  /** What the player's own levels add to a deck, in log-odds. A card they do not have counts as normal. */
+  const ownLead = (cards: readonly CardId[], collection?: Collection) => {
+    if (!collection || !levelsCount) return 0;
+    const lead = cards.reduce((n, id) => n + ((collection.get(id)?.level ?? normalLevel) - normalLevel) * worth(id), 0);
+    return Math.min(MOST_LEAD, Math.max(LEAST_LEAD, lead));
+  };
   const catalog = new Map(buildCatalog(data.cards, data.roles));
 
   const formGames = new Map<string, number>();
@@ -113,7 +141,7 @@ export function createEngine(data: EngineData) {
     });
   const known = ready(data.metaDecks);
   const field = ready(data.field ?? data.metaDecks)
-    .sort((a, b) => b.meta.games - a.meta.games)
+    .sort((a, b) => popularity(b.meta) - popularity(a.meta))
     .slice(0, FIELD_SIZE);
   const scoreField = compileField(model, field);
   /** Card -> 1 for every known deck that holds it. */
@@ -126,6 +154,10 @@ export function createEngine(data: EngineData) {
     }
   });
   const shared = new Uint8Array(known.length);
+  /** Only a model that was trained and tested has shown how far a search goes too far. */
+  const doubts = model.trainedTo !== undefined;
+  const careful = (odds: number) => (odds > 0 ? OWN_TRUST * odds : odds);
+  const trustIn = ({ exact }: { exact: number }) => (exact || !doubts ? undefined : careful);
   const pairGames = pairTable(model.support.pairs);
 
   function averageElixir(cards: readonly CardId[]) {
@@ -164,8 +196,9 @@ export function createEngine(data: EngineData) {
 
   function metrics(deck: Deck, collection?: Collection): DeckMetrics {
     const { cards } = deck;
-    const result = scoreField(deck);
-    const { exact, wins, similar } = games(cards);
+    const played = games(cards);
+    const { exact, wins, similar } = played;
+    const result = scoreField(deck, ownLead(cards, collection), trustIn(played));
 
     const seen = Math.log1p(exact + 0.25 * similar) / Math.log1p(FULL_DATA_GAMES);
     let knownPairs = 0;
@@ -187,8 +220,9 @@ export function createEngine(data: EngineData) {
     const winRate = prior ? (100 * (result.mean * prior + wins)) / (prior + exact) : result.mean * 100;
     return {
       winRate,
+      evenWinRate: prior ? winRate : result.even * 100,
       cardsWinRate: result.mean * 100,
-      levelsIncluded: false,
+      levelsIncluded: !!collection && levelsCount,
       exactGames: exact,
       exactWins: wins,
       similarGames: similar,
@@ -208,15 +242,16 @@ export function createEngine(data: EngineData) {
   }
 
   /** Points of win rate a deck gains from one level more on this card, or null when nobody knows what a level does. */
-  function levelGain(deck: Deck, card: CardId): number | null {
-    const worth = levelWorth(model, card);
-    // A higher level never hurts, whatever kind of players happened to have it.
-    return worth === null ? null : (scoreField(deck, Math.max(0, worth)).mean - scoreField(deck).mean) * 100;
+  function levelGain(deck: Deck, card: CardId, collection?: Collection): number | null {
+    if (model.levelWeight === null) return null;
+    const lead = Math.min(ownLead(deck.cards, collection), MOST_LEAD - worth(card));
+    const trust = trustIn(games(deck.cards));
+    return (scoreField(deck, lead + worth(card), trust).mean - scoreField(deck, lead, trust).mean) * 100;
   }
 
   /** Known decks, hardest first. */
-  function matchups(deck: Deck): Matchup[] {
-    const { each } = scoreField(deck);
+  function matchups(deck: Deck, collection?: Collection): Matchup[] {
+    const { each } = scoreField(deck, ownLead(deck.cards, collection), trustIn(games(deck.cards)));
     return field
       .map((f, i) => ({ name: f.meta.name, deck: f.deck, winRate: each[i]! * 100 }))
       .sort((a, b) => a.winRate - b.winRate);
@@ -225,8 +260,8 @@ export function createEngine(data: EngineData) {
   /** Scores decks against these decks only, each counting the same. All chances are 0-100. */
   function against(rivals: readonly Deck[]) {
     const score = compileField(model, rivals.map((deck) => ({ deck, meta: { name: "", cards: [], games: 1, wins: 0 } })));
-    return (deck: Deck) => {
-      const { each, mean } = score(deck);
+    return (deck: Deck, collection?: Collection) => {
+      const { each, mean } = score(deck, ownLead(deck.cards, collection), trustIn(games(deck.cards)));
       return { each: each.map((p) => p * 100), mean: mean * 100 };
     };
   }
@@ -245,13 +280,16 @@ export function createEngine(data: EngineData) {
     };
   }
 
-  function weaknesses(deck: Deck): Weakness[] {
+  function weaknesses(deck: Deck, collection?: Collection): Weakness[] {
     const { cards } = deck;
     const count = (role: Role) => countRole(cards, role, catalog);
     const m = metrics(deck);
     const found: Weakness[] = [];
-    for (const hard of matchups(deck).slice(0, 2))
-      if (hard.winRate < 48) found.push({ code: "bad-matchup", matchup: hard.name, value: hard.winRate });
+    // Low levels make every matchup bad, so whether it is one depends on the cards alone.
+    const real = matchups(deck, collection);
+    matchups(deck).slice(0, 2).forEach((hard, i) => {
+      if (hard.winRate < 48) found.push({ code: "bad-matchup", matchup: hard.name, value: real[i]!.winRate });
+    });
     if (count("anti-air") <= 2) found.push({ code: "few-anti-air", value: count("anti-air") });
     if (!count("building")) found.push({ code: "no-building" });
     if (!count("small-spell")) found.push({ code: "no-small-spell" });
@@ -323,6 +361,8 @@ export function createEngine(data: EngineData) {
     arrange,
     arrangeLink,
     metrics,
+    /** What the player's levels are compared with; null when win rates leave levels out. */
+    normalLevel: levelsCount ? normalLevel : null,
     levelGain,
     matchups,
     against,
@@ -334,7 +374,7 @@ export function createEngine(data: EngineData) {
       checkDeck(deck, { catalog, slots: SLOT_RULES, ...options }),
     predict: (a: Deck, b: Deck) => predict(model, a, b) * 100,
     /** The same for a battle that was played: in its own mode, and with the levels both players had. */
-    predictPlayed: (a: Deck, b: Deck, levels: readonly [Levels, Levels], played: GameMode) =>
+    predictPlayed: (a: Deck, b: Deck, levels: readonly [Levels, Levels], played: Group) =>
       predict(modelIn(played), a, b, levelLead(data.model, ...levels, played)) * 100,
     cardName: (id: CardId) => catalog.get(id)?.name ?? `Card ${id}`,
   };

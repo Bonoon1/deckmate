@@ -327,6 +327,16 @@ describe("asking the AI", () => {
     expect(sent[1]!.facts).toContain("THE PLAYER'S LAST BATTLES");
     expect(sent[2]!.problem).toBe("The figure 99,9% is not in the facts.");
   });
+  it("sends how the cards in a question are played, also when the question before it named them", async () => {
+    const about = choose("answer_question", { about: "playing" });
+    const first = server(about, { text: "Use a building." });
+    await ask(first.post, "how do I stop Balloon?");
+    expect(first.sent[1]!.facts).toMatch(/^Balloon, how to play it: .+ Weak to: .+/m);
+    expect(first.sent[1]!.facts).not.toContain("Golem, how to play it");
+    const next = server(about, { text: "Use a building." });
+    await ask(next.post, "and what do I do after that?", { ...EMPTY, messages: [{ from: "me", text: "how do I stop Balloon?" }, { from: "app", blocks: [{ type: "text", text: "Use a building." }] }] });
+    expect(next.sent[1]!.facts).toContain("\nBalloon, how to play it: ");
+  });
   it("adds the counted battles itself, and keeps win rates out of playing tips", async () => {
     const lost = await ask(server(choose("answer_question", { about: "battles" }), { text: "You switch decks a lot." }).post, "why do I lose?");
     expect(textOf(lost.reply)).toMatch(/^You switch decks a lot\.\nCounted by the app, your last \d+ battles without duels: \d+ won, \d+ lost.*\n• .+: \d+ won, \d+ lost/);

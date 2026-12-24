@@ -75,6 +75,8 @@ export interface MetaDeck {
   cards: CardId[];
   games: number;
   wins: number;
+  /** How many people played it, each counted once a day; missing when that was not counted. */
+  players?: number;
   /** The forms these cards were played in most often. */
   forms?: Readonly<Record<string, Form>>;
 }
@@ -99,18 +101,28 @@ export interface ModelMember {
   ranked?: { cards: Weights; forms?: Weights; unusual?: number };
 }
 
+/** Trophy Road, Ranked, and the highest Ranked leagues, where decks are about equally strong and the matchup decides. */
+export type Group = "ladder" | "ranked" | "top";
+
+export interface GroupSettings {
+  /** What everything about a deck by itself is multiplied by, because without it the model was too sure. */
+  scale: number;
+  /** The same for matchups; the same number when it is missing. */
+  matchups?: number;
+  /** To add for each card, already multiplied. */
+  cards?: Weights;
+  /** What one average card level adds to `levelWeight`. */
+  level: number;
+}
+
 export interface ModelFile {
   formatVersion: 1;
   sample: boolean;
   version: string;
   trainedAt: string;
   members: ModelMember[];
-  /**
-   * Per mode: `scale` is what predictions are multiplied by, because without it the
-   * model was too sure, and `level` is what one average card level adds to
-   * `levelWeight`. Missing in models from before 2026-12-24.
-   */
-  modes?: Record<"ranked" | "ladder", { scale: number; level: number }>;
+  /** How the weights count in each group of battles. Missing in the oldest models; `top` came later than the other two. */
+  modes?: Record<"ranked" | "ladder", GroupSettings> & { top?: GroupSettings };
   /** Log-odds per average card level of difference; null until unseen battles have confirmed it. */
   levelWeight: number | null;
   /**
@@ -249,8 +261,10 @@ export interface DeckIssue {
 }
 
 export interface DeckMetrics {
-  /** 0-100, at equal levels unless levelsIncluded is true. */
+  /** 0-100, with the player's own levels when levelsIncluded is true, and otherwise at equal levels. */
   winRate: number;
+  /** 0-100, always at equal levels. */
+  evenWinRate: number;
   /** The same prediction without the results of exactly this deck, so a new deck can be compared fairly. */
   cardsWinRate: number;
   levelsIncluded: boolean;
