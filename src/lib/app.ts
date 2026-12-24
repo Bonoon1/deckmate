@@ -169,17 +169,19 @@ function build(live: LiveData | null, settings: Settings): App {
   return app;
 }
 
-const warApps = new WeakMap<App, App>();
+const otherMode = new WeakMap<App, App>();
+/** The same app for either mode, without changing what the player chose. */
+export function inMode(app: App, mode: GameMode): App {
+  if (app.mode === mode) return app;
+  const made = otherMode.get(app) ?? build(app.source, { ...app.settings, mode });
+  otherMode.set(app, made);
+  return made;
+}
 /**
  * The same app as it counts for a Clan War. The game picks opponents there by the
  * player's own trophies, so Trophy Road is what comes closest, whatever mode is chosen.
  */
-export function warApp(app: App): App {
-  if (app.mode === "ladder") return app;
-  const made = warApps.get(app) ?? build(app.source, { ...app.settings, mode: "ladder" });
-  warApps.set(app, made);
-  return made;
-}
+export const warApp = (app: App): App => inMode(app, "ladder");
 
 let last: { live: LiveData | null; settings: Settings; app: App } | null = null;
 /** Building takes a moment, so the same data gives the same app object. */
