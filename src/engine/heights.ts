@@ -20,6 +20,11 @@ export interface HeightStats extends Height {
   /** The average card level of those decks. Missing in statistics from before 2026-12-25. */
   level?: number;
   decks: DeckStat[];
+  /**
+   * Everyone there who plays another deck than those: how many people, each counted once
+   * a day, and an even sample of their decks. Missing in statistics from before 2026-12-25.
+   */
+  others?: { players: number; decks: Pick<DeckStat, "cards" | "forms">[] };
 }
 /** Where a player stands in one mode. */
 export interface Place {
@@ -44,6 +49,8 @@ export const ENOUGH_GAMES = 1000;
 
 export interface Opponents {
   decks: DeckStat[];
+  /** The sample of all other decks there, each standing for as many people as it should. Empty when that was not collected. */
+  others: DeckStat[];
   /** Played decks behind them. */
   games: number;
   /** The heights they come from, in words. */
@@ -123,9 +130,13 @@ export function opponentsFor(stats: StatsFile, place: Place): Opponents | null {
   const found = { own: own ? rangeName(own) : placeName(place), ownGames: own?.games ?? 0 };
   const merged = addDecks(used.map((h) => h.decks));
   // Statistics from before heights were counted, or hardly any battles with a known height.
-  if (!merged.length) return { ...found, decks, games: 2 * battles, range: "every height", exact: false, level: null };
+  if (!merged.length) return { ...found, decks, others: [], games: 2 * battles, range: "every height", exact: false, level: null };
   used.sort((a, b) => (a.league ?? 0) - (b.league ?? 0) || a.from - b.from);
   const games = used.reduce((n, h) => n + h.games, 0);
   const level = used.every((h) => h.level !== undefined) ? used.reduce((n, h) => n + h.level! * h.games, 0) / games : null;
-  return { ...found, decks: merged, games, range: rangeName(used[0]!, used.at(-1)), exact: used.length === 1 && used[0] === own && games >= ENOUGH_GAMES, level };
+  // Without the others at every one of these heights, the popular decks of some would count for too little.
+  const others = used.every((h) => h.others)
+    ? used.flatMap(({ others }) => others!.decks.map((deck) => ({ ...deck, games: 0, wins: 0, players: others!.players / others!.decks.length })))
+    : [];
+  return { ...found, decks: merged, others, games, range: rangeName(used[0]!, used.at(-1)), exact: used.length === 1 && used[0] === own && games >= ENOUGH_GAMES, level };
 }

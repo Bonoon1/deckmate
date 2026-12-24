@@ -102,7 +102,7 @@ export function leagueDoubt({ player, battles, place }: Pick<App, "player" | "ba
 export function opponentsNote({ opponents }: Pick<App, "opponents">): string {
   if (!opponents) return "";
   const { exact, range, games, own, ownGames } = opponents;
-  if (exact) return `Every deck is scored against what is played most around you: ${range}, from ${whole(games)} played decks.`;
+  if (exact) return `Every deck is scored against what is played ${opponents.others.length ? "" : "most "}around you: ${range}, from ${whole(games)} played decks.`;
   const little = games < ENOUGH_GAMES ? " That is still too little to be sure what you will meet." : "";
   return ownGames === games
     ? `Every deck is scored against what is played around you: ${range}, from only ${whole(games)} played decks.${little}`
@@ -155,7 +155,7 @@ function makeEngine(live: LiveData | null, place: Place, usual: number | null, e
           group: groupOf(place.mode, place.league),
           normalLevel,
           metaDecks: metaDecksFrom(estimate, catalog, !pastBeginner(place)),
-          ...(opponents ? { field: withNames(opponents.decks, catalog) } : {}),
+          ...(opponents ? { field: withNames(opponents.decks, catalog), others: withNames(opponents.others, catalog) } : {}),
         }
       : { ...sampleEngineData, cards },
   );

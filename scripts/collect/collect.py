@@ -46,6 +46,9 @@ KEEP_DAYS = 30
 PERIODS = (1, 7, 30)
 MAX_DECKS = 200
 HEIGHT_DECKS = 60
+OTHER_DECKS = 60
+"""How many of the other decks at a height stand for all of them. Most people play a deck that hardly anyone
+else does, and against the popular decks alone an average Trophy Road deck seemed to win 55% (2026-12-24)."""
 MIN_PLAYERS = 3
 """A battle log holds many games of one player, so games alone would make one player's deck look popular.
 Codes change daily, so three can still be one person on three days: two on the same day prove there are more."""
@@ -476,6 +479,18 @@ def popular(games, won, layouts, players, most):
     return decks
 
 
+def height_decks(sides):
+    """The popular decks at one height, and an even sample of what everyone else plays there."""
+    decks = popular(*count_decks(sides), HEIGHT_DECKS)
+    listed = {tuple(sorted(deck["cards"])) for deck in decks}
+    # Someone who plays a deck all day counts once, as in "players".
+    others = {(day, side["p"], deck_key(side)): side for side, _, day in sides if tuple(deck_key(side)) not in listed}
+    kept = list(others.values())
+    step = max(1, len(kept) / OTHER_DECKS)
+    sample = [as_deck([(card[0], card[2]) for card in kept[int(i * step)]["k"]]) for i in range(min(OTHER_DECKS, len(kept)))]
+    return {"decks": decks, "others": {"players": len(kept), "decks": sample}}
+
+
 def mode_stats(battles, now, since):
     # The rare draws have no winner, so they say nothing about a win rate.
     battles = [b for b in battles if b["a"]["c"] != b["b"]["c"]]
@@ -519,7 +534,7 @@ def mode_stats(battles, now, since):
                 **place(where),
                 "games": len(sides[where]),
                 "level": round(levels[where] / len(sides[where]), 2),
-                "decks": popular(*count_decks(sides[where]), HEIGHT_DECKS),
+                **height_decks(sides[where]),
             }
             for where in HEIGHTS
             if where in sides

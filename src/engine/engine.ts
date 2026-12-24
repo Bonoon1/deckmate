@@ -36,7 +36,7 @@ const KNOWN_PAIR_GAMES = 100;
 const FULL_DATA_GAMES = 2000;
 /** Win rate spread in points at which the models count as fully disagreeing. */
 const FULL_DISAGREEMENT = 6;
-/** Decks are scored against this many of the most played decks. */
+/** Decks are scored against this many of the most played decks, next to a sample of all others. */
 const FIELD_SIZE = 60;
 /**
  * A search ends at the decks the model thinks too highly of. So of the lead over 50%
@@ -71,8 +71,10 @@ export interface EngineData {
   /** The average card level at which a deck gains or loses nothing by its levels. Without it, levels are left out. */
   normalLevel?: number | null;
   metaDecks: readonly MetaDeck[];
-  /** The decks this player meets, which every deck is scored against. Without them, the known decks. */
+  /** The popular decks this player meets, which every deck is scored against. Without them, the known decks. */
   field?: readonly MetaDeck[];
+  /** A sample of the other decks this player meets. They count in every win rate, but nobody knows them by name. */
+  others?: readonly MetaDeck[];
 }
 
 export type Engine = ReturnType<typeof createEngine>;
@@ -147,7 +149,8 @@ export function createEngine(data: EngineData) {
   const field = ready(data.field ?? data.metaDecks)
     .sort((a, b) => popularity(b.meta) - popularity(a.meta))
     .slice(0, FIELD_SIZE);
-  const scoreField = compileField(model, field);
+  // The popular decks come first, so a place in `field` is the same place in the results.
+  const scoreField = compileField(model, [...field, ...ready(data.others ?? [])]);
   /** Card -> 1 for every known deck that holds it. */
   const holds = new Map<CardId, Uint8Array>();
   known.forEach(({ meta }, i) => {
@@ -324,7 +327,7 @@ export function createEngine(data: EngineData) {
       const swapped = { cards, forms: { ...from.forms, ...(form ? { [id]: form } : {}) } };
       let best = -1;
       let gain = 0;
-      scoreField(swapped).each.forEach((p, i) => {
+      scoreField(swapped).each.slice(0, field.length).forEach((p, i) => {
         const g = (p - before[i]!) * 100;
         if (g > gain) [best, gain] = [i, g];
       });

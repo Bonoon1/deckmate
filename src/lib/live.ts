@@ -155,6 +155,9 @@ const isDecks = (x: unknown) =>
       typeof d.wins === "number" &&
       (d.players === undefined || typeof d.players === "number"),
   );
+/** Nothing was counted for these decks, so only the cards and forms have to be right. */
+const areUncounted = (x: unknown) => Array.isArray(x) && isDecks(x.map((d: unknown) => (isObject(d) ? { ...d, games: 0, wins: 0 } : d)));
+const isOthers = (x: unknown) => x === undefined || (isObject(x) && isNumber(x.players) && areUncounted(x.decks));
 const isHeight = (x: unknown): x is Json & Height =>
   isObject(x) && (x.league === null || isId(x.league)) && typeof x.from === "number" && (x.to === null || typeof x.to === "number");
 const isMode = (x: unknown): x is ModeStats =>
@@ -170,15 +173,14 @@ const isMode = (x: unknown): x is ModeStats =>
       p.cards.every((c) => Array.isArray(c) && c.length === 3 && c.every((n) => typeof n === "number")),
   ) &&
   isDecks(x.decks) &&
-  (x.heights === undefined || (Array.isArray(x.heights) && x.heights.every((h) => isHeight(h) && typeof h.games === "number" && (h.level === undefined || isNumber(h.level)) && isDecks(h.decks))));
+  (x.heights === undefined || (Array.isArray(x.heights) && x.heights.every((h) => isHeight(h) && typeof h.games === "number" && (h.level === undefined || isNumber(h.level)) && isDecks(h.decks) && isOthers(h.others))));
 
 const isDuo = (x: unknown): x is DuoStats =>
   isObject(x) &&
   [x.battles, x.days, x.recent].every(isNumber) &&
   (x.level === null || isId(x.level)) &&
   Array.isArray(x.teams) &&
-  // Nothing was counted for these decks, so only the cards and forms have to be right.
-  x.teams.every((team) => Array.isArray(team) && team.length === 2 && isDecks(team.map((d) => (isObject(d) ? { ...d, games: 1, wins: 0 } : d)))) &&
+  x.teams.every((team) => Array.isArray(team) && team.length === 2 && areUncounted(team)) &&
   isDecks(x.decks);
 
 export function readStats(x: unknown): StatsFile | null {

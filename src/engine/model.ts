@@ -190,12 +190,12 @@ export function compileTeams(model: ModelFile, rivals: readonly Team[]) {
 }
 
 export interface FieldResult {
-  /** Win rate (0-1) against each known deck, in the same order. */
+  /** Win rate (0-1) against each deck, in the same order. */
   each: number[];
   mean: number;
   /** The mean without a lead. */
   even: number;
-  /** Spread between known decks. */
+  /** Spread between those decks. */
   deviation: number;
   /** Spread between the models in the ensemble. */
   disagreement: number;
