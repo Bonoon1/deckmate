@@ -1,4 +1,5 @@
 import { DECK_SIZE } from "../config/deck-rules.ts";
+import { popularity } from "./heights.ts";
 import type { CardId, Deck, Form, Group, GroupSettings, MetaDeck, ModelFile, ModelMember, Team, Weights } from "./types.ts";
 
 export const pairKey = (a: CardId, b: CardId) => (a < b ? `${a}-${b}` : `${b}-${a}`);
@@ -224,8 +225,8 @@ export function pairTable(weights: Weights | undefined): (a: CardId, b: CardId) 
 
 /** Tables that make scoring one deck against the whole field cheap. */
 export function compileField(model: ModelFile, field: readonly { deck: Deck; meta: MetaDeck }[]) {
-  const totalGames = field.reduce((n, f) => n + f.meta.games, 0);
-  const popularity = field.map((f) => f.meta.games / totalGames);
+  const everyone = field.reduce((n, f) => n + popularity(f.meta), 0);
+  const met = field.map((f) => popularity(f.meta) / everyone);
   const uses = pairTable(model.support.pairs);
   const strange = field.map((f) => strangeness(model, f.deck.cards, uses));
   const members = model.members.map((member) => {
@@ -247,7 +248,7 @@ export function compileField(model: ModelFile, field: readonly { deck: Deck; met
   const total = new Float64Array(field.length);
   const x = new Float64Array(field.length);
 
-  const averageOf = (chances: readonly number[]) => chances.reduce((n, p, i) => n + popularity[i]! * p, 0);
+  const averageOf = (chances: readonly number[]) => chances.reduce((n, p, i) => n + met[i]! * p, 0);
 
   /**
    * `lead` is one in log-odds that has nothing to do with the cards, such as higher levels.
@@ -272,7 +273,7 @@ export function compileField(model: ModelFile, field: readonly { deck: Deck; met
       for (let i = 0; i < x.length; i++) {
         const logit = x[i]! - opponent[i]!;
         total[i]! += member.share * logit;
-        mean += popularity[i]! * sigmoid(logit);
+        mean += met[i]! * sigmoid(logit);
       }
       return mean;
     });
@@ -284,7 +285,7 @@ export function compileField(model: ModelFile, field: readonly { deck: Deck; met
     const each = lead ? chances(believed + lead) : fair;
     const mean = lead ? averageOf(each) : even;
     let variance = 0;
-    each.forEach((p, i) => (variance += popularity[i]! * (p - mean) ** 2));
+    each.forEach((p, i) => (variance += met[i]! * (p - mean) ** 2));
     const average = means.reduce((a, b) => a + b, 0) / means.length;
     return {
       each,

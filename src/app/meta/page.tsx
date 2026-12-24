@@ -23,7 +23,7 @@ const MIN_USES = 50;
 function PopularDeck({ deck, battles }: { deck: DeckStat; battles: number }) {
   const { engine } = useApp();
   const shape = { cards: deck.cards, forms: deck.forms };
-  const facts = `${percent(deck.wins, deck.games)} won, ${whole(deck.games)} games, ${percent(deck.games, 2 * battles)} of decks`;
+  const facts = `${percent(deck.wins, deck.games)} won, ${whole(deck.games)} games${deck.players ? ` by ${whole(deck.players)} players` : ""}, ${percent(deck.games, 2 * battles)} of decks`;
   return (
     <li>
       <DeckCard deck={shape} title={deckName(engine, shape)} facts={facts} folded />
@@ -89,6 +89,7 @@ function Mode({ stats, mode }: { stats: ModeStats; mode: GameMode }) {
         <p className="note">
           From {whole(stats.battles)} battles, {stats.from && <When date={new Date(stats.from)} />} to{" "}
           {stats.to && <When date={new Date(stats.to)} />}. Tap a card to see what goes with it and what beats it.
+          {decks[0]?.players !== undefined && " The deck most people play comes first; someone who plays it on two days counts twice."}
         </p>
         {decks.length ? (
           <ul className="deck-list">

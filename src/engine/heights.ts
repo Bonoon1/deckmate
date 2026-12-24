@@ -84,15 +84,26 @@ function distance(height: Height, place: Place): number {
 
 export const isAt = (height: Height, place: Place) => distance(height, place) === 0;
 
-/** Adds up the same decks from several heights, most played first. */
+/**
+ * How popular a deck is. A battle log holds up to thirty games of one person, so
+ * people say more than games: measured on 2026-12-24, they told clearly better
+ * what was played the next day.
+ */
+export const popularity = ({ players, games }: Pick<DeckStat, "players" | "games">): number => players ?? games;
+
+/** Adds up the same decks from several heights, most popular first. */
 export function addDecks(lists: readonly (readonly DeckStat[])[]): DeckStat[] {
   const all = new Map<string, DeckStat>();
   for (const deck of lists.flat()) {
     const key = deck.cards.toSorted((a, b) => a - b).join();
     const known = all.get(key);
-    all.set(key, known ? { ...known, games: known.games + deck.games, wins: known.wins + deck.wins } : deck);
+    all.set(key, known ? { ...known, ...sumOf(known, deck) } : deck);
   }
-  return [...all.values()].sort((a, b) => b.games - a.games);
+  return [...all.values()].sort((a, b) => popularity(b) - popularity(a) || b.games - a.games);
+}
+function sumOf(a: DeckStat, b: DeckStat): Pick<DeckStat, "games" | "wins" | "players"> {
+  const counted = a.players !== undefined && b.players !== undefined;
+  return { games: a.games + b.games, wins: a.wins + b.wins, ...(counted ? { players: a.players! + b.players! } : {}) };
 }
 
 /**

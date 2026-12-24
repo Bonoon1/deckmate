@@ -75,6 +75,8 @@ export interface MetaDeck {
   cards: CardId[];
   games: number;
   wins: number;
+  /** How many people played it, each counted once a day; missing when that was not counted. */
+  players?: number;
   /** The forms these cards were played in most often. */
   forms?: Readonly<Record<string, Form>>;
 }

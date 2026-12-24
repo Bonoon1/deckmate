@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { askAi, type Post } from "../src/lib/ask.ts";
 import { readChoice } from "../src/chat/ai.ts";
 import type { Reply } from "../src/chat/respond.ts";
-import { createSearch, DECK_SIZE, metaDecksFrom, mostApart, seededRandom, sharedCards, WAR_DECKS, type BuiltDeck, type CardId, type Collection } from "../src/engine/index.ts";
+import {
+  addDecks, createEngine, createSearch, DECK_SIZE, metaDecksFrom, mostApart, opponentsFor, pastBeginner, seededRandom, sharedCards, WAR_DECKS, withNames,
+  type BuiltDeck, type CardId, type Collection, type DeckStat, type HeightStats, type StatsFile,
+} from "../src/engine/index.ts";
 import { appFor } from "../src/lib/app.ts";
 import { findTeams } from "../src/lib/duo.ts";
 import type { LiveData } from "../src/lib/live.ts";
@@ -121,6 +124,31 @@ it("counts a deck that is only popular at one height, and no games twice", () =>
   const [before, after] = [sampleStats!, stats].map((s) => metaDecksFrom(s, engine.catalog));
   expect(after!.slice(0, before!.length)).toEqual(before);
   expect(after!.slice(before!.length)).toMatchObject([{ cards: local.cards, games: 18, wins: 10 }]);
+});
+
+describe("how popular a deck is", () => {
+  const { modes } = sampleStats!;
+  const [first, second, third] = modes.ranked.decks;
+  const at = (from: number, to: number, decks: DeckStat[]) => ({ league: null, from, to, games: 5000, decks });
+  const withHeights = (...heights: HeightStats[]): StatsFile => ({ ...sampleStats!, modes: { ranked: { ...modes.ranked, decks: [first!, second!], heights: [] }, ladder: { ...modes.ladder, decks: [first!], heights } } });
+
+  it("goes by people, because one person can fill a list with games", () => {
+    const crowd = { ...first!, games: 40, wins: 20, players: 30 };
+    const loner = { ...second!, games: 90, wins: 45, players: 3 };
+    expect(addDecks([[loner, crowd], [crowd]]).map((d) => [d.games, d.players])).toEqual([[80, 60], [90, 3]]);
+    const field = opponentsFor(withHeights(at(8000, 9000, [loner, crowd])), { mode: "ladder", league: null, rating: 8500 })!.decks;
+    const rate = (decks: DeckStat[]) => createEngine({ ...sampleEngineData, field: withNames(decks, engine.catalog) }).metrics({ cards: third!.cards, forms: {} }).winRate;
+    const [both, a, b] = [field, [crowd], [loner]].map(rate);
+    expect(both).toBeCloseTo((30 * a! + 3 * b!) / 33, 6);
+  });
+  it("leaves out what only beginners play, except for a beginner", () => {
+    const stats = withHeights(at(0, 3000, [first!, third!]), at(6000, 7000, [first!]));
+    const cards = (beginner: boolean) => metaDecksFrom(stats, engine.catalog, beginner).map((d) => d.cards);
+    expect(cards(true)).toEqual([first!, second!, third!].map((d) => d.cards));
+    expect(cards(false)).toEqual([first!, second!].map((d) => d.cards));
+    expect([4999, 5000].map((rating) => pastBeginner({ mode: "ladder", league: null, rating }))).toEqual([false, true]);
+    expect(pastBeginner({ mode: "ranked", league: 1, rating: 0 })).toBe(true);
+  });
 });
 
 const live: LiveData = { fetchedAt: "2026-12-23T21:00:00Z", player: samplePlayer, battles: sampleBattles, cards: [...sampleEngineData.cards], stats: sampleStats, model: null, training: null };

@@ -115,7 +115,7 @@ function Result({ count, league }: { count: Count; league: number | null }) {
             ? `In your league a card above level ${cap} counts as level ${cap}, so the levels below are the ones that count there.`
             : league
               ? "In your league every card plays at your own level."
-              : "Your own card levels count until you choose a league."}
+              : "Cards are chosen by your own levels until you choose a league."}
         </p>
       )}
       {result.decks.map((d) => (

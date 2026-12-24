@@ -5,6 +5,7 @@ import {
   SLOT_RULES,
   type SlotRule,
 } from "../config/deck-rules.ts";
+import { popularity } from "./heights.ts";
 import { buildCatalog } from "./levels.ts";
 import { compileField, compileTeams, formKey, forGroup, levelLead, levelWorth, pairTable, predict, type Levels } from "./model.ts";
 import { arrangeDeck, formsInSlots } from "./slots.ts";
@@ -140,7 +141,7 @@ export function createEngine(data: EngineData) {
     });
   const known = ready(data.metaDecks);
   const field = ready(data.field ?? data.metaDecks)
-    .sort((a, b) => b.meta.games - a.meta.games)
+    .sort((a, b) => popularity(b.meta) - popularity(a.meta))
     .slice(0, FIELD_SIZE);
   const scoreField = compileField(model, field);
   /** Card -> 1 for every known deck that holds it. */

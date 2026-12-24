@@ -16,6 +16,7 @@ import {
   groupOf,
   hasEstimate,
   metaDecksFrom,
+  pastBeginner,
   leagueName,
   openSlots,
   SERIES_SLOTS,
@@ -153,7 +154,7 @@ function makeEngine(live: LiveData | null, place: Place, usual: number | null, e
           model: model ?? baselineModel(estimate),
           group: groupOf(place.mode, place.league),
           normalLevel,
-          metaDecks: metaDecksFrom(estimate, catalog),
+          metaDecks: metaDecksFrom(estimate, catalog, !pastBeginner(place)),
           ...(opponents ? { field: withNames(opponents.decks, catalog) } : {}),
         }
       : { ...sampleEngineData, cards },

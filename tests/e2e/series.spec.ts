@@ -36,7 +36,7 @@ for (const width of [375, 430])
     // Four decks and 32 different cards, at the player's own levels while no league is chosen.
     await expect(page.locator(".deck")).toHaveCount(4);
     expect(new Set(await names(page)).size).toBe(32);
-    await expect(page.getByText("Your own card levels count until you choose a league.")).toBeVisible();
+    await expect(page.getByText("Cards are chosen by your own levels until you choose a league.")).toBeVisible();
     expect(Math.max(...(await levels(page)))).toBeGreaterThan(12);
     await expect(page.getByText("Crown Series opens at")).toHaveCount(0);
     await shot(page, `${width}-series-1`);

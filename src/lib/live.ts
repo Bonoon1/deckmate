@@ -152,7 +152,8 @@ const isDecks = (x: unknown) =>
       isObject(d.forms) &&
       Object.values(d.forms).every((f) => f === "evolution" || f === "hero") &&
       typeof d.games === "number" &&
-      typeof d.wins === "number",
+      typeof d.wins === "number" &&
+      (d.players === undefined || typeof d.players === "number"),
   );
 const isHeight = (x: unknown): x is Json & Height =>
   isObject(x) && (x.league === null || isId(x.league)) && typeof x.from === "number" && (x.to === null || typeof x.to === "number");
