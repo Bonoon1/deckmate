@@ -82,6 +82,8 @@ const MOST_DECKS = 5;
 const LOW_LEVEL_COST = 1.5;
 /** A search finds decks the model thinks too highly of, so in a war a deck that people really play gets this many points. */
 const PROVEN_DECK = 2;
+/** Of popular decks that differ in one card the most played one comes out, unless another scores this much higher. */
+const CLEARLY_BETTER = 1;
 /** Smaller differences are noise, so they are not called an improvement. */
 export const MIN_GAIN = 0.3;
 
@@ -145,6 +147,7 @@ export function createSearch(engine: Engine, player: Player) {
   const wish = (metrics: DeckMetrics) => preference(metrics, player.priorities);
   const mostWish = mostPreference(player.priorities);
   const worth = ({ metrics }: BuiltDeck) => metrics.score + wish(metrics);
+  const played = (cards: readonly CardId[]) => engine.played(cards) > 0;
   const unwanted = (cards: readonly CardId[], locked?: ReadonlySet<CardId>) =>
     cards.reduce((n, id) => n + (never.has(id) && !locked?.has(id) ? 1 : 0), 0);
 
@@ -157,7 +160,7 @@ export function createSearch(engine: Engine, player: Player) {
     return deck && measure(deck);
   };
   const valid = (cards: readonly CardId[], excluded?: ReadonlySet<CardId>) =>
-    isValidSet(cards, { catalog, collection, slots, excluded });
+    isValidSet(cards, { catalog, collection, slots, excluded, played });
 
   const playableCards = [...collection.values()].filter((c) => (catalog.get(c.id)?.roles.length ?? 0) > 0);
   const levels = playableCards.map((c) => c.level).sort((a, b) => b - a);
@@ -261,6 +264,14 @@ export function createSearch(engine: Engine, player: Player) {
     return picked;
   }
 
+  /** Many popular decks have a twin with one other card. Of those, the one that most people play. */
+  function mostPlayed<T extends BuiltDeck>(built: T, among: readonly T[], value: (built: T) => number): T {
+    const enough = value(built) - CLEARLY_BETTER;
+    return among
+      .filter(({ deck }) => sharedCards(deck.cards, built.deck.cards) === DECK_SIZE - 1)
+      .reduce((best, twin) => (engine.played(twin.deck.cards) > engine.played(best.deck.cards) && value(twin) >= enough ? twin : best), built);
+  }
+
   function randomDeck(from: readonly CardId[], locked: readonly CardId[], random: () => number, excluded?: ReadonlySet<CardId>): CardId[] | null {
     const pick = (ids: readonly CardId[]) => ids[Math.floor(random() * ids.length)];
     const withRole = (...roles: string[]) =>
@@ -303,7 +314,13 @@ export function createSearch(engine: Engine, player: Player) {
       .map((built) => ({ built, low: built.deck.cards.filter((id) => tooLow(id, deckFloor)).length }))
       .sort((a, b) => a.low - b.low || worth(b.built) - worth(a.built));
     const take = (list: typeof good, most: number) => {
-      for (const { built } of list) if (decks.length < most && different(built.deck.cards)) decks.push(built);
+      const among = list.map((d) => d.built);
+      for (const built of among) {
+        if (decks.length >= most) break;
+        if (!different(built.deck.cards)) continue;
+        const twin = mostPlayed(built, among, worth);
+        decks.push(different(twin.deck.cards) ? twin : built);
+      }
     };
     take(good.filter((d) => !d.low), player.popular ? MOST_DECKS : ENOUGH_DECKS);
     if (decks.length < ENOUGH_DECKS)
@@ -437,7 +454,14 @@ export function createSearch(engine: Engine, player: Player) {
     const choose = () => pickDifferent([...found.values()], worthPlaying, shared);
     if (player.popular) {
       const known = ideasAround({ locked: cards });
-      return "failure" in known ? known : { decks: pickDifferent(known, worthPlaying, shared).map(suggestion) };
+      if ("failure" in known) return known;
+      const picked: Idea[] = [];
+      for (const built of pickDifferent(known, worthPlaying, shared, known.length)) {
+        const twin = mostPlayed(built, known, worthPlaying);
+        const fits = (d: BuiltDeck) => picked.every((p) => sharedCards(p.deck.cards, d.deck.cards) <= shared);
+        if (picked.length < ANSWERS && (fits(twin) || fits(built))) picked.push(fits(twin) ? twin : built);
+      }
+      return { decks: picked.map(suggestion) };
     }
     const fill = (current: readonly CardId[], next: number) => {
       if (current.length === DECK_SIZE) return void (valid(current) && add(build(current)));
@@ -477,7 +501,7 @@ export function createSearch(engine: Engine, player: Player) {
         let best: (TestedSwap & { value: number }) | null = null;
         for (const id of from) {
           const cards = deck.cards.with(i, id);
-          const built = isValidSet(cards, { catalog, slots }) ? build(cards, deck.forms) : null;
+          const built = isValidSet(cards, { catalog, slots, played }) ? build(cards, deck.forms) : null;
           const value = built ? worth(built) : -Infinity;
           if (built && value > (best?.value ?? -Infinity))
             best = { out, in: id, built, scoreChange: built.metrics.score - base.metrics.score, value };

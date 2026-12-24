@@ -256,7 +256,7 @@ export function knowledgeLines({ engine }: Pick<AppData, "engine">, book: Knowle
 /** Everything the app knows, as text. Every figure is counted or predicted by the app. */
 export function allData(app: AppData, deck: Deck | null, title: string, knowledge: readonly string[] = []): string {
   const { engine, stats, collection } = app;
-  const lines = [sourceNote(app), ...(app.opponents ? [`The player plays ${COLLECTED.find(([m]) => m === app.mode)![1]}, at ${app.opponents.own}. Scores and matchups are against the most played decks at ${app.opponents.range}.`] : [])];
+  const lines = [sourceNote(app), ...(app.opponents ? [`The player plays ${COLLECTED.find(([m]) => m === app.mode)![1]}, at ${app.opponents.own}. Scores are against ${app.opponents.others.length ? "a fair sample of what people play" : "the most played decks"} at ${app.opponents.range}, matchups against the most played decks there.`] : [])];
   if (deck) {
     lines.push("", "THE DECK BEING DISCUSSED", deckLine(app, title, deck));
     lines.push(...engine.weaknesses(deck, collection).map((w) => `Weak spot: ${TEXT.en.weak(w)}`), ...matchupLines(app, title, deck));

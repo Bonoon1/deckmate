@@ -189,6 +189,23 @@ class Training(unittest.TestCase):
         modes = model["evaluation"]["modes"]
         self.assertGreater(min(modes["ranked"]["accuracy"], modes["ladder"]["accuracy"]), 0.55)
 
+    def test_learns_what_cards_do_differently_in_the_lower_leagues(self):
+        """The same cards, but in league 3 the strong ones are the weak ones, and in league 7 nothing changes."""
+        turn = lambda b: {**b, "a": {**b["a"], "c": b["b"]["c"]}, "b": {**b["b"], "c": b["a"]["c"]}}  # noqa: E731
+        low = lambda b: turn({**b, "l": 3, "a": {**b["a"], "r": 0}, "b": {**b["b"], "r": 0}})  # noqa: E731
+        ranked = [b for b in world(8000, seed=4) if b["m"] == "ranked"]
+        battles = [low(b) if i % 2 else {**b, "l": 7} for i, b in enumerate(ranked)]
+        plain = {"cards": 30, "pairs": None, "matchups": None, "ranked": 300}
+        right = []
+        for low_strength in ({}, {"low": 10}):
+            with mock.patch.object(t, "CANDIDATES", [{**plain, **low_strength}]), mock.patch.object(t, "verdict", return_value=None):
+                model, _ = quiet(battles)
+            heights = {h["league"]: h["accuracy"] for h in model["evaluation"]["heights"]}
+            right.append((heights[3], heights[7]))
+            self.assertEqual("cards" in model["modes"]["ranked"], bool(low_strength))
+        self.assertLess(min(right[0]), 0.55)
+        self.assertGreater(min(right[1]), 0.55)
+
     def test_swapping_the_decks_mirrors_the_chance(self):
         for b in self.battles[:50]:
             a, z = ([[k[0], k[2]] for k in b[s]["k"]] for s in "ab")
@@ -217,6 +234,24 @@ class Levels(unittest.TestCase):
                 report, _ = t.check_levels(data, parts, weights, known, test)
             self.assertGreater(report["trained"] - report["tested"], 2 * (report["trainedError"] ** 2 + report["testedError"] ** 2) ** 0.5)
             self.assertEqual(report["reliable"], reliable)
+
+    def test_more_ranked_battles_in_the_test_change_nothing(self):
+        """A level is worth more in Ranked. When only the share of Ranked grows, levels are as reliable as before."""
+        r = np.random.default_rng(6)
+        n = 200_000
+        data = mock.Mock(ids=np.arange(8), roles=np.zeros((8, 1)), cards=np.zeros((2, n, 8), dtype=int))
+        data.levels = np.stack([r.normal(14, 0.7, n), r.normal(14, 0.7, n)])
+        data.card_levels = np.repeat(data.levels[:, :, None], 8, axis=2)
+        gap, half = data.levels[0] - data.levels[1], np.arange(n) < n // 2
+        ranked = r.random(n) < np.where(half, 0.03, 0.4)
+        data.won = (r.random(n) < 1 / (1 + np.exp(-gap * (0.45 + 0.6 * ranked)))).astype(float)
+        weights = {"levels": np.array([0.45, 0.6, 0]), "nuisance": np.zeros(1)}
+        parts = {"levels": csr_matrix(np.column_stack([gap, gap * ranked, 0 * gap])), "nuisance": csr_matrix((n, 1))}
+        with mock.patch.object(t, "predict_log_odds", return_value=np.zeros(n)):
+            report, _ = t.check_levels(data, parts, weights, np.flatnonzero(half), np.flatnonzero(~half))
+        self.assertTrue(report["reliable"], report)
+        self.assertAlmostEqual(report["trained"], 0.45, delta=0.03)
+        self.assertAlmostEqual(report["tested"], 0.45, delta=0.03)
 
     def outcome(self, level, needed=300):
         few = [{"cards": 30, "pairs": None, "matchups": 30}]

@@ -46,6 +46,17 @@ describe("opponents at the player's height", () => {
     for (const old of [undefined, []]) expect(opponentsFor(stats("ladder", old), ladder(7000))).toMatchObject({ range: "every height", exact: false, games: 18000 });
     expect(opponentsFor({ ...sampleStats, modes: { ...sampleStats.modes, ladder: { battles: 0, from: null, to: null, periods: [], decks: [] } } }, ladder(7000))).toBeNull();
   });
+  it("adds the sample of all other decks, each for as many people as it stands for", () => {
+    const others = (players: number, ...first: number[]) => ({ players, decks: first.map((n) => ({ cards: deck(n, 0).cards, forms: {} })) });
+    const [low, high] = [{ ...height(null, 6000, 7000, 600, deck(1, 30)), others: others(90, 200, 300, 400) }, { ...height(null, 7000, 8000, 800, deck(1, 5)), others: others(10, 500) }];
+    expect(opponentsFor(stats("ladder", [low, high]), ladder(7100))!.others.map((d) => [d.cards[0], d.players])).toEqual([[200, 30], [300, 30], [400, 30], [500, 10]]);
+    // Half a sample would make the decks of one height count for too much.
+    expect(opponentsFor(stats("ladder", [low, { ...high, others: undefined }]), ladder(7100))!.others).toEqual([]);
+    const file = stats("ladder", [low, high]);
+    expect(readStats(JSON.parse(JSON.stringify(file)))).toEqual(JSON.parse(JSON.stringify(file)));
+    for (const bad of [{ players: 9 }, { players: "9", decks: [] }, { players: 9, decks: [{ cards: [1], forms: {} }] }, []])
+      expect(readStats(stats("ladder", [low, { ...high, others: bad as never }]))).toBeNull();
+  });
   it("names heights in words", () => {
     expect(rangeName(height(null, 0, 3000, 0))).toBe("below 3,000 trophies");
     expect(rangeName(height(7, 0, 2000, 0), height(7, 2400, null, 0))).toBe("League 7 (Ultimate Champion)");
@@ -59,6 +70,38 @@ const live = (extra: Partial<LiveData> = {}): LiveData => ({
   stats: { ...sampleStats, sample: false }, model: null, training: null, ...extra,
 });
 const settings = (change: object) => ({ ...DEFAULT_SETTINGS, ...change });
+
+describe("opponents that hardly anyone knows", () => {
+  const { heights } = sampleStats.modes.ranked;
+  // As many people as play all popular decks together, and a deck without a single card that hits air.
+  const [mine] = heights!.filter((h) => h.league === 4);
+  const people = mine!.decks.reduce((n, d) => n + (d.players ?? d.games), 0);
+  const rare = ids("Golem, Knight, Valkyrie, Bomber, Cannon, Skeletons, The Log, Rage");
+  const app = (others?: HeightStats["others"]) =>
+    appFor(live({ stats: { ...stats("ranked", heights!.map((h) => (h === mine ? { ...h, others } : h))), sample: false }, model: { ...sampleEngineData.model, sample: false } }), settings({ mode: "ranked" }));
+  const [before, after] = [app(), app({ players: people, decks: [{ cards: rare, forms: {} }] })];
+  const hog = { cards: ids("Hog Rider, Musketeer, Ice Golem, Ice Spirit, Skeletons, Cannon, Fireball, The Log"), forms: {} };
+
+  it("count in every win rate for as often as they are met", () => {
+    const [popular, all] = [before, after].map(({ engine }) => engine.metrics(hog).evenWinRate) as [number, number];
+    const against = before.engine.against([{ cards: rare, forms: {} }])(hog).mean;
+    expect(Math.abs(against - popular)).toBeGreaterThan(1);
+    expect(all).toBeCloseTo((popular + against) / 2, 6);
+  });
+  it("are never shown as a popular deck or a matchup", () => {
+    const names = (a: typeof after) => a.engine.matchups(hog).map((m) => m.name).sort();
+    expect(names(after)).toEqual(names(before));
+    expect(after.engine.field.map((d) => d.deck)).toEqual(before.engine.field.map((d) => d.deck));
+    expect([...after.engine.metaDecks, ...after.search.recommend().decks].some((d) => d.deck.cards.toSorted().join() === rare.toSorted().join())).toBe(false);
+    const known = new Set(after.engine.field.map((d) => d.meta.name));
+    for (const s of after.search.swaps(hog))
+      for (const { bestAgainst } of after.engine.explainSwaps(hog, s.built.deck)) if (bestAgainst) expect(known).toContain(bestAgainst);
+  });
+  it("change what the app says about the opponents", () => {
+    expect(opponentsNote(after)).toBe("Every deck is scored against what is played around you: League 4 (Champion), from 3,000 played decks.");
+    expect(allData(after, null, "")).toContain("Scores are against a fair sample of what people play at League 4 (Champion)");
+  });
+});
 
 describe("Clan War", () => {
   const data = live();

@@ -221,6 +221,20 @@ class Heights(unittest.TestCase):
         self.assertEqual([(h["from"], h["to"], h["games"]) for h in heights], [(5000, 6000, 6), (12000, 13000, 6)])
         self.assertEqual([[(d["cards"][0] % 100, d["games"], d["wins"]) for d in h["decks"]] for h in heights], [[(0, 3, 3), (20, 3, 0)], [(20, 3, 3)]])
 
+    def test_a_sample_stands_for_all_other_decks(self):
+        # Deck 20 is popular. The other 100 people each play a deck of their own, and the first of them all day.
+        crowd = [battle(side(f"#A{i}", 1, 100 + 8 * i), side(f"#B{i}", 0, 20), i % 60, "PvP") for i in range(100)]
+        again = [battle(side("#A0", 1, 100), side(f"#B{i}", 0, 20), i, "PvP") for i in range(20)]
+        read = [c.read_battle(at(5500, b), KEY) for b in crowd + again]
+        height, = c.mode_stats(sorted(read, key=lambda b: b["t"]), NOW, NOW)["heights"]
+        self.assertEqual([d["players"] for d in height["decks"]], [100])
+        others = height["others"]
+        self.assertEqual((others["players"], len(others["decks"])), (100, c.OTHER_DECKS))
+        played = {tuple(d["cards"]) for d in others["decks"]}
+        self.assertEqual(len(played), c.OTHER_DECKS)
+        self.assertNotIn(tuple(height["decks"][0]["cards"]), played)
+        self.assertEqual(set(others["decks"][0]), {"cards", "forms"})
+
 
 class Requests(unittest.TestCase):
     def test_slows_down_after_429(self):

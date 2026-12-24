@@ -45,7 +45,9 @@ function levelsLine({ winRate, evenWinRate, levelsIncluded }: DeckMetrics): stri
 
 function figures(m: DeckMetrics, app: App): Figure[] {
   const source = predictionSource(app);
-  const field = app.opponents ? `the ${app.engine.field.length} decks played most at ${app.opponents.exact ? "your height" : "the nearest heights with enough battles"} (${app.opponents.range})` : "known decks";
+  const where = app.opponents && `${app.opponents.exact ? "your height" : "the nearest heights with enough battles"} (${app.opponents.range})`;
+  const popular = `the ${app.engine.field.length} decks played most`;
+  const field = !where ? "known decks" : app.opponents!.others.length ? `what people play at ${where}: ${popular} and a sample of all other decks` : `${popular} at ${where}`;
   const won = m.exactGames ? `, of which ${((m.exactWins / m.exactGames) * 100).toFixed(1)}% were won` : "";
   return [
     {
@@ -183,7 +185,7 @@ export function DeckCard({
     <>
       {issues.length > 0 && (
         <div className="issues">
-          <p>{own ? "This deck breaks a rule. It is shown as it is:" : "Check this deck:"}</p>
+          <p>{own ? "This deck breaks a rule. It is shown as it is:" : engine.played(deck.cards) ? "Many people play this deck, but watch out:" : "Check this deck:"}</p>
           <ul>
             {issues.map((i) => (
               <li key={i.code}>{i.message}</li>

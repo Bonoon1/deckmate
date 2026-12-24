@@ -9,6 +9,12 @@ export interface RuleContext {
   /** Leave out to skip the ownership check. */
   collection?: Collection;
   excluded?: ReadonlySet<CardId>;
+  /**
+   * Says whether many people play these cards. Such a deck may break the rules about
+   * roles: in the collected Ranked battles those did as well as predicted, while
+   * decks that hardly anyone plays did worse when they broke one.
+   */
+  played?: (cards: readonly CardId[]) => boolean;
 }
 
 export function countRole(cards: readonly CardId[], role: Role, catalog: Catalog): number {
@@ -89,5 +95,6 @@ export function isValidSet(cards: readonly CardId[], ctx: RuleContext): boolean 
     if (isAttackSpell(card.roles)) spell++;
     if (card.roles.includes("anti-air")) air++;
   }
-  return cards.length === DECK_SIZE && win > 0 && spell > 0 && air >= MIN_ANTI_AIR;
+  if (cards.length !== DECK_SIZE) return false;
+  return (win > 0 && spell > 0 && air >= MIN_ANTI_AIR) || !!ctx.played?.(cards);
 }
