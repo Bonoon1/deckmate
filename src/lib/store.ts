@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { EMPTY_CONTEXT, type Block, type ChatContext, type Idea } from "../chat/respond.ts";
-import { GAME_MODES, isWholeTeam, type Deck, type Team } from "../engine/index.ts";
+import { GAME_MODES, isWholeTeam, SERIES_DECKS, SERIES_LEAGUES, type Deck, type SeriesDecks, type Team } from "../engine/index.ts";
 import { appFor, type App } from "./app.ts";
 import { readPartner, type Partner } from "./duo.ts";
 import { forgetStored, readStored, writeStored } from "./device.ts";
@@ -43,8 +43,14 @@ export interface Tools {
   rivals: Deck[];
 }
 
-export const DECK_TABS = ["you", "war", "duo", "upgrades"] as const;
+export const DECK_TABS = ["you", "war", "series", "duo", "upgrades"] as const;
 export type DeckTab = (typeof DECK_TABS)[number];
+
+/** What the player filled in for Crown Series. The game does not tell the app which league someone is in. */
+export interface Series {
+  league: number | null;
+  decks: SeriesDecks;
+}
 
 export interface AppState {
   version: 1;
@@ -57,6 +63,7 @@ export interface AppState {
   tools: Tools;
   /** What the Decks screen shows. */
   decks: DeckTab;
+  series: Series;
 }
 
 const KEY = "deckmate";
@@ -68,6 +75,7 @@ const EMPTY: AppState = {
   settings: DEFAULT_SETTINGS,
   tools: EMPTY_TOOLS,
   decks: "you",
+  series: { league: null, decks: SERIES_DECKS[0] },
   version: 1,
   player: null,
   partner: null,
@@ -137,6 +145,11 @@ function readTools(x: unknown): Tools {
   };
 }
 
+const readSeries = (x: unknown): Series =>
+  isObject(x)
+    ? { league: SERIES_LEAGUES.find((l) => l.league === x.league)?.league ?? null, decks: SERIES_DECKS.find((n) => n === x.decks) ?? EMPTY.series.decks }
+    : EMPTY.series;
+
 function load(): AppState {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null");
@@ -150,6 +163,7 @@ function load(): AppState {
       settings: readSettings(raw.settings),
       tools: readTools(raw.tools),
       decks: DECK_TABS.find((t) => t === raw.decks) ?? "you",
+      series: readSeries(raw.series),
     };
   } catch {
     return EMPTY;

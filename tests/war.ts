@@ -8,10 +8,10 @@ const COLLECTIONS = 100;
 /** One test file per part, so the parts run next to each other. */
 const PARTS = 4;
 
-/** Every rule for four war decks, checked from the cards alone and apart from the search. */
-export function followsWarRules(decks: readonly { deck: { cards: readonly CardId[]; forms: Readonly<Record<string, "evolution" | "hero">> } }[], mine: Collection, open = 3) {
-  expect(decks).toHaveLength(WAR_DECKS);
-  expect(new Set(decks.flatMap((d) => d.deck.cards)).size).toBe(32);
+/** Every rule for war decks, checked from the cards alone and apart from the search. */
+export function followsWarRules(decks: readonly { deck: { cards: readonly CardId[]; forms: Readonly<Record<string, "evolution" | "hero">> } }[], mine: Collection, open = 3, count = WAR_DECKS) {
+  expect(decks).toHaveLength(count);
+  expect(new Set(decks.flatMap((d) => d.deck.cards)).size).toBe(8 * count);
   for (const { deck } of decks) {
     for (const card of deck.cards) expect(mine.has(card)).toBe(true);
     expect(engine.check(deck, { collection: mine })).toEqual([]);
@@ -19,15 +19,15 @@ export function followsWarRules(decks: readonly { deck: { cards: readonly CardId
   }
 }
 
-/** Counted here on its own: what a collection needs before four decks can exist. */
-function possible(mine: Collection, slots: readonly SlotRule[]): boolean {
+/** Counted here on its own: what a collection needs before that many decks can exist. */
+export function possible(mine: Collection, slots: readonly SlotRule[], decks = WAR_DECKS): boolean {
   const perDeck = slots.filter((s) => s.name !== "evolution").length;
   const count = (test: (roles: readonly string[]) => boolean) => {
     const cards = [...mine.keys()].map((id) => catalog.get(id)!).filter((c) => c.roles.length && test(c.roles));
     const champions = cards.filter((c) => c.rarity === "champion").length;
-    return cards.length - champions + Math.min(champions, perDeck * WAR_DECKS);
+    return cards.length - champions + Math.min(champions, perDeck * decks);
   };
-  return count(() => true) >= 32 && count((r) => r.includes("win-condition")) >= 4 && count((r) => r.includes("small-spell") || r.includes("big-spell")) >= 4 && count((r) => r.includes("anti-air")) >= 8;
+  return count(() => true) >= 8 * decks && count((r) => r.includes("win-condition")) >= decks && count((r) => r.includes("small-spell") || r.includes("big-spell")) >= decks && count((r) => r.includes("anti-air")) >= 2 * decks;
 }
 
 export const testWarPart = (part: number) =>

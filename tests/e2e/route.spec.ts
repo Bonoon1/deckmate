@@ -94,8 +94,8 @@ for (const width of WIDTHS)
       return page.locator(".messages > li").last();
     };
     const english = await ask("build something around Hog and Tesla");
-    await expect(english.getByRole("listitem", { name: /^Hog Rider/ }).first()).toBeVisible();
-    await expect(english.getByRole("listitem", { name: /^Tesla/ }).first()).toBeVisible();
+    await expect(english.getByRole("link", { name: /^Hog Rider/ }).first()).toBeVisible();
+    await expect(english.getByRole("link", { name: /^Tesla/ }).first()).toBeVisible();
     await expect(english).toContainText("What is weak about it");
     await expect(english).toContainText(/This variant scores higher|no better variant/);
     await shot(page, `${width}-5-chat-answer`, false);

@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { cardPath, CardLink, CardMode } from "@/components/CardLink";
+import { CardPicker } from "@/components/CardPicker";
 import { Choice } from "@/components/Choice";
 import { DeckCard } from "@/components/DeckCard";
 import { NeedPlayer, Page } from "@/components/Shell";
@@ -28,7 +31,7 @@ function PopularDeck({ deck, battles }: { deck: DeckStat; battles: number }) {
   );
 }
 
-function CardTable({ period }: { period: PeriodStats }) {
+function CardTable({ period, mode }: { period: PeriodStats; mode: GameMode }) {
   const { engine } = useApp();
   const [sort, setSort] = useState<"use" | "win">("use");
   const [all, setAll] = useState(false);
@@ -51,7 +54,9 @@ function CardTable({ period }: { period: PeriodStats }) {
           <tbody>
             {shown.map(([id, uses, wins]) => (
               <tr key={id}>
-                <th scope="row">{engine.cardName(id)}</th>
+                <th scope="row">
+                  <CardLink id={id} mode={mode}>{engine.cardName(id)}</CardLink>
+                </th>
                 <td>{percent(uses, 2 * period.battles)}</td>
                 <td>{uses >= MIN_USES ? percent(wins, uses) : "too few"}</td>
               </tr>
@@ -70,7 +75,8 @@ function CardTable({ period }: { period: PeriodStats }) {
   );
 }
 
-function Mode({ stats }: { stats: ModeStats }) {
+function Mode({ stats, mode }: { stats: ModeStats; mode: GameMode }) {
+  const router = useRouter();
   const [days, setDays] = useState(7);
   const { periods, decks } = stats;
   // The chosen period can be missing as long as collecting has not run that long.
@@ -82,7 +88,7 @@ function Mode({ stats }: { stats: ModeStats }) {
         <h2>Popular decks</h2>
         <p className="note">
           From {whole(stats.battles)} battles, {stats.from && <When date={new Date(stats.from)} />} to{" "}
-          {stats.to && <When date={new Date(stats.to)} />}.
+          {stats.to && <When date={new Date(stats.to)} />}. Tap a card to see what goes with it and what beats it.
         </p>
         {decks.length ? (
           <ul className="deck-list">
@@ -96,6 +102,13 @@ function Mode({ stats }: { stats: ModeStats }) {
       </section>
       <section>
         <h2>Cards</h2>
+        <p className="note">Tap a card for its best partners, its counters and decks with it.</p>
+        <details className="load">
+          <summary>Find a card</summary>
+          <div>
+            <CardPicker verb="Open" taken={[]} onPick={(id) => router.push(cardPath(id, mode))} />
+          </div>
+        </details>
         {periods.length > 1 && (
           <Choice
             label="Period"
@@ -108,15 +121,15 @@ function Mode({ stats }: { stats: ModeStats }) {
           Last {periodName(period.days)}: {whole(period.battles)} battles.
           {periods.length < 3 && " Longer periods appear once collecting has run that long."}
         </p>
-        <CardTable key={period.days} period={period} />
+        <CardTable key={period.days} period={period} mode={mode} />
       </section>
     </>
   );
 }
 
 function Collected() {
-  const { stats } = useApp();
-  const [mode, setMode] = useState<GameMode>("ranked");
+  const { stats, mode: own } = useApp();
+  const [mode, setMode] = useState<GameMode>(own);
   if (!stats)
     return <p>The collected battles could not be read, or there are none yet. Tap Refresh on the Player screen to try again.</p>;
   return (
@@ -126,7 +139,9 @@ function Collected() {
         members at every height. They cover all heights together.
       </p>
       <Choice label="Game mode" value={mode} options={MODES} onChange={setMode} />
-      <Mode key={mode} stats={stats.modes[mode]} />
+      <CardMode value={mode}>
+        <Mode key={mode} stats={stats.modes[mode]} mode={mode} />
+      </CardMode>
       <p className="note">
         Updated <When date={new Date(stats.updatedAt)} />.
       </p>

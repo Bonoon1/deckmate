@@ -25,7 +25,7 @@ export async function tilesReadable(page: Page) {
 }
 
 export async function touchTargets(page: Page) {
-  const small = await page.locator("button:visible, a.button:visible, nav a:visible, summary:visible, input:visible").evaluateAll((all) =>
+  const small = await page.locator("button:visible, a.button:visible, nav a:visible, summary:visible, input:visible, select:visible, .card-link:visible").evaluateAll((all) =>
     all.flatMap((e) => {
       const r = e.getBoundingClientRect();
       return r.height < 44 || r.width < 44 ? [`${e.textContent} ${r.width}x${r.height}`] : [];

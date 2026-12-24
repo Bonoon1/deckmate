@@ -45,7 +45,7 @@ h1 { font-size: 34px; }
 h2 { font-size: 24px; margin-bottom: 10px; }
 h3 { font-size: 21px; }
 a { color: inherit; }
-button, input { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; }
 button, a, summary { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 @media (prefers-color-scheme: dark) { :focus-visible { outline-color: var(--yellow); } }
@@ -222,13 +222,28 @@ summary { min-height: 52px; padding: 8px 12px; cursor: pointer; }
 .card-table th:first-child { text-align: left; font-weight: 500; }
 .card-table thead th { color: var(--muted); font-size: 14.5px; font-weight: 600; }
 
+/* A card and what goes with it */
+.card-table .card-link { display: flex; align-items: center; min-height: 44px; margin: -9px 0; text-decoration: underline 1px var(--muted); text-underline-offset: 4px; }
+.card-table .win { color: var(--win); font-weight: 600; }
+.card-table .loss { color: var(--loss); font-weight: 600; }
+.card-table + h3, .note + h3 { margin-top: 18px; }
+.results .card-table { margin-top: 0; }
+.results h3 + .note, .profile + .note { margin-top: 6px; }
+.results h3 { margin-top: 8px; }
+.card-head { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; gap: 14px; }
+.card-head .tiles { grid-template-columns: minmax(0, 1fr); }
+.card-head p:first-child::first-letter { text-transform: uppercase; }
+.back { justify-self: start; }
+.load + .choice, .note + .load { margin-top: 10px; }
+
 /* Tools */
 .height .choice { margin-bottom: 8px; }
 .height .note + .note { margin-top: 6px; }
 .place { margin-bottom: 4px; }
 .tile-cell { display: grid; }
 button.tile { width: 100%; padding: 0; text-align: center; cursor: pointer; }
-button.tile:active { transform: translateY(1px); }
+a.tile { text-decoration: none; }
+button.tile:active, a.tile:active { transform: translateY(1px); }
 .empty-slot { min-height: 92px; border-style: dashed; border-width: 1.5px; background: none; }
 .picker { display: grid; gap: 10px; }
 .picker .choice { margin: 0; }
@@ -267,6 +282,11 @@ button.tile:active { transform: translateY(1px); }
 .team-deck { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); padding-top: 14px; border-top: 1px solid var(--line); }
 
 .team-deck h3 { font-size: 18px; }
+
+/* Crown Series */
+.field { display: grid; gap: 6px; font-weight: 600; }
+.field select { width: 100%; min-height: 48px; padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--surface); font-weight: 400; }
+.field small { color: var(--muted); font-size: 14.5px; font-weight: 400; line-height: 1.45; }
 
 /* Saved */
 .saved-item summary { font-weight: 600; display: list-item; list-style-position: inside; padding-top: 13px; }

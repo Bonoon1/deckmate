@@ -50,10 +50,26 @@ test("the whole app opens and works without a connection", async ({ page, contex
 
   await nav(again, "Decks");
   await expect(again.locator(".deck")).toHaveCount(5);
+  await again.getByRole("button", { name: "Crown Series" }).click();
+  await expect(again.locator(".deck, .banner:not(.notices)").first()).toBeVisible();
+  await shot(again, "offline-5-series");
   await nav(again, "Tools");
   await expect(again.getByRole("heading", { name: "Tools" })).toBeVisible();
   await nav(again, "Meta");
   await expect(again.getByText("These are counts of real battles")).toBeVisible();
+  // A card has an address of its own, that no screen asked for before.
+  const card = again.locator(".card-table a").first();
+  const name = (await card.textContent())!;
+  await card.click();
+  await expect(again.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
+  await again.locator(".card-table a").first().click();
+  await expect(again.getByRole("heading", { level: 1, name, exact: true })).toHaveCount(0);
+  await expect(again.getByRole("heading", { name: "Popular decks with it" })).toBeVisible();
+  await shot(again, "offline-4-card");
+  const tile = again.locator(".deck .tile").nth(1);
+  const inDeck = (await tile.locator(".tile-name").textContent())!;
+  await tile.click();
+  await expect(again.getByRole("heading", { level: 1, name: inDeck, exact: true })).toBeVisible();
   await nav(again, "Chat");
   await expect(again.getByText("Simple chat: fixed rules, no AI")).toBeVisible();
   await again.getByLabel("Message").fill("bouw iets rond Hog en Tesla");
@@ -62,7 +78,7 @@ test("the whole app opens and works without a connection", async ({ page, contex
   await shot(again, "offline-3-chat", false);
 
   // Every screen also opens on its own, and the app comes back by itself.
-  for (const path of ["/decks", "/tools", "/meta", "/model", "/saved", "/chat"]) {
+  for (const path of ["/decks", "/tools", "/meta", "/card?id=26000021", "/model", "/saved", "/chat"]) {
     await again.goto(path);
     await expect(again.getByRole("heading", { level: 1 })).toBeVisible();
   }
