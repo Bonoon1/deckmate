@@ -8,6 +8,7 @@ import { DeckCard } from "@/components/DeckCard";
 import { DuoTeams } from "@/components/DuoTeams";
 import { HeightPicker } from "@/components/HeightPicker";
 import { PreferencesLink } from "@/components/PreferencesLink";
+import { SeriesDecks } from "@/components/SeriesDecks";
 import { NeedPlayer, Page } from "@/components/Shell";
 import { CLEAR_GAIN, MAX_GAME_LEVEL, placeName, type Suggestion } from "@/engine";
 import { deckName, myDecks, opponentsNote, warApp } from "@/lib/app";
@@ -15,8 +16,8 @@ import { whole } from "@/lib/format";
 import { update, useApp, useAppState, type DeckTab } from "@/lib/store";
 import { useJob } from "@/lib/useJob";
 
-const TABS: [DeckTab, string][] = [["you", "For you"], ["war", "Clan War"], ["duo", "2v2"], ["upgrades", "Upgrades"]];
-const TITLES: Record<DeckTab, string> = { you: "Decks for you", war: "Clan War decks", duo: "2v2 decks", upgrades: "Best upgrades" };
+const TABS: [DeckTab, string][] = [["you", "For you"], ["war", "Clan War"], ["series", "Crown Series"], ["duo", "2v2"], ["upgrades", "Upgrades"]];
+const TITLES: Record<DeckTab, string> = { you: "Decks for you", war: "Clan War decks", series: "Crown Series decks", duo: "2v2 decks", upgrades: "Best upgrades" };
 const t = TEXT.en;
 
 const Working = ({ text }: { text: string }) => (
@@ -188,7 +189,7 @@ export default function DecksPage() {
       ) : (
         <>
           <Choice label="Decks" value={tab} options={TABS} onChange={(decks) => update(() => ({ decks }))} />
-          {tab === "you" ? <ForYou /> : tab === "war" ? <War /> : tab === "duo" ? <DuoTeams /> : <Upgrades />}
+          {tab === "you" ? <ForYou /> : tab === "war" ? <War /> : tab === "series" ? <SeriesDecks /> : tab === "duo" ? <DuoTeams /> : <Upgrades />}
         </>
       )}
     </Page>

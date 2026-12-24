@@ -1,8 +1,8 @@
-import { DECK_SIZE, MIN_ANTI_AIR, WAR_DECKS, type SlotRule } from "../config/deck-rules.ts";
+import { DECK_SIZE, MIN_ANTI_AIR, type SlotRule } from "../config/deck-rules.ts";
 import { sharedCards } from "./engine.ts";
 import type { Catalog } from "./levels.ts";
 import type { BuiltDeck } from "./search.ts";
-import type { CardId } from "./types.ts";
+import type { CardId, Collection } from "./types.ts";
 
 /** What a collection lacks for a number of decks that share no card. */
 export interface Shortage {
@@ -62,7 +62,13 @@ function deal(start: readonly (readonly CardId[])[], bestFirst: readonly CardId[
   return tryOrder(bestFirst) ?? tryOrder([...bestFirst.filter(isChampion), ...bestFirst.filter((id) => !isChampion(id))]);
 }
 
+/** The collection as it counts where no card plays above a certain level, such as in a Crown Series league. */
+export const capLevels = (collection: Collection, cap: number): Collection =>
+  new Map([...collection].map(([id, card]) => [id, card.level > cap ? { ...card, level: cap } : card]));
+
 export interface WarTools<T extends BuiltDeck> {
+  /** How many decks: four for a Clan War, three or four for Crown Series. */
+  count: number;
   catalog: Catalog;
   slots: readonly SlotRule[];
   /** Every card that may be used, best first. */
@@ -82,17 +88,17 @@ const PASSES = 6;
 const MOVES = 4;
 
 /** The best decks without a shared card, or null when there are not enough cards. */
-export function warDecks({ catalog, slots, cards, known, build, valid, value, climb }: WarTools<BuiltDeck>): BuiltDeck[] | null {
-  if (shortages(cards, WAR_DECKS, catalog, slots).length) return null;
+export function warDecks({ count, catalog, slots, cards, known, build, valid, value, climb }: WarTools<BuiltDeck>): BuiltDeck[] | null {
+  if (shortages(cards, count, catalog, slots).length) return null;
   const without = (decks: readonly (readonly CardId[])[]) => cards.filter((id) => !decks.some((d) => d.includes(id)));
 
   /** Known decks that share nothing and leave enough for the others, starting with one of them. */
   const familyOf = (first: BuiltDeck) => {
     const family: BuiltDeck[] = [];
     for (const deck of [first, ...ranked]) {
-      if (family.length === WAR_DECKS || family.some((d) => sharedCards(d.deck.cards, deck.deck.cards))) continue;
+      if (family.length === count || family.some((d) => sharedCards(d.deck.cards, deck.deck.cards))) continue;
       const decks = [...family, deck].map((d) => d.deck.cards);
-      if (!shortages(without(decks), WAR_DECKS - decks.length, catalog, slots).length) family.push(deck);
+      if (!shortages(without(decks), count - decks.length, catalog, slots).length) family.push(deck);
     }
     return family;
   };
@@ -104,9 +110,9 @@ export function warDecks({ catalog, slots, cards, known, build, valid, value, cl
     .sort((a, b) => b.length - a.length || total(b) - total(a));
   const starts = [...families.slice(0, STARTS), []].flatMap((family) => {
     const own = family.map((d) => d.deck.cards);
-    const dealt = deal([...own, ...Array.from({ length: WAR_DECKS - own.length }, () => [])], without(own), catalog, slots);
+    const dealt = deal([...own, ...Array.from({ length: count - own.length }, () => [])], without(own), catalog, slots);
     const decks = dealt?.flatMap((d) => build(d) ?? []);
-    return decks?.length === WAR_DECKS ? [decks] : [];
+    return decks?.length === count ? [decks] : [];
   });
 
   interface Option {

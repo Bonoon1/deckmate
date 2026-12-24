@@ -4,6 +4,7 @@ import {
   baselineModel,
   buildCatalog,
   buildCollection,
+  capLevels,
   createEngine,
   createSearch,
   ENOUGH_GAMES,
@@ -16,6 +17,7 @@ import {
   metaDecksFrom,
   leagueName,
   openSlots,
+  SERIES_SLOTS,
   opponentsFor,
   withNames,
   type ApiPlayerCard,
@@ -182,6 +184,13 @@ export function inMode(app: App, mode: GameMode): App {
  * player's own trophies, so Trophy Road is what comes closest, whatever mode is chosen.
  */
 export const warApp = (app: App): App => inMode(app, "ladder");
+/**
+ * Looks for decks as they count in Crown Series: with the player's own levels up to the
+ * cap of a league, and against the mode and height the player chose, because opponents
+ * there are about as good. It opens long after the last special slot does.
+ */
+export const seriesSearch = ({ engine, collection, settings }: App, cap: number): Search =>
+  createSearch(engine, { collection: capLevels(collection, cap), excluded: settings.excluded, priorities: settings.priorities, slots: SERIES_SLOTS });
 
 let last: { live: LiveData | null; settings: Settings; app: App } | null = null;
 /** Building takes a moment, so the same data gives the same app object. */

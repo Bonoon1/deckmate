@@ -471,16 +471,17 @@ export function createSearch(engine: Engine, player: Player) {
     }));
   }
 
-  /** Four decks for a Clan War without a shared card, or what the collection lacks for that. */
-  function war(): { decks: Suggestion[] } | { short: Shortage[]; withoutExcluded: boolean } {
+  /** Decks without a shared card, four of them for a Clan War, or what the collection lacks for that. */
+  function war(count: number = WAR_DECKS): { decks: Suggestion[] } | { short: Shortage[]; withoutExcluded: boolean } {
     const all = playableCards.map((c) => c.id);
     const allowed = all.filter((id) => !never.has(id));
-    const short = shortages(allowed, WAR_DECKS, catalog, slots);
-    if (short.length) return { short, withoutExcluded: !shortages(all, WAR_DECKS, catalog, slots).length };
+    const short = shortages(allowed, count, catalog, slots);
+    if (short.length) return { short, withoutExcluded: !shortages(all, count, catalog, slots).length };
     /** A card that is too low costs what it lacks compared with the player's best cards. */
     const behind = (id: CardId) => (tooLow(id) ? swapFloor + LEVEL_GAP - collection.get(id)!.level : 0);
     const strength = (id: CardId) => engine.model.members.reduce((n, m) => n + m.share * (m.cards[id] ?? 0), 0);
     const decks = warDecks({
+      count,
       catalog,
       slots,
       cards: allowed.toSorted((a, b) => behind(a) - behind(b) || strength(b) - strength(a) || a - b),
@@ -490,7 +491,7 @@ export function createSearch(engine: Engine, player: Player) {
       value: (built) => {
         const { exactGames, similarGames } = built.metrics;
         const proven = exactGames ? PROVEN_DECK : similarGames ? PROVEN_DECK / 2 : 0;
-        // A war needs four decks, so a weak one still beats one full of cards that are too low.
+        // Each card can be used once, so a weak one still beats one full of cards that are too low.
         return worthPlaying(built, 1) + proven - LOW_LEVEL_COST * built.deck.cards.reduce((n, id) => n + behind(id), 0);
       },
       climb: (start, from, value) => climb(start, { pool: from, maxSwaps: 8, value }),

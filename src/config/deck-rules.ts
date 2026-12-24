@@ -44,6 +44,32 @@ export const MERGE_EXCEPTION = {
 export const WAR_DECKS = 4;
 
 /**
+ * Crown Series duels are best of three, played with decks that share no card at
+ * all. Four decks fill the Duel Deck, and three is the least the game takes.
+ */
+export const SERIES_DECKS = [4, 3] as const;
+export type SeriesDecks = (typeof SERIES_DECKS)[number];
+/** Crown Series opens at Arena 17, which is at this many trophies. */
+export const SERIES_TROPHIES = 6000;
+/** Everyone plays with their own card levels, but a card above the cap of the league counts as one at the cap. */
+export const SERIES_LEAGUES = [
+  { league: 1, name: "League 1, Dagger", cap: 11 },
+  { league: 2, name: "League 2, Pancakes", cap: 11 },
+  { league: 3, name: "League 3, Mustache", cap: 12 },
+  { league: 4, name: "League 4, Magic", cap: 12 },
+  { league: 5, name: "League 5, Hammer", cap: 13 },
+  { league: 6, name: "League 6, Armor", cap: 13 },
+  { league: 7, name: "League 7, Phantom", cap: 14 },
+  { league: 8, name: "League 8, Queen", cap: 15 },
+  { league: 9, name: "Leagues 9 to 13, King's", cap: 16 },
+] as const;
+/**
+ * Supercell does not say which special slots a deck has in Crown Series. In Ranked,
+ * events and challenges a deck has all three, so the app assumes the same here.
+ */
+export const SERIES_SLOTS = SLOT_RULES;
+
+/**
  * In 2v2 every card plays at this level, whatever its owner has: so it was for all
  * 106,592 cards in the first 3,331 collected battles. Which cards and forms someone
  * owns does count. 2v2 runs as an event, so this can change; the collector tells
@@ -75,6 +101,16 @@ export const RULE_SOURCES = [
     rule: "Clan War opponents have about as many trophies as the player, whatever league their clan is in",
     source: "https://support.clashroyale.com/hc/en-us/articles/49484912438811-Matchmaking",
     checked: "2026-12-23",
+  },
+  {
+    rule: "Crown Series: best of three duels with three or four decks that share no card, open from Arena 17 (6,000 trophies), against players of about the same skill",
+    source: "https://supercell.com/en/games/clashroyale/blog/news/crown-series/",
+    checked: "2026-12-24",
+  },
+  {
+    rule: "Crown Series: names of the leagues, and own card levels up to a cap per league",
+    source: "https://support.supercell.com/clash-royale/en/articles/crown-series.html",
+    checked: "2026-12-24",
   },
   {
     rule: "2v2: own decks, every card at level 11",

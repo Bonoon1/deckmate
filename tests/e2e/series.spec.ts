@@ -1,0 +1,99 @@
+import { expect, test, type Page } from "@playwright/test";
+import { accessible, noSidewaysScroll, shot, tilesReadable, touchTargets } from "./checks";
+import { read, trained } from "./trained";
+
+async function open(page: Page, { cards, trophies }: { cards?: number; trophies?: number } = {}) {
+  const player = read("player");
+  // Spread over the list, so there are troops, buildings and spells among them.
+  if (cards) player.cards = Array.from({ length: cards }, (_, i) => player.cards[Math.floor((i * player.cards.length) / cards)]);
+  if (trophies) Object.assign(player, { trophies, bestTrophies: trophies });
+  const body = { fetchedAt: new Date().toISOString(), player, battles: read("battlelog"), cards: read("cards").items, stats: { ...read("stats"), sample: false }, model: trained() };
+  await page.route("**/api/player", (route) => route.fulfill({ json: body }));
+  await page.goto("/");
+  await page.getByLabel("Player tag").fill("#2PYLQ");
+  await page.getByRole("button", { name: "Look up player" }).click();
+  await expect(page.getByRole("heading", { name: "Sample Player" }).first()).toBeVisible();
+  await page.getByRole("link", { name: "Decks", exact: true }).click();
+  await page.getByRole("button", { name: "Crown Series" }).click();
+  await expect(page.getByRole("heading", { name: "Crown Series decks" })).toBeVisible();
+}
+const check = async (page: Page, where: string) => {
+  await noSidewaysScroll(page);
+  await touchTargets(page);
+  await tilesReadable(page);
+  await accessible(page, where);
+};
+const names = (page: Page) => page.locator(".deck .tile-name").allTextContents();
+const levels = async (page: Page) => (await page.locator(".deck .tile-level").allTextContents()).map((t) => Number(t.replace("Lv ", "")));
+const league = (page: Page) => page.getByLabel(/^Your Crown Series league/);
+
+for (const width of [375, 430])
+  test(`Crown Series decks at ${width}px`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.setViewportSize({ width, height: 812 });
+    await open(page);
+    // Four decks and 32 different cards, at the player's own levels while no league is chosen.
+    await expect(page.locator(".deck")).toHaveCount(4);
+    expect(new Set(await names(page)).size).toBe(32);
+    await expect(page.getByText("Your own card levels count until you choose a league.")).toBeVisible();
+    expect(Math.max(...(await levels(page)))).toBeGreaterThan(12);
+    await expect(page.getByText("Crown Series opens at")).toHaveCount(0);
+    await shot(page, `${width}-series-1`);
+    await check(page, "Crown Series");
+
+    // A league brings every level down to its cap.
+    await league(page).selectOption({ label: "League 3, Mustache (up to level 12)" });
+    await expect(page.getByText("a card above level 12 counts as level 12")).toBeVisible();
+    await expect(page.locator(".deck")).toHaveCount(4);
+    expect(Math.max(...(await levels(page)))).toBe(12);
+    await page.getByRole("button", { name: "3 decks" }).click();
+    await expect(page.locator(".deck")).toHaveCount(3);
+    expect(new Set(await names(page)).size).toBe(24);
+    await shot(page, `${width}-series-2`);
+    await check(page, "Crown Series, three decks");
+
+    // Other opponents give other figures, and a preference counts here too.
+    const rates = () => page.locator(".deck .profile dd:first-of-type").allTextContents();
+    await expect(page.getByRole("button", { name: "Ranked" })).toHaveAttribute("aria-pressed", "true");
+    const before = await rates();
+    await page.getByRole("button", { name: "Trophy Road" }).click();
+    await expect.poll(async () => ((await page.locator(".deck").count()) === 3 ? await rates() : before)).not.toEqual(before);
+    await expect(page.getByRole("link", { name: "Exclude cards or set priorities" })).toBeVisible();
+
+    // What is chosen is still there after closing the app, and a deck can be kept.
+    await page.locator(".deck").first().getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.locator(".deck").first().getByRole("button", { name: "Saved" })).toBeDisabled();
+    await page.reload();
+    await expect(page.locator(".deck")).toHaveCount(3);
+    await expect(league(page)).toHaveValue("3");
+    await page.getByRole("link", { name: "Saved" }).click();
+    await expect(page.locator(".saved-item")).toHaveCount(1);
+    expect(errors).toEqual([]);
+  });
+
+test("three decks when four are not possible, with what is missing", async ({ page }) => {
+  await open(page, { cards: 30 });
+  await expect(page.getByText("Four decks without a shared card are not possible yet")).toBeVisible();
+  await expect(page.getByText("32 cards the app can use: you have 30")).toBeVisible();
+  await expect(page.locator(".deck")).toHaveCount(3);
+  await shot(page, "series-short-1");
+  await check(page, "Crown Series, only three possible");
+});
+
+test("no decks with too few cards or trophies, and it says why", async ({ page }) => {
+  await open(page, { cards: 20, trophies: 5200 });
+  await expect(page.getByText("Crown Series opens at 6,000 trophies. You have 5,200")).toBeVisible();
+  await expect(page.getByText("24 cards the app can use: you have 20")).toBeVisible();
+  await expect(page.locator(".deck")).toHaveCount(0);
+  await shot(page, "series-short-2");
+  await check(page, "Crown Series, too few cards");
+});
+
+test("Crown Series in dark mode", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await open(page);
+  await expect(page.locator(".deck")).toHaveCount(4);
+  await shot(page, "dark-series");
+  await check(page, "Crown Series in dark mode");
+});

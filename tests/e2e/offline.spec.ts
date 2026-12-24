@@ -50,6 +50,9 @@ test("the whole app opens and works without a connection", async ({ page, contex
 
   await nav(again, "Decks");
   await expect(again.locator(".deck")).toHaveCount(5);
+  await again.getByRole("button", { name: "Crown Series" }).click();
+  await expect(again.locator(".deck, .banner:not(.notices)").first()).toBeVisible();
+  await shot(again, "offline-5-series");
   await nav(again, "Tools");
   await expect(again.getByRole("heading", { name: "Tools" })).toBeVisible();
   await nav(again, "Meta");

@@ -1,7 +1,7 @@
 import type { ParsedMessage } from "../chat/parse.ts";
 import type { Block, ChatContext, Idea, Reply } from "../chat/respond.ts";
-import type { BuiltTeam, CardId, Deck, KeptDeck, Search, Team, TeamResult } from "../engine/index.ts";
-import { warApp, type App } from "./app.ts";
+import type { BuiltTeam, CardId, Deck, KeptDeck, Search, SeriesDecks, Team, TeamResult } from "../engine/index.ts";
+import { seriesSearch, warApp, type App } from "./app.ts";
 import { findTeams, measureTeam, type TeamPlayer } from "./duo.ts";
 
 /** Everything that takes a search. It runs off the main thread, so the screen never freezes. */
@@ -11,6 +11,7 @@ export type Job =
   | { type: "swaps"; deck: Deck }
   | { type: "counter"; rivals: readonly Deck[] }
   | { type: "war" }
+  | { type: "series"; decks: SeriesDecks; cap: number }
   | { type: "duo"; partner: TeamPlayer; kept: KeptDeck | null }
   | { type: "team"; decks: Team }
   /** The chat: with its own understanding of a message, or with that of the AI. `saved` are the decks the player kept. */
@@ -20,6 +21,7 @@ export type Job =
 export type JobType = Job["type"];
 /** The searches that need more than one player, or none; the other names are functions of the search itself. */
 interface Results {
+  series: ReturnType<Search["war"]>;
   duo: TeamResult | "no-battles";
   team: BuiltTeam;
   renew: Block[];
@@ -41,6 +43,8 @@ export function runJob(app: App, job: Job): JobResult<JobType> {
       return app.search.counter(job.rivals);
     case "war":
       return warApp(app).search.war();
+    case "series":
+      return seriesSearch(app, job.cap).war(job.decks);
     case "duo":
       return findTeams(app, job.partner, job.kept) ?? "no-battles";
     case "team":
