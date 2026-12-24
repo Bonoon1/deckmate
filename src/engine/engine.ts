@@ -140,6 +140,10 @@ export function createEngine(data: EngineData) {
       return deck ? [{ meta, deck }] : [];
     });
   const known = ready(data.metaDecks);
+  const deckKey = (cards: readonly CardId[]) => cards.toSorted((a, b) => a - b).join();
+  const timesPlayed = new Map(known.map(({ meta }) => [deckKey(meta.cards), popularity(meta)]));
+  /** How many people play a deck with exactly these cards; 0 for a deck that is not a popular one. */
+  const played = (cards: readonly CardId[]) => timesPlayed.get(deckKey(cards)) ?? 0;
   const field = ready(data.field ?? data.metaDecks)
     .sort((a, b) => popularity(b.meta) - popularity(a.meta))
     .slice(0, FIELD_SIZE);
@@ -370,6 +374,7 @@ export function createEngine(data: EngineData) {
     weaknesses,
     explainSwaps,
     similarity,
+    played,
     check: (deck: Deck, options: { collection?: Collection; slots?: readonly SlotRule[]; excluded?: ReadonlySet<CardId> } = {}) =>
       checkDeck(deck, { catalog, slots: SLOT_RULES, ...options }),
     predict: (a: Deck, b: Deck) => predict(model, a, b) * 100,

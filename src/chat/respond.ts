@@ -176,11 +176,13 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
           break;
         }
         const base = search.measure(deck);
+        // A rule that the deck already broke does not count against the swap.
+        const broken = new Set(engine.check(deck).map((i) => i.code));
         // One card for another is worked out as asked; otherwise the search picks what comes in.
         const asked = out !== undefined && into !== undefined ? search.build(deck.cards.map((id) => (id === out ? into : id)), deck.forms) : null;
         const found =
           into !== undefined
-            ? asked && !engine.check(asked.deck).length
+            ? asked && engine.check(asked.deck).every((i) => broken.has(i.code))
               ? [{ out: out!, in: into, built: asked, scoreChange: asked.metrics.score - base.metrics.score }]
               : []
             : search.swaps(deck).filter((s) => out === undefined || s.out === out);

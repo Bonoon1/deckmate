@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { createSearch, WAR_DECKS, type CardId, type Collection, type SlotRule } from "../src/engine/index.ts";
 import { randomCollections, slotsAreValid } from "./collections.ts";
-import { engine } from "./helpers.ts";
+import { broken, engine } from "./helpers.ts";
 
 const { catalog } = engine;
 const COLLECTIONS = 100;
@@ -14,7 +14,7 @@ export function followsWarRules(decks: readonly { deck: { cards: readonly CardId
   expect(new Set(decks.flatMap((d) => d.deck.cards)).size).toBe(8 * count);
   for (const { deck } of decks) {
     for (const card of deck.cards) expect(mine.has(card)).toBe(true);
-    expect(engine.check(deck, { collection: mine })).toEqual([]);
+    expect(broken(deck, { collection: mine })).toEqual([]);
     expect(slotsAreValid(deck, open)).toBe(true);
   }
 }

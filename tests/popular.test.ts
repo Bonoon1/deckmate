@@ -115,6 +115,71 @@ describe("only popular decks", () => {
   });
 });
 
+describe("a popular deck that breaks a rule", () => {
+  // Only Musketeer hits air here, so the app would never put this deck together itself.
+  const thin = ids("Hog Rider, Musketeer, Cannon, Skeletons, Ice Golem, Fireball, The Log, Knight");
+  const crowd = { ...sampleEngineData.metaDecks[0]!, name: "Thin air", cards: thin, forms: {}, games: 900, wins: 520, players: 300 };
+  const known = createEngine({ ...sampleEngineData, metaDecks: [...sampleEngineData.metaDecks, crowd] });
+  const rules = (cards: readonly CardId[]) => known.check({ cards, forms: {} }).map((i) => i.code);
+
+  it("comes out of the search, with the warning", () => {
+    expect(rules(thin)).toEqual(["anti-air"]);
+    expect([known.played(thin.toReversed()), known.played(thin.with(0, id("Golem")))]).toEqual([300, 0]);
+    for (const popular of [true, false]) {
+      const own = createSearch(known, { collection: new Map([...everything].filter(([card]) => thin.includes(card))), popular });
+      expect(own.recommend().decks.map((d) => [key(d.deck.cards), d.experimental])).toEqual([[key(thin), false]]);
+    }
+    const only = createSearch(known, { collection: everything, popular: true });
+    const found = only.finish(thin.slice(0, 7));
+    if ("failure" in found) throw new Error(found.failure);
+    expect(found.decks.map((d) => key(d.deck.cards))).toContain(key(thin));
+  });
+
+  it("does not let the app break a rule in a deck it makes itself", () => {
+    const all = createSearch(known, { collection: everything });
+    const finished = all.finish(ids("Hog Rider, Knight"));
+    if ("failure" in finished) throw new Error(finished.failure);
+    const swaps = all.swaps({ cards: thin, forms: {} });
+    expect(swaps.length).toBeGreaterThan(0);
+    for (const { cards } of [...all.recommend().decks.map((d) => d.deck), ...finished.decks.map((d) => d.deck), ...swaps.map((s) => s.built.deck)])
+      if (!known.played(cards)) expect(rules(cards)).toEqual([]);
+  });
+
+  it("keeps its eight cards in a Clan War", () => {
+    // Nothing else is known, so all sets of four decks start from this one.
+    const alone = createEngine({ ...sampleEngineData, metaDecks: [crowd] });
+    const war = createSearch(alone, { collection: everything }).war();
+    if ("short" in war) throw new Error("short");
+    expect(war.decks.map((d) => new Set(d.deck.cards).size)).toEqual(Array(WAR_DECKS).fill(DECK_SIZE));
+    expect(new Set(war.decks.flatMap((d) => d.deck.cards)).size).toBe(WAR_DECKS * DECK_SIZE);
+  });
+
+  it("still needs cards that the player has and wants", () => {
+    const without = new Map([...everything].filter(([card]) => card !== hog));
+    for (const player of [{ collection: without }, { collection: everything, excluded: [hog] }])
+      expect(createSearch(known, { ...player, popular: true }).recommend().decks.some((d) => d.deck.cards.includes(hog))).toBe(false);
+  });
+});
+
+it("gives the most played one of two popular decks that are nearly the same", () => {
+  const [first] = sampleEngineData.metaDecks;
+  const twin = (players: number) => {
+    const other = [...everything.keys()].find((c) => !first!.cards.includes(c) && search.build(first!.cards.with(7, c)))!;
+    const twins = [{ ...first!, players: 40 }, { ...first!, name: "Twin", cards: first!.cards.with(7, other), forms: {}, players }];
+    const made = createEngine({ ...sampleEngineData, metaDecks: [...twins, ...sampleEngineData.metaDecks.slice(1)] });
+    const mine = createSearch(made, { collection: new Map([...everything].filter(([card]) => twins.some((d) => d.cards.includes(card)))), popular: true });
+    const [a, b] = twins.map((d) => mine.build(d.cards)!.metrics.score);
+    return { found: mine.recommend().decks.map((d) => d.name), scores: [a!, b!], names: [first!.name, "Twin"] };
+  };
+  for (const players of [3, 4000]) {
+    const { found, scores, names } = twin(players);
+    const best = scores[0]! >= scores[1]! ? 0 : 1;
+    const most = players > 40 ? 1 : 0;
+    // A clearly better one still wins; otherwise the one that more people play.
+    expect(found).toEqual([names[Math.abs(scores[0]! - scores[1]!) > 1 ? best : most]]);
+  }
+});
+
 it("counts a deck that is only popular at one height, and no games twice", () => {
   const { modes } = sampleStats!;
   const [listed] = modes.ranked.decks;

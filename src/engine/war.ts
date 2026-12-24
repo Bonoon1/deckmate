@@ -48,7 +48,8 @@ function deal(start: readonly (readonly CardId[])[], bestFirst: readonly CardId[
       const has = (id: CardId) => !roles.length || !!catalog.get(id)?.roles.some((r) => roles.includes(r));
       for (let round = 0; round < perDeck; round++)
         for (const deck of decks) {
-          if (deck.filter(has).length > round) continue;
+          // A popular deck may lack something and is complete all the same.
+          if (deck.length === DECK_SIZE || deck.filter(has).length > round) continue;
           const full = deck.filter(isChampion).length >= most;
           const card = [...left].find((id) => has(id) && !(full && isChampion(id)));
           if (card === undefined) return null;

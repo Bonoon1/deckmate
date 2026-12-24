@@ -183,7 +183,7 @@ export function DeckCard({
     <>
       {issues.length > 0 && (
         <div className="issues">
-          <p>{own ? "This deck breaks a rule. It is shown as it is:" : "Check this deck:"}</p>
+          <p>{own ? "This deck breaks a rule. It is shown as it is:" : engine.played(deck.cards) ? "Many people play this deck, but watch out:" : "Check this deck:"}</p>
           <ul>
             {issues.map((i) => (
               <li key={i.code}>{i.message}</li>

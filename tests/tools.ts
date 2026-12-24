@@ -3,7 +3,7 @@ import {
   createSearch, preference, type CardId, type Deck, type DeckMetrics, type PriorityKey, type Suggestion, type Priorities,
 } from "../src/engine/index.ts";
 import { slotsAreValid } from "./collections.ts";
-import { collection, engine, ids, search } from "./helpers.ts";
+import { broken, collection, engine, ids, search } from "./helpers.ts";
 
 export const HOG = ids("Hog Rider, Musketeer, Ice Golem, Ice Spirit, Skeletons, Cannon, Fireball, The Log");
 export const free = (cards: readonly CardId[]): Deck => engine.arrange(cards)!;
@@ -11,7 +11,7 @@ export const known = engine.metaDecks.map((d) => d.deck);
 
 /** Every deck a tool gives must follow all rules. */
 export function follows(deck: Deck, excluded: readonly CardId[] = []) {
-  expect(engine.check(deck, { collection, excluded: new Set(excluded) })).toEqual([]);
+  expect(broken(deck, { collection, excluded: new Set(excluded) })).toEqual([]);
   expect(slotsAreValid(deck)).toBe(true);
 }
 

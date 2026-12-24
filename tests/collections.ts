@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import {
   createSearch, openSlots, seededRandom, sharedCards, type Collection, type Deck, type OwnedCard, type SlotRule,
 } from "../src/engine/index.ts";
-import { engine, id } from "./helpers.ts";
+import { broken, engine, id } from "./helpers.ts";
 
 const { catalog } = engine;
 const COLLECTIONS = 200;
@@ -51,7 +51,7 @@ export const testPart = (part: number) =>
       if (decks.length < 5) expect(notes.length).toBeGreaterThan(0);
       if (isLarge(c)) expect(decks.length).toBeGreaterThan(0);
       decks.forEach((d, i) => {
-        expect(engine.check(d.deck, { collection: mine, slots })).toEqual([]);
+        expect(broken(d.deck, { collection: mine, slots })).toEqual([]);
         expect(slotsAreValid(d.deck, slots.length)).toBe(true);
         for (const other of decks.slice(i + 1)) expect(sharedCards(d.deck.cards, other.deck.cards)).toBeLessThanOrEqual(5);
       });
