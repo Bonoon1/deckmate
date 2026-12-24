@@ -66,6 +66,8 @@ NUISANCE = 5.0
 # order of weight: a heavier version is only chosen when it does better. "ranked"
 # is what cards do differently in Ranked, "roles" is what kinds of cards do
 # against each other, which also says something about two cards that hardly met.
+# "low" is what cards do differently in Ranked below the highest leagues: people
+# play other decks there, and without it those of the top counted for everyone.
 CANDIDATES = [
     {"cards": 1000, "pairs": None, "matchups": None, "ranked": None, "roles": None},
     {"cards": 1000, "pairs": None, "matchups": 200, "ranked": None, "roles": None},
@@ -75,6 +77,8 @@ CANDIDATES = [
     {"cards": 1000, "pairs": 1000, "matchups": 400, "ranked": 300, "roles": 1500},
     {"cards": 1000, "pairs": 3000, "matchups": 200, "ranked": 300, "roles": 1500},
     {"cards": 1000, "pairs": 1000, "matchups": 200, "ranked": 1000, "roles": 1500},
+    {"cards": 1000, "pairs": 1000, "matchups": 400, "ranked": 300, "roles": 1500, "low": 300},
+    {"cards": 1000, "pairs": 1000, "matchups": 200, "ranked": 300, "roles": 1500, "low": 300},
     {"cards": 300, "pairs": 300, "matchups": 100, "ranked": 300, "roles": 1500},
 ]
 
@@ -165,6 +169,7 @@ def design(data):
         "matchups": sparse(np.minimum(x, y) * n + np.maximum(x, y), against, n * n),
         "ranked_cards": (ranked @ cards).tocsr(),
         "ranked_forms": (ranked @ forms).tocsr(),
+        "low_cards": (diags((data.group == "ranked").astype(float)) @ cards).tocsr(),
         # Per two roles: how often the first in A meets the second in B, minus the other way around.
         "roles": csr_matrix(count[0][:, one] * count[1][:, other] - count[0][:, other] * count[1][:, one]),
         "levels": csr_matrix(level_columns(data)),
@@ -235,6 +240,7 @@ def penalties(strength):
         "ranked_cards": ranked,
         "ranked_forms": ranked and strength["cards"],
         "ranked_unusual": ranked and NUISANCE,
+        "low_cards": strength.get("low"),
         "levels": NUISANCE,
         "nuisance": NUISANCE,
     }
@@ -622,7 +628,10 @@ def check_levels(data, parts, weights, known, test):
     Players are matched on trophies, so this never proves what a level does by itself.
     It does tell whether levels keep predicting who wins, by about as much as was learned.
     """
-    rest = predict_log_odds(parts, weights, slice(None)) + parts["nuisance"] @ weights["nuisance"]
+    # A level is worth more in Ranked, and that is known apart. Without it, a test with more Ranked
+    # battles than the training had would look as if levels had changed.
+    in_ranked_only = parts["levels"][:, 1] @ weights["levels"][1:2]
+    rest = predict_log_odds(parts, weights, slice(None)) + parts["nuisance"] @ weights["nuisance"] + in_ranked_only
     gap = data.levels[0] - data.levels[1]
     trained, trained_error = level_effect(gap[known], rest[known], data.won[known])
     tested, tested_error = level_effect(gap[test], rest[test], data.won[test])
@@ -637,7 +646,7 @@ def check_levels(data, parts, weights, known, test):
     uses = np.bincount(data.cards[:, known].ravel(), minlength=len(data.ids))
     above = data.card_levels - data.card_levels.mean(axis=(0, 2))[:, None]
     pattern = (above * (per_card - (per_card * uses).sum() / uses.sum())[data.cards]).sum(axis=2)
-    known_levels = rest + parts["levels"][:, :2] @ np.array([trained, weights["levels"][1]])
+    known_levels = rest + trained * gap
     returned, returned_error = level_effect((pattern[0] - pattern[1])[test], known_levels[test], data.won[test])
     by_card = bool(reliable and returned >= CLEAR * returned_error and abs(returned - 1) <= max(2 * returned_error, 0.5))
     finite = lambda x: round(x, DECIMALS) if np.isfinite(x) else None  # noqa: E731
@@ -784,14 +793,20 @@ def build(battles, live=None, now=None, duos=(), names=None):
     general = reach(data, full, known)
 
     def counts(name):
-        """How the file counts in one group. `matchups` multiplies all of a matchup, so `cards` puts back what belongs to the strength of a deck."""
+        """How the file counts in one group.
+
+        `cards` holds what is only true here: what cards do differently in the lower Ranked leagues,
+        and what belongs to the strength of a deck, because `matchups` multiplies all of a matchup.
+        """
         mode = "ladder" if name == "ladder" else "ranked"
         strong, met = scale[name]
         worth = (strong - met) * general[mode]
+        if name == "ranked" and "low_cards" in full:
+            worth = worth + strong * full["low_cards"]
         return {
             "scale": strong,
             "matchups": met,
-            **({"cards": {str(i): round(float(w), DECIMALS + 1) for i, w in zip(data.ids, worth)}} if strong != met else {}),
+            **({"cards": {str(i): round(float(w), DECIMALS + 1) for i, w in zip(data.ids, worth)}} if worth.any() else {}),
             # What one average level does more than levelWeight says.
             "level": 0.0 if mode == "ladder" else round(float(full["levels"][1]), DECIMALS),
         }
