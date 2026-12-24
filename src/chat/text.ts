@@ -1,4 +1,4 @@
-import type { DeckMetrics, Priority, PriorityKey, Shortage, Style, Weakness } from "../engine/index.ts";
+import { CLEAR_GAIN, type DeckMetrics, type Priority, type PriorityKey, type Shortage, type Style, type Weakness } from "../engine/index.ts";
 import type { Advice } from "./ideas.ts";
 import type { Lang } from "./parse.ts";
 
@@ -183,8 +183,9 @@ const en = {
   priorityWhat: "Tell me what and how much, for example: set the cycle priority to high. You can choose elixir, cycle, consistency, confidence, balance and F2P.",
   upgrades: (decks: number) => `One level more helps most on these cards, counted over ${decks === 1 ? "1 deck" : `${decks} decks`}, in points of win rate:`,
   upgrade: (card: string, level: number, used: number, decks: number, points: number) =>
-    `${card}, level ${level} to ${level + 1}: ${signed(points)}${decks > 1 ? `, in ${used} of ${decks} decks` : ""}`,
-  upgradesNote: "A level counts the same on every card, so cards that more of your decks use come first, and then the lowest level. See the points as a rough guide.",
+    `${card}, level ${level} to ${level + 1}: ${points < CLEAR_GAIN ? "no clear gain" : signed(points)}${decks > 1 ? `, in ${used} of ${decks} decks` : ""}`,
+  upgradesNote: (perCard: boolean) =>
+    `${perCard ? "How much a level is worth differs per card, going by the collected battles." : "A level counts the same on every card."} Cards that more of your decks use move up, and between equals the lowest level comes first. See the points as a rough guide.`,
   allHighest: "Every card in your decks is at the highest level already.",
   noLevels: "I cannot give upgrade advice yet. The model does not reliably know what a card level is worth, so it would be a guess.",
   noOwnDeck: "Use a full deck in the game, or save one here. Then I can see which upgrade helps most.",
@@ -313,8 +314,9 @@ const nl: typeof en = {
     level === "none" ? `Ik geef geen extra gewicht meer aan ${WISH.nl[key]}.` : `De prioriteit van ${WISH.nl[key]} staat nu op ${LEVEL.nl[level]}. Decks die daar goed op scoren, schuiven omhoog; hun cijfers blijven gelijk.`,
   priorityWhat: "Zeg wat en hoeveel, bijvoorbeeld: zet de prioriteit van cycle op hoog. Je kunt kiezen uit elixir, cycle, consistency, confidence, balans en F2P.",
   upgrades: (decks) => `Eén level erbij helpt het meest bij deze kaarten, geteld over ${decks === 1 ? "1 deck" : `${decks} decks`}, in punten win rate:`,
-  upgrade: (card, level, used, decks, points) => `${card}, level ${level} naar ${level + 1}: ${signed(points)}${decks > 1 ? `, in ${used} van de ${decks} decks` : ""}`,
-  upgradesNote: "Een level telt voor elke kaart even zwaar. Daarom staan kaarten die in meer van je decks zitten vooraan, en daarna het laagste level. Zie de punten als grove richtlijn.",
+  upgrade: (card, level, used, decks, points) => `${card}, level ${level} naar ${level + 1}: ${points < CLEAR_GAIN ? "geen duidelijke winst" : signed(points)}${decks > 1 ? `, in ${used} van de ${decks} decks` : ""}`,
+  upgradesNote: (perCard) =>
+    `${perCard ? "Hoeveel een level waard is, verschilt per kaart en volgt uit de verzamelde potjes." : "Een level telt voor elke kaart even zwaar."} Kaarten die in meer van je decks zitten, schuiven omhoog, en bij gelijke stand komt het laagste level eerst. Zie de punten als grove richtlijn.`,
   allHighest: "Elke kaart in je decks staat al op het hoogste level.",
   noLevels: "Ik kan nog geen upgradeadvies geven. Het model weet niet betrouwbaar wat een level waard is, dus het zou gokken zijn.",
   noOwnDeck: "Zet een volledig deck klaar in het spel, of bewaar er hier een. Dan kan ik zien welke upgrade het meest helpt.",

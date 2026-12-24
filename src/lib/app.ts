@@ -11,6 +11,7 @@ import {
   DECK_SIZE,
   formsFromFlag,
   formsInSlots,
+  gameLevel,
   hasEstimate,
   metaDecksFrom,
   leagueName,
@@ -121,6 +122,7 @@ function makeEngine(live: LiveData | null, place: Place) {
           cards,
           roles,
           model: model ?? baselineModel(estimate),
+          mode: place.mode,
           metaDecks: metaDecksFrom(estimate, catalog),
           ...(opponents ? { field: withNames(opponents.decks, catalog) } : {}),
         }
@@ -242,7 +244,8 @@ export function foresee(app: Pick<App, "engine" | "predictions" | "stats">, batt
   if (app.predictions === "sample" || !until || (type !== "pathOfLegend" && type !== "PvP")) return null;
   const [mine, theirs] = [team[0]!, opponent[0]!];
   if (team.length !== 1 || opponent.length !== 1 || [mine, theirs].some((s) => new Set(s.cards.map((c) => c.id)).size !== DECK_SIZE || s.cards.length !== DECK_SIZE)) return null;
-  const chance = app.engine.predict(playedDeck(mine.cards), playedDeck(theirs.cards));
+  const levels = ({ cards }: typeof mine) => new Map(cards.map((c) => [c.id, gameLevel(c.level, c.maxLevel)]));
+  const chance = app.engine.predictPlayed(playedDeck(mine.cards), playedDeck(theirs.cards), [levels(mine), levels(theirs)], type === "PvP" ? "ladder" : "ranked");
   const drawn = mine.crowns === theirs.crowns || chance === 50;
   return {
     chance,

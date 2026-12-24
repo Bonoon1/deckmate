@@ -15,6 +15,7 @@ ROOT = Path(__file__).parents[2]
 sys.path[:0] = [str(ROOT / "scripts" / "train"), str(ROOT / "scripts" / "collect")]
 import collect as c  # noqa: E402
 import numpy as np  # noqa: E402
+from scipy.sparse import csr_matrix  # noqa: E402
 import train as t  # noqa: E402
 
 PARITY = ROOT / "tests" / "fixtures" / "parity.json"
@@ -105,15 +106,41 @@ class Training(unittest.TestCase):
         data = t.Data(self.battles)
         everything = np.arange(len(data))
         # High enough for these random decks to have both usual and unusual pairs.
-        parts = {**t.design(data), "unusual": t.unusual(data, everything, 600)}
+        parts = t.design(data)
         rows = np.arange(200)
-        weights = t.train(data, parts, everything, t.CANDIDATES[1])
+        parts = t.with_unusual(data, parts, everything, 600)
+        weights = t.train(data, parts, everything, {**t.CANDIDATES[1], "ranked": 30, "roles": 30})
         with mock.patch.object(t, "DECIMALS", 9):
             model = {"members": [{**t.as_member(data, weights, "x"), "share": 1}], "pairGames": 600}
         pairs = Counter(f"{x}-{y}" for b in self.battles for s in "ab" for x, y in combinations(sorted(k[0] for k in b[s]["k"]), 2))
         model["support"] = {"pairs": {k: n for k, n in pairs.items() if n >= t.MIN_SEEN}}
         self.assertNotEqual(model["members"][0]["unusual"], 0)
+        self.assertNotEqual(model["members"][0]["ranked"]["unusual"], 0)
+        self.assertTrue(data.role_names and np.any(weights["roles"]))
         np.testing.assert_allclose(t.score_battles(model, self.battles[:200]), t.predict_log_odds(parts, weights, rows), atol=1e-6)
+
+    def test_predictions_that_are_too_sure_are_toned_down(self):
+        r = np.random.default_rng(1)
+        data = t.Data(self.battles)
+        odds, rows = r.normal(size=len(data)), np.arange(len(data))
+        for real, low, high in ((0.5, 0.35, 0.65), (1, 1, 1), (1.5, 1, 1)):
+            data.won = (r.random(len(data)) < 1 / (1 + np.exp(-odds * np.where(data.mode == "ranked", real, 1)))).astype(float)
+            scale = t.too_sure(data, odds, rows)
+            self.assertTrue(low <= scale["ranked"] <= high, scale)
+            self.assertEqual(scale["ladder"], 1)
+        # Without a single battle there is no reason to change anything.
+        self.assertEqual(t.too_sure(data, odds[:0], rows[:0]), {"ranked": 1, "ladder": 1})
+
+    def test_learns_what_cards_do_differently_in_ranked(self):
+        """The same cards, but in Ranked the strong ones are the weak ones."""
+        turn = lambda b: {**b, "a": {**b["a"], "c": b["b"]["c"]}, "b": {**b["b"], "c": b["a"]["c"]}}  # noqa: E731
+        battles = [turn(b) if b["m"] == "ranked" else b for b in self.battles]
+        few = [{"cards": 30, "pairs": None, "matchups": None}, {"cards": 30, "pairs": None, "matchups": None, "ranked": 10}]
+        with mock.patch.object(t, "CANDIDATES", few):
+            model, _ = quiet(battles)
+        self.assertIn("ranked", model["members"][0])
+        modes = model["evaluation"]["modes"]
+        self.assertGreater(min(modes["ranked"]["accuracy"], modes["ladder"]["accuracy"]), 0.55)
 
     def test_swapping_the_decks_mirrors_the_chance(self):
         for b in self.battles[:50]:
@@ -126,6 +153,24 @@ class Training(unittest.TestCase):
 
 
 class Levels(unittest.TestCase):
+    def test_more_battles_never_turn_a_clear_effect_down(self):
+        """With many battles a small difference is certain as well, and that says nothing against levels."""
+        r = np.random.default_rng(2)
+        n = 200_000
+        data = mock.Mock(ids=np.arange(8), roles=np.zeros((8, 1)), cards=np.zeros((2, n, 8), dtype=int))
+        data.levels = np.stack([r.normal(14, 0.7, n), r.normal(14, 0.7, n)])
+        data.card_levels = np.repeat(data.levels[:, :, None], 8, axis=2)
+        gap = data.levels[0] - data.levels[1]
+        known, test = np.arange(n // 2), np.arange(n // 2, n)
+        weights = {"levels": np.array([0.6, 0, 0]), "nuisance": np.zeros(1)}
+        parts = {"levels": csr_matrix(np.column_stack([gap, 0 * gap, 0 * gap])), "nuisance": csr_matrix((n, 1))}
+        for newest, reliable in ((0.52, True), (0.25, False)):
+            data.won = (r.random(n) < 1 / (1 + np.exp(-gap * np.where(np.arange(n) < n // 2, 0.6, newest)))).astype(float)
+            with mock.patch.object(t, "predict_log_odds", return_value=np.zeros(n)):
+                report, _ = t.check_levels(data, parts, weights, known, test)
+            self.assertGreater(report["trained"] - report["tested"], 2 * (report["trainedError"] ** 2 + report["testedError"] ** 2) ** 0.5)
+            self.assertEqual(report["reliable"], reliable)
+
     def outcome(self, level, needed=300):
         few = [{"cards": 30, "pairs": None, "matchups": 30}]
         with mock.patch.multiple(t, MIN_BATTLES=3000, MIN_TEST=300, CANDIDATES=few, SUSPICIOUS_ACCURACY=0.9, MIN_LEVEL_TEST=needed):
@@ -284,8 +329,22 @@ class Parity(unittest.TestCase):
     def test_same_outcome_as_the_app(self):
         """tests/model.test.ts checks the same file with the code of the app."""
         fixture = json.loads(PARITY.read_text())
+        chance = lambda odds: 1 / (1 + np.exp(-odds))  # noqa: E731
+        model = fixture["model"]
         for x in fixture["battles"]:
-            self.assertAlmostEqual(1 / (1 + np.exp(-t.score(fixture["model"], x["a"], x["b"]))), x["chance"], places=9)
+            self.assertAlmostEqual(chance(t.score(model, x["a"], x["b"])), x["chance"], places=9)
+            self.assertAlmostEqual(chance(t.score(model, x["a"], x["b"], "ranked")), x["ranked"], places=9)
+            levels = [[[card, level] for (card, _), level in zip(x[s], had)] for s, had in zip("ab", x["levels"])]
+            for mode, expected in x["withLevels"].items():
+                self.assertAlmostEqual(chance(t.score(model, x["a"], x["b"], mode) + t.lead(model, *levels, mode)), expected, places=9)
+        # Many at once gives the same as one by one.
+        for ranked in (False, True):
+            sides = np.array([[x[s] for x in fixture["battles"]] for s in "ab"])
+            odds = t.score_all(model, sides[..., 0], sides[..., 1], np.full(sides.shape[1], ranked))
+            np.testing.assert_allclose(chance(odds), [x["ranked" if ranked else "chance"] for x in fixture["battles"]], atol=1e-9)
+        duos = [{t_: [{"k": [[card, 11, form] for card, form in deck]} for deck in x[t_]] for t_ in "ab"} for x in fixture["teams"]]
+        plain = {k: v for k, v in model.items() if k != "duo"}
+        np.testing.assert_allclose(t.score_duos(plain, duos), [t.score_teams(plain, x["a"], x["b"]) for x in fixture["teams"]], atol=1e-9)
         for x in fixture["teams"]:
             self.assertAlmostEqual(1 / (1 + np.exp(-t.score_teams(fixture["model"], x["a"], x["b"]))), x["chance"], places=9)
 

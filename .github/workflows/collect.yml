@@ -2,6 +2,8 @@ name: Collect battles
 on:
   schedule:
     - cron: "17 5,17 * * *"
+    # Collects only: the test days change once a day, so training more often adds nothing.
+    - cron: "17 11,23 * * *"
   workflow_dispatch:
 permissions:
   contents: write
@@ -12,7 +14,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     outputs:
       ready: ${{ steps.key.outputs.ready }}
     env:
@@ -40,7 +42,7 @@ jobs:
             # the run, or 30 days of battles would be replaced by one day.
             grep -q "release not found" problem.txt || { cat problem.txt; exit 1; }
             gh release create data --prerelease --latest=false --title "Collected battles" \
-              --notes "Battles of the last 30 days with hashed players, and the stats made from them. Replaced twice a day."
+              --notes "Battles of the last 30 days with hashed players, and the stats made from them. Replaced several times a day."
             exit 0
           fi
           names=$(gh release view data --json assets --jq '.assets[].name')
@@ -77,9 +79,9 @@ jobs:
   # Apart from collecting, so a problem here never costs any battles.
   train:
     needs: collect
-    if: needs.collect.outputs.ready
+    if: needs.collect.outputs.ready && github.event.schedule != '17 11,23 * * *'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}

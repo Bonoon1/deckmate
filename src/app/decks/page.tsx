@@ -9,7 +9,7 @@ import { DuoTeams } from "@/components/DuoTeams";
 import { HeightPicker } from "@/components/HeightPicker";
 import { PreferencesLink } from "@/components/PreferencesLink";
 import { NeedPlayer, Page } from "@/components/Shell";
-import { MAX_GAME_LEVEL, placeName, type Suggestion } from "@/engine";
+import { CLEAR_GAIN, MAX_GAME_LEVEL, placeName, type Suggestion } from "@/engine";
 import { deckName, myDecks, opponentsNote, warApp } from "@/lib/app";
 import { whole } from "@/lib/format";
 import { update, useApp, useAppState, type DeckTab } from "@/lib/store";
@@ -145,10 +145,10 @@ function Upgrades() {
                   {app.engine.cardName(u.card)}
                   <small>
                     Level {u.level} → {u.level + 1}
-                    {decks.length > 1 && `, in ${u.each.filter(Boolean).length} of ${decks.length} decks`}
+                    {decks.length > 1 && `, in ${u.used} of ${decks.length} decks`}
                   </small>
                 </span>
-                <strong className="win">+{u.mean.toFixed(1)}</strong>
+                {u.mean < CLEAR_GAIN ? <small>No clear gain</small> : <strong className="win">+{u.mean.toFixed(1)}</strong>}
               </li>
             ))}
           </ul>
@@ -164,9 +164,14 @@ function Upgrades() {
       <section>
         <h2>How sure is this?</h2>
         <ul className="plain">
-          <li>The model gives a level the same worth on every card. So a card that more of your decks use helps more, and between equals the lowest level comes first, because that upgrade usually costs least.</li>
+          <li>
+            {app.engine.model.cardLevels
+              ? "A level is worth more on some cards than on others. That comes from the collected battles too."
+              : "The model gives a level the same worth on every card."}{" "}
+            A card that more of your decks use helps more, and between equals the lowest level comes first, because that upgrade usually costs least.
+          </li>
           <li>The points come from battles between players with different levels. Those players can differ in skill as well, so see them as a rough guide.</li>
-          <li>The win rate on a deck does not count your levels. It is always at equal levels.</li>
+          <li>The win rate on a deck does not count your levels. It is always at equal levels. Only the predictions in your battle log count them.</li>
         </ul>
       </section>
     </>

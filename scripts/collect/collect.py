@@ -33,11 +33,13 @@ DUO_PLAYERS = 200
 # The rankings only lead to the top, so clans lead to players at every other height.
 CLAN_SEARCHES = 12
 CLANS = 36
-WIDE_PLAYERS = 600
-HEIGHT_PLAYERS = 60
-"""At most this many players are read for one height, or empty heights would use up the rest."""
-HEIGHT_TARGET = 1500
-"""Played decks per height after which one run looks elsewhere."""
+WIDE_PLAYERS = 1200
+FIRST_LEAGUES = range(1, 6)
+"""The Ranked leagues that matter most here, and that had the fewest battles and the worst predictions."""
+FIRST_AIM = (3000, 130)
+AIM = (1500, 60)
+"""Played decks per height after which one run looks elsewhere, and the most players it reads there.
+Without that second limit, heights where little is played would use up the rest."""
 ACTIVE_DAYS = 2
 REQUESTS_PER_SECOND = 5
 KEEP_DAYS = 30
@@ -192,6 +194,11 @@ def height(battle, side):
     return "ranked", league, max(step for step in RATING_STEPS if step <= rating) if league == TOP_LEAGUE else 0
 
 
+def aim(where):
+    """How many played decks one run wants from a height, and how many players it may read for them."""
+    return FIRST_AIM if where[0] == "ranked" and where[1] in FIRST_LEAGUES else AIM
+
+
 def is_duo(battle):
     """Four players who brought their own decks. Drafts and tournaments have other rules."""
     try:
@@ -306,8 +313,8 @@ def find_players(api, now, pick):
     return players
 
 
-def widen(api, secret, now, found, visited, leads):
-    """Adds battles from the heights that have the fewest. Returns how many logs were read.
+def widen(api, secret, now, found, duos, visited, leads):
+    """Adds battles from the heights that are furthest from their aim. Returns how many logs were read.
 
     `leads` are players whose height is known already, as (height, tag).
     """
@@ -332,10 +339,10 @@ def widen(api, secret, now, found, visited, leads):
         for tag, trophies in find_players(api, now, random.Random(now.isoformat())):
             offer(("ladder", None, max(step for step in TROPHY_STEPS if step <= trophies)), tag)
         while sum(visits.values()) < WIDE_PLAYERS:
-            open_heights = [h for h, tags in waiting.items() if tags and counts[h] < HEIGHT_TARGET and visits[h] < HEIGHT_PLAYERS]
+            open_heights = [h for h, tags in waiting.items() if tags and counts[h] < aim(h)[0] and visits[h] < aim(h)[1]]
             if not open_heights:
                 break
-            where = min(open_heights, key=lambda h: (counts[h], str(h)))
+            where = min(open_heights, key=lambda h: (counts[h] / aim(h)[0], str(h)))
             tag = waiting[where].popleft()
             visits[where] += 1
             visited.add(tag)
@@ -344,6 +351,8 @@ def widen(api, secret, now, found, visited, leads):
             except Skip:
                 continue
             for raw in log if isinstance(log, list) else []:
+                if duo := read_duo(raw, secret):
+                    duos.append(duo)
                 if battle := read_battle(raw, secret):
                     found.append(battle)
                     count(battle)
@@ -361,8 +370,16 @@ def collect(api, seed, secret, now):
     queued = set(queue)
     partners = []
 
-    def keep_duos(log):
-        """Keeps the 2v2 battles of one log and queues everyone who played in them."""
+    def keep(log):
+        """Keeps every battle of one log that can be used, and queues everyone who played 2v2."""
+        for raw in log:
+            if battle := read_battle(raw, secret):
+                found.append(battle)
+                # The rankings hold only the highest league, so Ranked battles
+                # below it are the surest way to others at that height.
+                where = height(battle, battle["a"])
+                if where and where[0] == "ranked" and where[1] < TOP_LEAGUE:
+                    leads.append((where, raw["opponent"][0].get("tag")))
         for battle in filter(is_duo, log):
             if duo := read_duo(battle, secret):
                 duos.append(duo)
@@ -381,15 +398,7 @@ def collect(api, seed, secret, now):
             failed += 1
             return
         log = log if isinstance(log, list) else []
-        keep_duos(log)
-        for raw in log:
-            if battle := read_battle(raw, secret):
-                found.append(battle)
-                # The rankings hold only the highest league, so Ranked battles of
-                # the seed below it are the surest way to others at that height.
-                where = height(battle, battle["a"])
-                if where and where[0] == "ranked" and where[1] < TOP_LEAGUE:
-                    leads.append((where, raw["opponent"][0].get("tag")))
+        keep(log)
         for battle in log:
             if battle.get("type") != "PvP":
                 continue
@@ -418,8 +427,8 @@ def collect(api, seed, secret, now):
     if failed > len(visited) / 4:
         raise Stop(f"{failed} of {len(visited)} logs failed. The stored data stays as it was.")
 
-    # Whoever plays 2v2 leads to others who do. Only their 2v2 battles are kept,
-    # and a problem here never costs the 1v1 battles found above.
+    # Whoever plays 2v2 leads to others who do. A problem here never costs the
+    # battles found above.
     players = len(visited)
     try:
         for tag in partners:
@@ -429,10 +438,10 @@ def collect(api, seed, secret, now):
                     log = api.battle_log(tag)
                 except Skip:
                     continue
-                keep_duos(log if isinstance(log, list) else [])
+                keep(log if isinstance(log, list) else [])
     except Stop as problem:
         print(f"2v2 stopped early: {problem}")
-    wider = widen(api, secret, now, found, visited, leads)
+    wider = widen(api, secret, now, found, duos, visited, leads)
     return found, duos, players, failed, wider
 
 

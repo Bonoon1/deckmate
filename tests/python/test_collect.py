@@ -5,6 +5,7 @@ import json
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from contextlib import redirect_stdout
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -285,10 +286,12 @@ class Runs(unittest.TestCase):
         duos = c.load(self.folder / "battles-2v2.ndjson.gz")
         self.assertEqual(len(duos), 2)
         self.assertIn("Stored now: 2", lines[-1])
-        # The 1v1 battles and figures are what they were without 2v2.
-        self.assertEqual(c.load(self.folder / "battles.ndjson.gz"), self.unzip(before["battles.ndjson.gz"]))
+        # The 1v1 battles are what they were without 2v2, plus what whoever plays 2v2 did on their own.
+        battles = c.load(self.folder / "battles.ndjson.gz")
+        self.assertEqual([b for b in battles if b != c.read_battle(private, KEY)], self.unzip(before["battles.ndjson.gz"]))
+        self.assertEqual(len(battles), 6)
         stats, was = json.loads((self.folder / "stats.json").read_text()), json.loads(before["stats.json"])
-        self.assertEqual(stats["modes"], was["modes"])
+        self.assertEqual([stats["modes"][m]["battles"] - was["modes"][m]["battles"] for m in ("ranked", "ladder")], [1, 0])
         self.assertEqual((was["duo"]["battles"], was["duo"]["teams"], was["duo"]["level"]), (0, [], None))
         self.assertEqual((stats["duo"]["battles"], len(stats["duo"]["teams"])), (2, 4))
         self.assertEqual(json.loads((self.folder / "cards.json").read_text()), {"26000000": "Knight"})
@@ -322,6 +325,33 @@ class Runs(unittest.TestCase):
         stats = json.loads((self.folder / "stats.json").read_text())["modes"]
         self.assertEqual([(h["league"], h["games"]) for h in stats["ranked"]["heights"]], [(4, 4), (7, 4)])
         self.assertNotIn("#", "".join(lines))
+
+    def test_the_first_leagues_get_the_most_players(self):
+        """One endless line of players per height: a run reads as many as the aim allows, and the lowest leagues get more."""
+        reads = Counter()
+
+        class Endless:
+            def get(self, path):
+                raise c.Skip("no clans")
+
+            def battle_log(self, tag):
+                _, mode, league, number = tag.split("/")
+                reads[mode, int(league)] += 1
+                other = side(f"#/{mode}/{league}/{int(number) + 1}", 0, 20)
+                raw = battle(side(tag, 1, 0), other, int(number) % 1000, *(["PvP"] if mode == "ladder" else []), **({} if mode == "ladder" else {"leagueNumber": int(league)}))
+                return [raw if mode == "ladder" else at(None, raw)]
+
+        leads = [(("ranked", league, 0), f"#/ranked/{league}/0") for league in range(1, 7)] + [(("ladder", None, 7000), "#/ladder/0/0")]
+        wider = c.widen(Endless(), KEY, NOW, [], [], set(), leads)
+        self.assertEqual(wider, sum(reads.values()))
+        self.assertEqual([reads["ranked", league] for league in range(1, 7)], [c.FIRST_AIM[1]] * 5 + [c.AIM[1]])
+        self.assertEqual(reads["ladder", 0], c.AIM[1])
+
+    def test_a_2v2_battle_in_any_log_is_kept(self):
+        mine = at(None, battle(side("#SEED", 1, 0), side("#FOUR", 0, 20), 40, leagueNumber=4))
+        together = duo([side("#FOUR", 0, 10), side("#Q", 0, 20)], [side("#S", 2, 0), side("#T", 2, 30)], 20)
+        self.go(logs={**self.logs, "#SEED": [*self.ladder, mine], "#FOUR": [flipped(mine), together]})
+        self.assertEqual(len(c.load(self.folder / "battles-2v2.ndjson.gz")), 1)
 
     def test_trouble_at_other_heights_keeps_the_rest(self):
         with redirect_stdout(io.StringIO()) as out:

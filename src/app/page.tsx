@@ -67,7 +67,7 @@ function Battle({ battle, foresight }: { battle: ApiBattle; foresight: Foresight
 }
 
 /** Predicted against real, counted only over battles the predictions could not have learned from. */
-function Tally({ foresights }: { foresights: (Foresight | null)[] }) {
+function Tally({ foresights, levels }: { foresights: (Foresight | null)[]; levels: boolean }) {
   const shown = foresights.filter((f) => f !== null);
   if (!shown.length) return null;
   const fair = shown.filter((f) => f.fair && f.right !== null);
@@ -76,7 +76,7 @@ function Tally({ foresights }: { foresights: (Foresight | null)[] }) {
       {fair.length
         ? `The favourite won ${fair.filter((f) => f.right).length} of the ${fair.length} battles here that are newer than the predictions. That is too few to judge them by. `
         : "All battles here may have been used to make the predictions, so they do not test them. "}
-      Predictions count both players and all card levels as equal. <Link href="/model">How good are they?</Link>
+      {levels ? "Predictions count the card levels of both players, but not how well they play." : "Predictions count both players and all card levels as equal."} <Link href="/model">How good are they?</Link>
     </p>
   );
 }
@@ -154,7 +154,7 @@ function Profile() {
         <h2>Recent battles</h2>
         {battles.length ? (
           <>
-            <Tally foresights={foresights} />
+            <Tally foresights={foresights} levels={engine.model.levelWeight !== null} />
             <ul className="battles">
               {battles.map((b, i) => (
                 <Battle key={`${b.battleTime}-${i}`} battle={b} foresight={foresights[i]!} />

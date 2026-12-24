@@ -95,6 +95,8 @@ export interface ModelMember {
   matchups?: Weights;
   /** Log-odds for a deck in which no two cards are normally played together. */
   unusual?: number;
+  /** What to add to these weights in Ranked, where the same cards do differently. */
+  ranked?: { cards: Weights; forms?: Weights; unusual?: number };
 }
 
 export interface ModelFile {
@@ -103,8 +105,20 @@ export interface ModelFile {
   version: string;
   trainedAt: string;
   members: ModelMember[];
+  /**
+   * Per mode: `scale` is what predictions are multiplied by, because without it the
+   * model was too sure, and `level` is what one average card level adds to
+   * `levelWeight`. Missing in models from before 2026-12-24.
+   */
+  modes?: Record<"ranked" | "ladder", { scale: number; level: number }>;
   /** Log-odds per average card level of difference; null until unseen battles have confirmed it. */
   levelWeight: number | null;
+  /**
+   * Log-odds for one level more on each card. Only there once unseen battles have confirmed
+   * that levels count more on some cards than on others. It can be below zero: players are
+   * matched on trophies, so someone with high spells and the same trophies often plays less well.
+   */
+  cardLevels?: Weights;
   /** Used in training only. Always treated as zero when predicting. */
   ratingWeight: number | null;
   /**
@@ -136,6 +150,8 @@ export interface LevelCheck {
   /** What one level more on all 8 cards adds in log-odds, by the training battles and by the test battles. */
   trained: number;
   tested: number;
+  /** Whether levels count more on some cards than on others. `returned` is 1 when the differences came back in newer battles exactly as learned. */
+  cards?: { used: boolean; returned: number; error: number | null };
   /** Their standard errors; null when no battle had a level difference. */
   trainedError: number | null;
   testedError: number | null;
@@ -165,6 +181,8 @@ export interface Evaluation {
   heights?: (PartResult & Height & { mode: "ranked" | "ladder" })[];
   /** Missing in models from before 2026-12-24. */
   levels?: LevelCheck;
+  /** The same battles, but knowing the card levels of both players. Missing when the model does not know what a level is worth. */
+  withLevels?: { accuracy: number; logLoss: number; modes: Record<"ranked" | "ladder", PartResult> };
   /** Seen from the favourite: the predicted chance against how often it really won. */
   calibration: { predicted: number; actual: number; games: number }[];
 }

@@ -104,6 +104,44 @@ for (const width of [375, 430])
     expect(errors).toEqual([]);
   });
 
+test("a model that knows each mode and what a level does per card", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const plain = model(0.485);
+  const ids = (read("cards").items as { id: number }[]).map((c) => c.id);
+  const levels = { ...plain.evaluation.levels, cards: { used: true, returned: 0.97, error: 0.09 } };
+  const errors = await open(page, {
+    model: {
+      ...plain,
+      members: plain.members.map((m: object) => ({ ...m, ranked: { cards: { 26000000: 0.4 }, forms: {}, unusual: -0.2 } })),
+      modes: { ranked: { scale: 0.7, level: 0.5 }, ladder: { scale: 1, level: 0 } },
+      // Spells gain nothing here, and everything else does.
+      cardLevels: Object.fromEntries(ids.map((id, i) => [id, Math.floor(id / 1e6) === 28 ? -0.02 : 0.05 + i / 2000])),
+      evaluation: { ...plain.evaluation, levels, withLevels: { accuracy: 0.6, logLoss: 0.66, modes: { ranked: part, ladder: part } } },
+    },
+  });
+  await expect(page.getByText("Predictions count the card levels of both players, but not how well they play.")).toBeVisible();
+  await page.goto("/decks");
+  const rate = () => page.locator(".deck .figure-value").first().textContent();
+  await expect(page.locator(".deck").first()).toBeVisible();
+  const ranked = await rate();
+  await page.getByRole("button", { name: "Trophy Road" }).click();
+  await expect.poll(rate).not.toBe(ranked);
+  await tab(page, "Upgrades").click();
+  await expect(page.getByText("A level is worth more on some cards than on others.")).toBeVisible();
+  const more = page.getByRole("button", { name: /Show all/ });
+  if (await more.count()) await more.click();
+  await expect(page.locator(".upgrades li").first()).toContainText(/\+\d\.\d/);
+  await expect(page.locator(".upgrades li").last()).toContainText("No clear gain");
+  await shot(page, "upgrades-per-card");
+  await check(page);
+  await page.goto("/model");
+  await expect(page.getByRole("row", { name: "The same, knowing both players' card levels 60.0% 3,000" })).toBeVisible();
+  await expect(page.getByText(/often the better one\. A level counts more on some cards than on others, .* It counts most on .*, and least on /)).toBeVisible();
+  await shot(page, "model-per-card");
+  await check(page);
+  expect(errors).toEqual([]);
+});
+
 test("no upgrade advice when nobody knows what a level is worth", async ({ page }) => {
   const world: World = {};
   await open(page, world);

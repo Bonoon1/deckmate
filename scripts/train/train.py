@@ -18,13 +18,15 @@ from pathlib import Path
 
 import numpy as np
 from scipy.optimize import minimize
-from scipy.sparse import csr_matrix, hstack
+from scipy.sparse import csr_matrix, diags, hstack
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "collect"))
 from collect import HEIGHTS, MODES, battle_key, deck_key, height, iso, load, place  # noqa: E402
 
 MIN_BATTLES = 20_000
 """Below this the model may not go live."""
+MAX_BATTLES = 600_000
+"""The newest battles that are used. More would take too long, and older ones say less about the game of today."""
 TEST_SHARE = 0.15
 MIN_TEST = 1000
 SUSPICIOUS_ACCURACY = 0.70
@@ -40,6 +42,8 @@ MIN_LEVEL_TEST = 500
 """With fewer such test battles, nothing about levels can be checked."""
 CLEAR = 3
 """A level effect has to be this many standard errors away from nothing."""
+ALIKE = 0.25
+"""Two level effects that differ by this share are about the same, however exactly both are known."""
 MIN_SEEN = 10
 """Pairs and matchups seen less often than this are left out."""
 KNOWN_PAIR_SHARE = 0.004
@@ -55,19 +59,19 @@ NUISANCE = 5.0
 """Light penalty for what is only there to keep the card weights clean: rating, levels, tower."""
 
 # How strongly each part is pulled towards zero; None leaves the part out. In
-# order of weight: a heavier version is only chosen when it does better.
+# order of weight: a heavier version is only chosen when it does better. "ranked"
+# is what cards do differently in Ranked, "roles" is what kinds of cards do
+# against each other, which also says something about two cards that hardly met.
 CANDIDATES = [
-    {"cards": 300, "pairs": None, "matchups": None},
-    {"cards": 1000, "pairs": None, "matchups": None},
-    {"cards": 3000, "pairs": None, "matchups": None},
-    {"cards": 1000, "pairs": 1000, "matchups": None},
-    {"cards": 300, "pairs": None, "matchups": 200},
-    {"cards": 1000, "pairs": None, "matchups": 100},
-    {"cards": 1000, "pairs": None, "matchups": 200},
-    {"cards": 1000, "pairs": None, "matchups": 400},
-    {"cards": 3000, "pairs": None, "matchups": 200},
-    {"cards": 1000, "pairs": 1000, "matchups": 200},
-    {"cards": 1000, "pairs": 300, "matchups": 200},
+    {"cards": 1000, "pairs": None, "matchups": None, "ranked": None, "roles": None},
+    {"cards": 1000, "pairs": None, "matchups": 200, "ranked": None, "roles": None},
+    {"cards": 1000, "pairs": 1000, "matchups": 200, "ranked": None, "roles": None},
+    {"cards": 1000, "pairs": 1000, "matchups": 200, "ranked": 300, "roles": None},
+    {"cards": 1000, "pairs": 1000, "matchups": 200, "ranked": 300, "roles": 1500},
+    {"cards": 1000, "pairs": 1000, "matchups": 400, "ranked": 300, "roles": 1500},
+    {"cards": 1000, "pairs": 3000, "matchups": 200, "ranked": 300, "roles": 1500},
+    {"cards": 1000, "pairs": 1000, "matchups": 200, "ranked": 1000, "roles": 1500},
+    {"cards": 300, "pairs": 300, "matchups": 100, "ranked": 300, "roles": 1500},
 ]
 
 
@@ -76,17 +80,24 @@ CANDIDATES = [
 # model without this expected, and a deck search would find exactly those.
 
 
+def role_table(names):
+    """The roles of a card by its id, as a function. Cards that nobody has described yet have none."""
+    roles = json.loads(ROLES.read_text(encoding="utf-8"))
+    return lambda card: set((roles.get(str(card)) or roles.get(names.get(str(card), "")) or {"roles": ()})["roles"])
+
+
 class Data:
     """The battles as arrays. Side 0 is deck A, side 1 is deck B."""
 
-    def __init__(self, battles):
+    def __init__(self, battles, names=None):
         self.battles = battles
         sides = [[sorted(b[s]["k"]) for b in battles] for s in "ab"]
         raw = np.array(sides, dtype=np.int64).reshape(2, len(battles), 8, 3)
         self.ids, index = np.unique(raw[..., 0], return_inverse=True)
         self.cards = index.reshape(raw.shape[:3])
         self.forms = raw[..., 2]
-        self.levels = raw[..., 1].mean(axis=2)
+        self.card_levels = raw[..., 1].astype(float)
+        self.levels = self.card_levels.mean(axis=2)
         self.won = np.array([b["a"]["c"] > b["b"]["c"] for b in battles], dtype=float)
         self.time = np.array([b["t"] for b in battles])
         self.mode = np.array([b["m"] for b in battles])
@@ -94,6 +105,10 @@ class Data:
         # Only the highest Ranked league has a rating, so against anyone lower there is nothing to compare.
         self.rating = np.array([(a - b) / 100 if a and b else 0 for a, b in rating], dtype=float)
         self.height = [height(b, b["a"]) for b in battles]
+        roles = role_table(names or {})
+        of = [roles(card) for card in self.ids]
+        self.role_names = sorted(set().union(*of))
+        self.roles = np.array([[role in mine for role in self.role_names] for mine in of], dtype=float)
         towers = [[(b[s]["s"] or [0])[0] for b in battles] for s in "ab"]
         self.tower_ids, tower = np.unique(np.array(towers, dtype=np.int64), return_inverse=True)
         self.towers = tower.reshape(2, len(battles))
@@ -123,18 +138,44 @@ def design(data):
     pairs = [side[:, first] * n + side[:, second] for side in (a, b)]
     x, y = np.repeat(a, 8, axis=1), np.tile(b, 8)
     against = np.sign(y - x).astype(float)
-    levels = data.levels[0] - data.levels[1]
     rating = [data.rating * (data.mode == m) for m in MODES.values()]
+    cards = difference((a, b), n)
+    forms = difference([c * 3 + f % 3 for c, f in zip(data.cards, data.forms)], 3 * n, special)
+    one, other = np.triu_indices(len(data.role_names), 1)
+    count = data.roles[data.cards].sum(axis=2)
+    ranked = in_ranked(data)
     return {
-        "cards": difference((a, b), n),
-        "forms": difference([c * 3 + f % 3 for c, f in zip(data.cards, data.forms)], 3 * n, special),
+        "cards": cards,
+        "forms": forms,
         "pairs": difference(pairs, n * n),
         "matchups": sparse(np.minimum(x, y) * n + np.maximum(x, y), against, n * n),
+        "ranked_cards": (ranked @ cards).tocsr(),
+        "ranked_forms": (ranked @ forms).tocsr(),
+        # Per two roles: how often the first in A meets the second in B, minus the other way around.
+        "roles": csr_matrix(count[0][:, one] * count[1][:, other] - count[0][:, other] * count[1][:, one]),
+        "levels": csr_matrix(level_columns(data)),
         "nuisance": hstack([
-            csr_matrix(np.column_stack([*rating, levels])),
+            csr_matrix(np.column_stack(rating)),
             difference([t[:, None] for t in data.towers], len(data.tower_ids)),
         ]).tocsr(),
     }
+
+
+def in_ranked(data):
+    """Keeps the rows of Ranked battles and empties all others."""
+    return diags((data.mode == "ranked").astype(float))
+
+
+def level_columns(data):
+    """The average level of deck A minus that of B, the same for Ranked only, and then for each role.
+
+    A card counts for its role by how far it is above or below all 16 cards, so
+    having more cards of a role is not mistaken for having higher ones.
+    """
+    gap = data.levels[0] - data.levels[1]
+    above = data.card_levels - data.card_levels.mean(axis=(0, 2))[:, None]
+    per_role = [(high[:, :, None] * data.roles[cards]).sum(axis=1) / 8 for high, cards in zip(above, data.cards)]
+    return np.column_stack([gap, gap * (data.mode == "ranked"), per_role[0] - per_role[1]])
 
 
 def unusual(data, rows, games):
@@ -151,8 +192,11 @@ def unusual(data, rows, games):
     return csr_matrix((share[0] - share[1])[:, None])
 
 
-def fit(x, won, penalty, weight, known=0):
-    """Logistic regression without a constant: neither side starts ahead. `known` is what is already predicted."""
+def fit(x, won, penalty, weight, known=0, start=None):
+    """Logistic regression without a constant: neither side starts ahead. `known` is what is already predicted.
+
+    `start` only saves time: the outcome is the same from anywhere.
+    """
     transposed = x.T.tocsr()
 
     def loss(w):
@@ -161,22 +205,38 @@ def fit(x, won, penalty, weight, known=0):
         value = (weight * np.logaddexp(0, np.where(won > 0, -z, z))).sum() + (penalty * w * w).sum() / 2
         return value, transposed @ (weight * (chance - won)) + penalty * w
 
-    return minimize(loss, np.zeros(x.shape[1]), jac=True, method="L-BFGS-B", options={"maxiter": 300}).x
+    return minimize(loss, np.zeros(x.shape[1]) if start is None else start, jac=True, method="L-BFGS-B", options={"maxiter": 300}).x
 
 
-def train(data, parts, rows, strength, weight=None):
-    """Weights per part, each as long as the full list of cards or pairs."""
-    penalties = {**strength, "forms": strength["cards"], "unusual": NUISANCE, "nuisance": NUISANCE}
-    used, columns = [], {}
-    for name, part in parts.items():
-        if penalties[name] is None:
-            continue
-        part = part[rows]
-        seen = part.getnnz(axis=0)
-        columns[name] = np.flatnonzero(seen >= (MIN_SEEN if name in ("pairs", "matchups") else 1))
+def penalties(strength):
+    """How strongly each part is pulled towards zero, for the parts that are used."""
+    ranked = strength.get("ranked")
+    found = {
+        "cards": strength["cards"],
+        "forms": strength["cards"],
+        "pairs": strength["pairs"],
+        "matchups": strength["matchups"],
+        "roles": strength.get("roles"),
+        "unusual": NUISANCE,
+        "ranked_cards": ranked,
+        "ranked_forms": ranked and strength["cards"],
+        "ranked_unusual": ranked and NUISANCE,
+        "levels": NUISANCE,
+        "nuisance": NUISANCE,
+    }
+    return {name: value for name, value in found.items() if value is not None}
+
+
+def train(data, parts, rows, strength, weight=None, start=None):
+    """Weights per part, each as long as the full list of cards or pairs. `start` are weights to begin from."""
+    used, columns, penalty = [], {}, []
+    for name, value in penalties(strength).items():
+        part = parts[name][rows]
+        columns[name] = np.flatnonzero(part.getnnz(axis=0) >= (MIN_SEEN if name in ("pairs", "matchups") else 1))
         used.append(part[:, columns[name]])
-    penalty = np.concatenate([np.full(len(c), float(penalties[name])) for name, c in columns.items()])
-    found = fit(hstack(used).tocsr(), data.won[rows], penalty, np.ones(len(rows)) if weight is None else weight)
+        penalty.append(np.full(len(columns[name]), float(value)))
+    begin = None if start is None else np.concatenate([start[name][c] for name, c in columns.items()])
+    found = fit(hstack(used).tocsr(), data.won[rows], np.concatenate(penalty), np.ones(len(rows)) if weight is None else weight, start=begin)
     weights, at = {}, 0
     for name, c in columns.items():
         weights[name] = np.zeros(parts[name].shape[1])
@@ -185,9 +245,28 @@ def train(data, parts, rows, strength, weight=None):
     return weights
 
 
+def with_unusual(data, parts, rows, games):
+    """The parts with the unusual pairs in them, which depend on what the training battles hold."""
+    strange = unusual(data, rows, games)
+    return {**parts, "unusual": strange, "ranked_unusual": (in_ranked(data) @ strange).tocsr()}
+
+
 def predict_log_odds(parts, weights, rows):
-    """What the app predicts: rating, levels and tower count as equal."""
-    return sum(parts[name][rows] @ w for name, w in weights.items() if name != "nuisance")
+    """What the cards say: rating, levels and tower count as equal."""
+    return sum(parts[name][rows] @ w for name, w in weights.items() if name not in ("levels", "nuisance"))
+
+
+def too_sure(data, odds, rows):
+    """Per mode what to multiply the predictions by, so they come true as often as they say.
+
+    Never above 1, and exactly 1 unless battles the model had not seen show clearly that it is too sure.
+    """
+    found = {}
+    for mode in MODES.values():
+        here = data.mode[rows] == mode
+        scale, error = level_effect(odds[here], np.zeros(here.sum()), data.won[rows][here])
+        found[mode] = round(max(0.0, scale), DECIMALS) if scale + 2 * error < 1 else 1.0
+    return found
 
 
 def as_member(data, weights, name):
@@ -198,6 +277,12 @@ def as_member(data, weights, name):
         return {key(i): float(rounded[i]) for i in np.flatnonzero(rounded)}
 
     pair = lambda i: f"{ids[i // n]}-{ids[i % n]}"  # noqa: E731
+    if "roles" in weights:
+        # What roles do against each other becomes a part of every two cards, so the app needs no roles for it.
+        between = np.zeros((len(data.role_names),) * 2)
+        between[np.triu_indices(len(data.role_names), 1)] = weights["roles"]
+        cards = np.triu(data.roles @ (between - between.T) @ data.roles.T, 1).ravel()
+        weights = {**weights, "matchups": weights.get("matchups", 0) + cards}
     member = {
         "name": name,
         "share": 1 / MEMBERS,
@@ -208,10 +293,16 @@ def as_member(data, weights, name):
     for part in ("pairs", "matchups"):
         if part in weights:
             member[part] = keep(weights[part], pair)
+    if "ranked_cards" in weights:
+        member["ranked"] = {
+            "cards": keep(weights["ranked_cards"], lambda i: str(ids[i])),
+            "forms": keep(weights["ranked_forms"], lambda i: f"{ids[i // 3]}:{FORMS[i % 3]}"),
+            "unusual": round(float(weights["ranked_unusual"][0]), DECIMALS),
+        }
     return member
 
 
-def score(model, a, b):
+def score(model, a, b, mode="ladder"):
     """Log-odds that deck A wins, from the exported file. Must match src/engine/model.ts.
 
     A deck is a list of [card, form] with form 0 (normal), 1 (evolution) or 2 (hero).
@@ -219,10 +310,12 @@ def score(model, a, b):
 
     def own(member, deck):
         total = 0.0
+        extra = member.get("ranked", {}) if mode == "ranked" else {}
         for i, (card, form) in enumerate(deck):
-            total += member["cards"].get(str(card), 0)
+            total += member["cards"].get(str(card), 0) + extra.get("cards", {}).get(str(card), 0)
             if form in FORMS:
-                total += member.get("forms", {}).get(f"{card}:{FORMS[form]}", 0)
+                key = f"{card}:{FORMS[form]}"
+                total += member.get("forms", {}).get(key, 0) + extra.get("forms", {}).get(key, 0)
             for other, _ in deck[i + 1 :]:
                 total += member.get("pairs", {}).get(f"{min(card, other)}-{max(card, other)}", 0)
         return total
@@ -237,19 +330,95 @@ def score(model, a, b):
     difference = strange(a) - strange(b) if "pairGames" in model else 0
     total = 0.0
     for member in model["members"]:
-        odds = own(member, a) - own(member, b) + member.get("unusual", 0) * difference
+        unusual = member.get("unusual", 0) + (member.get("ranked", {}).get("unusual", 0) if mode == "ranked" else 0)
+        odds = own(member, a) - own(member, b) + unusual * difference
         matchups = member.get("matchups", {})
         for x, _ in a:
             for y, _ in b:
                 if x != y:
                     odds += matchups.get(f"{min(x, y)}-{max(x, y)}", 0) * (1 if x < y else -1)
         total += member["share"] * odds
-    return total
+    return total * model.get("modes", {}).get(mode, {}).get("scale", 1)
+
+
+def lead(model, a, b, mode="ladder"):
+    """Log-odds that the levels of deck A add against deck B. Must match levelLead in src/engine/model.ts.
+
+    A deck is a list of [card, level]. 0 for a model that does not know what a level is worth.
+    """
+    if model.get("levelWeight") is None:
+        return 0.0
+    extra = model.get("modes", {}).get(mode, {}).get("level", 0)
+    middle = sum(level for deck in (a, b) for _, level in deck) / (len(a) + len(b))
+    worth = lambda card: model.get("cardLevels", {}).get(str(card), model["levelWeight"] / 8) + extra / 8  # noqa: E731
+    return sum(sign * (level - middle) * worth(card) for deck, sign in ((a, 1), (b, -1)) for card, level in deck)
+
+
+def score_all(model, cards, forms, ranked):
+    """The same as `score` for many battles at once. `cards` and `forms` are sides by battles by 8, `ranked` says which battles are Ranked."""
+    ids, at = np.unique(cards, return_inverse=True)
+    n, at = len(ids), at.reshape(cards.shape)
+    index = {str(card): i for i, card in enumerate(ids)}
+
+    def row(weights):
+        found = np.zeros(n)
+        for card, w in weights.items():
+            if card in index:
+                found[index[card]] = w
+        return found
+
+    def form_row(weights):
+        found = np.zeros((n, 3))
+        for key, w in weights.items():
+            card, form = key.split(":")
+            if card in index:
+                found[index[card], 1 if form == FORMS[1] else 2] = w
+        return found
+
+    def table(weights, mirror):
+        """The ids are sorted, so the lowest id is also the lowest index."""
+        found = np.zeros((n, n))
+        for key, w in weights.items():
+            low, high = key.split("-")
+            if low in index and high in index:
+                found[index[low], index[high]], found[index[high], index[low]] = w, w * mirror
+        return found
+
+    form = np.where(np.isin(forms, list(FORMS)), forms, 0)
+    first, second = np.triu_indices(8, 1)
+    difference = 0
+    if "pairGames" in model:
+        seen = table(model["support"]["pairs"], 1)
+        known = np.minimum(1, seen[at[..., first], at[..., second]] / model["pairGames"]).mean(axis=2)
+        difference = (1 - known[0]) ** 2 - (1 - known[1]) ** 2
+    total = np.zeros(cards.shape[1])
+    for member in model["members"]:
+        extra = member.get("ranked", {})
+        sides = 0
+        for card, special, where in (
+            (row(member["cards"]), form_row(member.get("forms", {})), 1),
+            (row(extra.get("cards", {})), form_row(extra.get("forms", {})), ranked),
+        ):
+            sides = sides + (card[at] + special[at, form]).sum(axis=2) * where
+        sides = sides + table(member.get("pairs", {}), 1)[at[..., first], at[..., second]].sum(axis=2)
+        odds = sides[0] - sides[1] + (member.get("unusual", 0) + extra.get("unusual", 0) * ranked) * difference
+        against = table(member.get("matchups", {}), -1)
+        for i in range(8):
+            for j in range(8):
+                odds += against[at[0][:, i], at[1][:, j]]
+        total += member["share"] * odds
+    scale = {mode: model.get("modes", {}).get(mode, {}).get("scale", 1) for mode in MODES.values()}
+    return total * np.where(ranked, scale["ranked"], scale["ladder"])
 
 
 def score_battles(model, battles):
-    deck = lambda side: [[c[0], c[2]] for c in side["k"]]  # noqa: E731
-    return np.array([score(model, deck(b["a"]), deck(b["b"])) for b in battles])
+    raw = np.array([[b[s]["k"] for b in battles] for s in "ab"], dtype=np.int64)
+    return score_all(model, raw[..., 0], raw[..., 2], np.array([b["m"] == "ranked" for b in battles]))
+
+
+def score_levels(model, battles):
+    deck = lambda side: [[c[0], c[1]] for c in side["k"]]  # noqa: E731
+    return np.array([lead(model, deck(b["a"]), deck(b["b"]), b["m"]) for b in battles])
 
 
 def score_teams(model, a, b):
@@ -257,6 +426,13 @@ def score_teams(model, a, b):
     edge = model.get("duo", {}).get("cards", {})
     own = lambda team: sum(edge.get(str(card), 0) for deck in team for card, _ in deck)  # noqa: E731
     return sum(score(model, x, y) for x in a for y in b) / 4 + own(a) - own(b)
+
+
+def score_duos(model, duos):
+    """The same as `score_teams` for many battles at once, for a model without a correction for 2v2."""
+    raw = np.array([[[side["k"] for side in b[t]] for b in duos] for t in "ab"], dtype=np.int64)
+    nowhere = np.zeros(len(duos), dtype=bool)
+    return sum(score_all(model, *(np.stack([raw[0][:, x, :, i], raw[1][:, y, :, i]]) for i in (0, 2)), nowhere) for x in (0, 1) for y in (0, 1)) / 4
 
 
 def team_gap(battles, test):
@@ -274,8 +450,7 @@ def check_duo(model, duos, names):
     if len(battles) < MIN_TEST:
         return None, None
     plain = {k: v for k, v in model.items() if k != "duo"}
-    team = lambda sides: [[[c[0], c[2]] for c in side["k"]] for side in sides]  # noqa: E731
-    odds = np.array([score_teams(plain, team(b["a"]), team(b["b"])) for b in battles])
+    odds = score_duos(plain, battles)
     won = np.array([b["a"][0]["c"] > b["b"][0]["c"] for b in battles], dtype=float)
 
     ids = sorted({card for b in battles for t in "ab" for side in b[t] for card in deck_key(side)})
@@ -298,8 +473,8 @@ def check_duo(model, duos, names):
             weights = {str(card): float(w) for card, w in zip(ids, found) if w}
 
     # The rules src/engine/duo.ts builds teams by, tested on what the cards do not explain already.
-    roles = json.loads(ROLES.read_text(encoding="utf-8"))
-    of = {card: set((roles.get(str(card)) or roles.get(names.get(str(card), "")) or {"roles": ()})["roles"]) for card in ids}
+    roles = role_table(names)
+    of = {card: roles(card) for card in ids}
     has = lambda side, role: any(role in of[card] for card in deck_key(side))  # noqa: E731
     rules = {
         "win-condition": lambda x, y: has(x, "win-condition") and has(y, "win-condition"),
@@ -364,32 +539,41 @@ def level_effect(gap, odds, won):
 
 
 def check_levels(data, parts, weights, known, test):
-    """Whether the newest battles confirm what the training battles say about levels.
+    """Whether the newest battles confirm what the training battles say about levels. Returns (report, log-odds per level of each card).
 
     Players are matched on trophies, so this never proves what a level does by itself.
     It does tell whether levels keep predicting who wins, by about as much as was learned.
     """
-    at = len(MODES)
-    trained = float(weights["nuisance"][at])
-    rest = weights["nuisance"].copy()
-    rest[at] = 0
-    odds = predict_log_odds(parts, weights, slice(None)) + parts["nuisance"] @ rest
+    rest = predict_log_odds(parts, weights, slice(None)) + parts["nuisance"] @ weights["nuisance"]
     gap = data.levels[0] - data.levels[1]
-    _, trained_error = level_effect(gap[known], odds[known], data.won[known])
-    tested, tested_error = level_effect(gap[test], odds[test], data.won[test])
+    trained, trained_error = level_effect(gap[known], rest[known], data.won[known])
+    tested, tested_error = level_effect(gap[test], rest[test], data.won[test])
     games = int((np.abs(gap[test]) >= LEVEL_GAP).sum())
     clear = trained >= CLEAR * trained_error and tested >= CLEAR * tested_error
-    same = abs(trained - tested) <= 2 * (trained_error**2 + tested_error**2) ** 0.5
+    same = abs(trained - tested) <= max(2 * (trained_error**2 + tested_error**2) ** 0.5, ALIKE * trained)
+    reliable = bool(games >= MIN_LEVEL_TEST and clear and same)
+
+    # A level is worth more on one card than on another. That counts only when the
+    # differences between cards, on top of the average level, come back in the test.
+    per_card = (weights["levels"][0] + data.roles @ weights["levels"][2:]) / 8
+    uses = np.bincount(data.cards[:, known].ravel(), minlength=len(data.ids))
+    above = data.card_levels - data.card_levels.mean(axis=(0, 2))[:, None]
+    pattern = (above * (per_card - (per_card * uses).sum() / uses.sum())[data.cards]).sum(axis=2)
+    known_levels = rest + parts["levels"][:, :2] @ np.array([trained, weights["levels"][1]])
+    returned, returned_error = level_effect((pattern[0] - pattern[1])[test], known_levels[test], data.won[test])
+    by_card = bool(reliable and returned >= CLEAR * returned_error and abs(returned - 1) <= max(2 * returned_error, 0.5))
     finite = lambda x: round(x, DECIMALS) if np.isfinite(x) else None  # noqa: E731
     return {
-        "reliable": bool(games >= MIN_LEVEL_TEST and clear and same),
+        "reliable": reliable,
         "games": games,
         "needed": MIN_LEVEL_TEST,
         "trained": round(trained, DECIMALS),
         "trainedError": finite(trained_error),
         "tested": round(tested, DECIMALS),
         "testedError": finite(tested_error),
-    }
+        # 1 means that the differences between cards came back exactly as learned, 0 that they did not.
+        "cards": {"used": by_card, "returned": round(returned, DECIMALS), "error": finite(returned_error)},
+    }, per_card
 
 
 def calibration(odds, won):
@@ -416,12 +600,14 @@ def split_by_day(time, rows, share):
     return rows[~newer], rows[newer], start
 
 
-def evaluate(data, odds, simple, test, train_rows):
+def evaluate(data, odds, simple, test, train_rows, levels=None):
+    """`odds` count levels as equal, which is what the app shows for a deck. `levels` is what they add when both players are known."""
     won = data.won[test]
     keys = lambda rows: [[tuple(d) for d in data.cards[s][rows]] for s in (0, 1)]  # noqa: E731
     known = set().union(*keys(train_rows))
     unseen = np.array([a not in known or b not in known for a, b in zip(*keys(test))])
-    part = lambda mask: {"games": int(mask.sum()), "accuracy": accuracy(odds[mask], won[mask]) if mask.any() else None}  # noqa: E731
+    part = lambda mask, odds=odds: {"games": int(mask.sum()), "accuracy": accuracy(odds[mask], won[mask]) if mask.any() else None}  # noqa: E731
+    both = None if levels is None else odds + levels
     return {
         "accuracy": accuracy(odds, won),
         "baselineAccuracy": accuracy(simple, won),
@@ -433,6 +619,11 @@ def evaluate(data, odds, simple, test, train_rows):
         "testTo": iso(max(data.time[test])),
         "unseenDecks": part(unseen),
         "modes": {m: part(data.mode[test] == m) for m in MODES.values()},
+        **({} if both is None else {"withLevels": {
+            "accuracy": accuracy(both, won),
+            "logLoss": log_loss(both, won),
+            "modes": {m: part(data.mode[test] == m, both) for m in MODES.values()},
+        }}),
         "calibration": calibration(odds, won),
         "heights": [
             {"mode": h[0], **place(h), **part(mask)}
@@ -473,14 +664,15 @@ def compare(live, model, battles):
 def build(battles, live=None, now=None, duos=(), names=None):
     """Returns (model, report). The caller decides what to do with them."""
     now = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    battles = [b for b in battles if b["a"]["c"] != b["b"]["c"]]
+    # They are in order of time.
+    battles = [b for b in battles if b["a"]["c"] != b["b"]["c"]][-MAX_BATTLES:]
     report = {"formatVersion": 1, "checkedAt": now, "battles": len(battles), "needed": MIN_BATTLES}
     if len({b["t"][:8] for b in battles}) < 3 or len(battles) < 5 * MIN_TEST:
         return None, {**report, "live": False, "reason": "not-enough-data", "evaluation": None}
     if len({battle_key(b) for b in battles}) != len(battles):
         raise ValueError("The battles contain duplicates, so one could be in both training and test.")
 
-    data = Data(battles)
+    data = Data(battles, names)
     parts = design(data)
     known, test, test_day = split_by_day(data.time, np.arange(len(data)), TEST_SHARE)
     # Settings are chosen on days before the test days, so the test stays unseen.
@@ -488,18 +680,18 @@ def build(battles, live=None, now=None, duos=(), names=None):
     if len(learn) < MIN_TEST:
         return None, {**report, "live": False, "reason": "not-enough-data", "evaluation": None}
     tried = []
-    learned = {**parts, "unusual": unusual(data, learn, KNOWN_PAIR_SHARE * len(learn))}
+    learned = with_unusual(data, parts, learn, KNOWN_PAIR_SHARE * len(learn))
     for strength in CANDIDATES:
         odds = predict_log_odds(learned, train(data, learned, learn, strength), check)
-        tried.append((log_loss(odds, data.won[check]), accuracy(odds, data.won[check]), strength))
-    best = min(tried, key=lambda t: t[0])[2]
+        tried.append((log_loss(odds, data.won[check]), accuracy(odds, data.won[check]), strength, too_sure(data, odds, check)))
+    _, _, best, scale = min(tried, key=lambda t: t[0])
 
     pair_games = max(MIN_SEEN, round(KNOWN_PAIR_SHARE * len(known)))
-    parts["unusual"] = unusual(data, known, pair_games)
+    parts = with_unusual(data, parts, known, pair_games)
     draw = np.random.default_rng(1)
     full = train(data, parts, known, best)
     samples = [
-        train(data, parts, known, best, np.bincount(draw.integers(len(known), size=len(known)), minlength=len(known)).astype(float))
+        train(data, parts, known, best, np.bincount(draw.integers(len(known), size=len(known)), minlength=len(known)).astype(float), full)
         for _ in range(MEMBERS)
     ]
     # The average of the samples alone predicted worse than the full model, so that is put back in the middle.
@@ -508,8 +700,7 @@ def build(battles, live=None, now=None, duos=(), names=None):
         as_member(data, {part: full[part] + s[part] - middle[part] for part in full}, f"sample {i + 1}")
         for i, s in enumerate(samples)
     ]
-    nuisance = full["nuisance"]
-    levels = check_levels(data, parts, full, known, test)
+    levels, per_card = check_levels(data, parts, full, known, test)
 
     first, second = np.triu_indices(8, 1)
     count = lambda x: np.unique(x, return_counts=True)  # noqa: E731
@@ -523,10 +714,17 @@ def build(battles, live=None, now=None, duos=(), names=None):
         # No battle from this moment on was used for training.
         "trainedTo": iso(f"{test_day}T000000"),
         "members": members,
+        # Per mode: what the predictions are multiplied by, and what one average level does more than levelWeight says.
+        "modes": {
+            "ranked": {"scale": scale["ranked"], "level": round(float(full["levels"][1]), DECIMALS)},
+            "ladder": {"scale": scale["ladder"], "level": 0.0},
+        },
         "pairGames": pair_games,
         # Per average level of the eight cards. Only used when unseen battles confirm it.
         "levelWeight": levels["trained"] if levels["reliable"] else None,
-        "ratingWeight": round(float(nuisance[0]), DECIMALS),
+        # Per level of this one card. A card that is missing counts as the average.
+        **({"cardLevels": {str(i): round(float(w), DECIMALS + 1) for i, w in zip(data.ids, per_card)}} if levels["cards"]["used"] else {}),
+        "ratingWeight": round(float(full["nuisance"][0]), DECIMALS),
         "support": {
             "cards": {str(data.ids[i]): int(c) for i, c in zip(*count(seen))},
             "pairs": {
@@ -539,7 +737,8 @@ def build(battles, live=None, now=None, duos=(), names=None):
     # Tested as the app uses it: from the rounded file, not from the arrays.
     tested = [battles[i] for i in test]
     odds = score_battles(model, tested)
-    model["evaluation"] = {**evaluate(data, odds, score_battles(simple_model(data, known), tested), test, known), "levels": levels}
+    ahead = score_levels(model, tested) if levels["reliable"] else None
+    model["evaluation"] = {**evaluate(data, odds, score_battles(simple_model(data, known), tested), test, known, ahead), "levels": levels}
     against = compare(live, model, tested)
     reason = verdict(len(battles), model["evaluation"], against)
     report |= {"live": reason is None or live is not None, "reason": reason, "evaluation": model["evaluation"]}
@@ -553,17 +752,20 @@ def build(battles, live=None, now=None, duos=(), names=None):
     report["duo"] = duo
 
     print("Settings tried on the days before the test (log loss, accuracy):")
-    for loss, right, strength in tried:
+    for loss, right, strength, _ in tried:
         print(f"  {loss:.4f}  {right:.1%}  {strength}{'  <- chosen' if strength is best else ''}")
     e = model["evaluation"]
     print(f"Battles: {len(battles)}, trained on {len(known)}, tested on {len(test)} from {e['testFrom']}.")
     print(f"Accuracy {e['accuracy']:.1%}, simple model {e['baselineAccuracy']:.1%}. Log loss {e['logLoss']:.4f}, simple model {e['baselineLogLoss']:.4f}, guessing 0.6931.")
-    print(f"Unseen decks: {e['unseenDecks']}. By mode: {e['modes']}.")
+    print(f"Unseen decks: {e['unseenDecks']}. By mode: {e['modes']}. Predictions multiplied by {scale}.")
+    if ahead is not None:
+        print(f"With the levels of both players: {e['withLevels']}.")
     print("By height: " + ", ".join(f"{h['mode']} {h['league'] or ''} {h['from']}+ {h['accuracy']:.1%} of {h['games']}" for h in e["heights"]) + ".")
     print(f"Fully unusual deck: {full['unusual'][0]:.2f} log-odds. A pair is normal from {pair_games} uses.")
     print(
         f"One average level more: {levels['trained']} log-odds in training, {levels['tested']} (error {levels['testedError']}) in the test, "
-        f"with {levels['games']} test battles that had a real difference. {'Used' if levels['reliable'] else 'Not used'} for upgrades."
+        f"with {levels['games']} test battles that had a real difference. {'Used' if levels['reliable'] else 'Not used'} for upgrades. "
+        f"Differences between cards: {levels['cards']}."
     )
     if against:
         print(f"Against the live model: {against}.")

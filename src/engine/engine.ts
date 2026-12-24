@@ -6,7 +6,8 @@ import {
   type SlotRule,
 } from "../config/deck-rules.ts";
 import { buildCatalog } from "./levels.ts";
-import { compileField, compileTeams, formKey, pairTable, predict } from "./model.ts";
+import type { GameMode } from "./baseline.ts";
+import { compileField, compileTeams, formKey, forMode, levelLead, levelWorth, pairTable, predict, type Levels } from "./model.ts";
 import { arrangeDeck, formsInSlots } from "./slots.ts";
 import { checkDeck, countRole } from "./validate.ts";
 import type {
@@ -53,6 +54,8 @@ export interface EngineData {
   cards: readonly ApiCard[];
   roles: RoleTable;
   model: ModelFile;
+  /** Which mode the figures are for. Without it, Trophy Road. */
+  mode?: GameMode;
   metaDecks: readonly MetaDeck[];
   /** The decks this player meets, which every deck is scored against. Without them, the known decks. */
   field?: readonly MetaDeck[];
@@ -62,7 +65,14 @@ export type Engine = ReturnType<typeof createEngine>;
 export type TeamScore = ReturnType<Engine["teams"]>;
 
 export function createEngine(data: EngineData) {
-  const { model } = data;
+  const { mode = "ladder" } = data;
+  const inMode = new Map<GameMode, ModelFile>();
+  const modelIn = (mode: GameMode) => {
+    const model = inMode.get(mode) ?? forMode(data.model, mode);
+    inMode.set(mode, model);
+    return model;
+  };
+  const model = modelIn(mode);
   const catalog = new Map(buildCatalog(data.cards, data.roles));
 
   const formGames = new Map<string, number>();
@@ -197,10 +207,11 @@ export function createEngine(data: EngineData) {
     };
   }
 
-  /** Points of win rate a deck gains from this many card levels more, or null when nobody knows what a level does. */
-  function levelGain(deck: Deck, levels: number): number | null {
-    if (model.levelWeight === null) return null;
-    return (scoreField(deck, (model.levelWeight * levels) / DECK_SIZE).mean - scoreField(deck).mean) * 100;
+  /** Points of win rate a deck gains from one level more on this card, or null when nobody knows what a level does. */
+  function levelGain(deck: Deck, card: CardId): number | null {
+    const worth = levelWorth(model, card);
+    // A higher level never hurts, whatever kind of players happened to have it.
+    return worth === null ? null : (scoreField(deck, Math.max(0, worth)).mean - scoreField(deck).mean) * 100;
   }
 
   /** Known decks, hardest first. */
@@ -322,6 +333,9 @@ export function createEngine(data: EngineData) {
     check: (deck: Deck, options: { collection?: Collection; slots?: readonly SlotRule[]; excluded?: ReadonlySet<CardId> } = {}) =>
       checkDeck(deck, { catalog, slots: SLOT_RULES, ...options }),
     predict: (a: Deck, b: Deck) => predict(model, a, b) * 100,
+    /** The same for a battle that was played: in its own mode, and with the levels both players had. */
+    predictPlayed: (a: Deck, b: Deck, levels: readonly [Levels, Levels], played: GameMode) =>
+      predict(modelIn(played), a, b, levelLead(data.model, ...levels, played)) * 100,
     cardName: (id: CardId) => catalog.get(id)?.name ?? `Card ${id}`,
   };
 }
