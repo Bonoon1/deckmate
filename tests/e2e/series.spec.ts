@@ -53,12 +53,16 @@ for (const width of [375, 430])
     await shot(page, `${width}-series-2`);
     await check(page, "Crown Series, three decks");
 
-    // Other opponents give other figures, and a preference counts here too.
-    const rates = () => page.locator(".deck .profile dd:first-of-type").allTextContents();
-    await expect(page.getByRole("button", { name: "Ranked" })).toHaveAttribute("aria-pressed", "true");
+    // Trophy Road and Ranked have nothing to do with it: no choice here, and the one elsewhere changes nothing.
+    const rates = () => page.locator(".deck .profile dd").allTextContents();
     const before = await rates();
+    for (const mode of ["Trophy Road", "Ranked"]) await expect(page.getByRole("button", { name: mode })).toHaveCount(0);
+    await expect(page.getByText("the decks played around you in Ranked, the mode you play most (League 4 (Champion))")).toBeVisible();
+    await page.getByRole("button", { name: "For you" }).click();
     await page.getByRole("button", { name: "Trophy Road" }).click();
-    await expect.poll(async () => ((await page.locator(".deck").count()) === 3 ? await rates() : before)).not.toEqual(before);
+    await page.getByRole("button", { name: "Crown Series" }).click();
+    await expect(page.locator(".deck")).toHaveCount(3);
+    expect(await rates()).toEqual(before);
     await expect(page.getByRole("link", { name: "Exclude cards or set priorities" })).toBeVisible();
 
     // What is chosen is still there after closing the app, and a deck can be kept.
@@ -67,7 +71,7 @@ for (const width of [375, 430])
     await page.reload();
     await expect(page.locator(".deck")).toHaveCount(3);
     await expect(league(page)).toHaveValue("3");
-    await page.getByRole("link", { name: "Saved" }).click();
+    await page.getByRole("navigation").getByRole("link", { name: "Saved" }).click();
     await expect(page.locator(".saved-item")).toHaveCount(1);
     expect(errors).toEqual([]);
   });

@@ -185,12 +185,16 @@ export function inMode(app: App, mode: GameMode): App {
  */
 export const warApp = (app: App): App => inMode(app, "ladder");
 /**
- * Looks for decks as they count in Crown Series: with the player's own levels up to the
- * cap of a league, and against the mode and height the player chose, because opponents
- * there are about as good. It opens long after the last special slot does.
+ * The same app as it counts for Crown Series. That has nothing to do with the mode
+ * chosen elsewhere, but opponents there are about as good as the player. No battles of
+ * its own are collected, so the decks around the player in the mode they play most come closest.
  */
-export const seriesSearch = ({ engine, collection, settings }: App, cap: number): Search =>
-  createSearch(engine, { collection: capLevels(collection, cap), excluded: settings.excluded, priorities: settings.priorities, slots: SERIES_SLOTS });
+export const seriesApp = (app: App): App => inMode(app, usualMode(app.battles));
+/** Looks for decks as they count there: with the player's own levels up to the cap of a league. */
+export const seriesSearch = (app: App, cap: number): Search => {
+  const { engine, collection, settings } = seriesApp(app);
+  return createSearch(engine, { collection: capLevels(collection, cap), excluded: settings.excluded, priorities: settings.priorities, slots: SERIES_SLOTS });
+};
 
 let last: { live: LiveData | null; settings: Settings; app: App } | null = null;
 /** Building takes a moment, so the same data gives the same app object. */

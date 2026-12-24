@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { capLevels, createSearch, DECK_SIZE, SERIES_LEAGUES, SERIES_SLOTS, type Collection } from "../src/engine/index.ts";
-import { appFor, seriesSearch } from "../src/lib/app.ts";
+import { appFor, seriesApp, seriesSearch } from "../src/lib/app.ts";
 import { runJob, type JobResult } from "../src/lib/jobs.ts";
 import { DEFAULT_SETTINGS } from "../src/lib/settings.ts";
 import { sampleBattles, sampleEngineData, samplePlayer, sampleStats } from "../src/lib/sample.ts";
@@ -33,7 +33,7 @@ describe("Crown Series", () => {
     expect(capLevels(collection, 16)).toEqual(collection);
   });
 
-  it("makes three or four decks from the cards of the player, against the chosen mode", () => {
+  it("makes three or four decks from the cards of the player, against the mode they play most", () => {
     for (const count of [3, 4] as const) {
       const decks = decksOf(series(count, 13));
       followsWarRules(decks, app.collection, 3, count);
@@ -45,9 +45,13 @@ describe("Crown Series", () => {
       // Decks as strong as possible together do not leave one that nobody would play.
       expect(Math.min(...total)).toBeGreaterThan(44);
     }
+    // The sample player mostly plays Ranked, so choosing another mode changes nothing.
+    const before = decksOf(series(3, 13));
     const ladder = appFor(data, { ...DEFAULT_SETTINGS, mode: "ladder" });
-    const [first] = decksOf(series(3, 13, ladder));
-    expect(first!.metrics.winRate).toBeCloseTo(ladder.engine.metrics(first!.deck, ladder.collection).winRate, 9);
+    expect([ladder.mode, seriesApp(ladder).mode]).toEqual(["ladder", "ranked"]);
+    expect(decksOf(series(3, 13, ladder))).toEqual(before);
+    const climber = appFor({ ...data, battles: sampleBattles.filter((b) => b.type !== "pathOfLegend") });
+    expect(seriesApp(climber).mode).toBe("ladder");
   });
 
   it("counts a level above the cap for nothing", () => {

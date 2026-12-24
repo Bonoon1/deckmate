@@ -3,14 +3,14 @@
 import { useMemo } from "react";
 import { TEXT } from "@/chat/text";
 import { deckLink, MAX_GAME_LEVEL, SERIES_DECKS, SERIES_LEAGUES, SERIES_TROPHIES, type Search, type SeriesDecks as Count, type Suggestion } from "@/engine";
-import { deckName, seriesSearch } from "@/lib/app";
+import { deckName, seriesApp, seriesSearch } from "@/lib/app";
 import { whole } from "@/lib/format";
 import { sameDeck, saveDeck, update, useApp, useAppState, type Series } from "@/lib/store";
 import { useJob } from "@/lib/useJob";
 import { CardGrid, CardTile } from "./CardTile";
 import { Choice } from "./Choice";
 import { predictionSource } from "./DeckCard";
-import { HeightPicker } from "./HeightPicker";
+import { MODE_NAMES } from "./HeightPicker";
 import { PreferencesLink } from "./PreferencesLink";
 
 const t = TEXT.en;
@@ -112,7 +112,7 @@ function Result({ count, league }: { count: Count; league: number | null }) {
 
 /** Three or four decks for the duels of Crown Series. */
 export function SeriesDecks() {
-  const app = useApp();
+  const app = seriesApp(useApp());
   const { league, decks } = useAppState()!.series;
   const change = (series: Partial<Series>) => update((s) => ({ series: { ...s.series, ...series } }));
   const { trophies, bestTrophies } = app.player;
@@ -140,7 +140,6 @@ export function SeriesDecks() {
         </select>
         <small>The app cannot see your league, so choose it here.</small>
       </label>
-      <HeightPicker />
       <PreferencesLink />
       <Result count={decks} league={league} />
       <section>
@@ -148,8 +147,8 @@ export function SeriesDecks() {
         <ul className="plain">
           <li>
             No Crown Series battles are collected. You meet players of about your own skill there, so the figures are against
-            the decks played around you in the mode above. In a duel everyone needs several different decks, so you will also
-            meet less popular ones.
+            the decks played around you in {MODE_NAMES[app.mode]}, the mode you play most{app.opponents && ` (${app.opponents.range})`}.
+            In a duel everyone needs several different decks, so you will also meet less popular ones.
           </li>
           <li>The win rate is at equal levels. {predictionSource(app)}</li>
           <li>The app looks for the highest prediction, so expect less in real games. That goes most of all for decks marked Experimental, which the app put together itself.</li>
