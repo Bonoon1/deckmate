@@ -78,6 +78,8 @@ A model only goes live (`model.json` in the release) from 20,000 battles, and on
 - Tools for one deck: load it from a link, let the app finish it from 1 to 7 cards, see the best swap for each card, and compare it with up to 6 other decks or find counters to them
 - Leave out cards you never want, and set priorities for elixir, cycle, consistency, confidence, balance and F2P
 - Get four Clan War decks without a shared card, or read exactly what your collection is missing for that
+- Get three or four decks without a shared card for Crown Series, with the level cap of your league, or read exactly what your collection is missing
+- Open any card to see its best partners, what beats it, what it beats and popular decks with it
 - Build two decks for 2v2: one from your cards and one from those of your partner, chosen together. They share at most one card and never a win condition, and one of the two can be a deck you already have. The app says that these rules are not proven yet
 - See which card to upgrade first for your current and saved decks. Only when the collected battles show clearly what a level is worth; otherwise the app says that it cannot tell
 - Use every tool from the chat as well: best decks, finishing a deck, swaps, matchups, counters, upgrades, Clan War, excluding cards and priorities
@@ -124,7 +126,8 @@ With a Gemini key, your chat messages, card levels, decks and the decks of your 
 | --- | --- |
 | The app warns that collected battles are old | Look at **Collect battles** in the Actions tab. GitHub pauses scheduled workflows after 60 days without activity in the repository; press Enable workflow, or start it by hand |
 | "The game's API refused our key" | Make a new key for the proxy address. Replace `CR_API_KEY` in Vercel (then redeploy) and in the repository secrets |
-| A new card comes out | It shows up by itself, but is not suggested until its role is in `data/card-roles.json` |
+| A new card comes out | It shows up by itself, but is not suggested until its role is in `data/card-roles.json`. Add what it does to `data/card-knowledge.json`, with a source |
+| The game changes the balance of cards | Update `data/card-knowledge.json`, with source and date |
 | 2v2 leaves the game or changes | Without 2v2 battles in the last 7 days the 2v2 tab says so by itself. If cards no longer play at level 11, the tab says that too; then change `DUO_LEVEL` in `src/config/deck-rules.ts` |
 | Deck rules or slots change | Change `src/config/deck-rules.ts`, which holds each rule with its source and date |
 | A new model does badly | Download `model-previous.json` from the release `data`, and upload it as `model.json` |
