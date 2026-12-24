@@ -115,7 +115,8 @@ function Result({ count, league }: { count: Count; league: number | null }) {
             ? `In your league a card above level ${cap} counts as level ${cap}, so the levels below are the ones that count there.`
             : league
               ? "In your league every card plays at your own level."
-              : "Cards are chosen by your own levels until you choose a league."}
+              : "Cards are chosen by your own levels until you choose a league."}{" "}
+          “Open in Clash Royale” takes a deck to your normal decks in the game, so you put it in your Duel Deck yourself.
         </p>
       )}
       {result.decks.map((d) => (
