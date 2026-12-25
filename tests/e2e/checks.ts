@@ -111,6 +111,12 @@ async function readable(page: Page, where: string) {
       const [head, foot] = [document.querySelector(".top"), document.querySelector(".nav")].map((e) => e?.getBoundingClientRect());
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       const found = [];
+      /** Whether something that floats over the page, such as a button at the bottom, covers this point of a text. */
+      const covered = (parent: Element, x: number, y: number) => {
+        for (let e = document.elementFromPoint(x, y); e && !e.contains(parent); e = e.parentElement)
+          if (/fixed|sticky/.test(getComputedStyle(e).position)) return true;
+        return false;
+      };
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const parent = node.parentElement!;
         if (!node.textContent!.trim() || !parent.checkVisibility() || parent.closest(":disabled, .visually-hidden, script, style")) continue;
@@ -127,7 +133,10 @@ async function readable(page: Page, where: string) {
           const size = parseFloat(fontSize);
           // A line is higher than its letters, and the corners of a round label lie in the part without any.
           const air = (bottom - top) * 0.16;
-          found.push({ text: node.textContent!.trim().slice(0, 50), color, large: size >= 24 || (size >= 18.66 && +fontWeight >= 700), box: [left + 1, top + air, right - 1, bottom - air] });
+          const box = [left + 1, top + air, right - 1, bottom - air] as const;
+          // Half of it can be under a floating button. Then it is measured at another place of the page.
+          if ([box[0], box[2]].some((x) => [box[1], box[3]].some((y) => covered(parent, x, y)))) continue;
+          found.push({ text: node.textContent!.trim().slice(0, 50), color, large: size >= 24 || (size >= 18.66 && +fontWeight >= 700), box });
         }
       }
       return found;
