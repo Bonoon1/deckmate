@@ -24,3 +24,5 @@ export const dateTime = (date: Date, timeZone?: string) =>
   Number.isNaN(date.getTime())
     ? "Unknown time"
     : date.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone });
+/** A day in the visitor's own time zone. */
+export const day = (date: Date) => date.toLocaleString("en-GB", { day: "numeric", month: "short" });

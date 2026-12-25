@@ -17,7 +17,7 @@ export default function ScreenError({ retry }: { error: unknown; retry: () => vo
         <h2>Does it keep failing?</h2>
         <p>
           Then the player data on this device may be damaged. You can remove it and look up the player again. Your saved decks,
-          ideas and chats stay.
+          ideas and chats stay. Battles that the game itself does not show any more are lost.
         </p>
         <button
           className="button wide"

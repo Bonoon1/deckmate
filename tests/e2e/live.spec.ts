@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { noSidewaysScroll, playerStored, shot, stored, tilesReadable, touchTargets } from "./checks";
+import { accessible, noSidewaysScroll, playerStored, shot, stored, tilesReadable, touchTargets } from "./checks";
 
 test.use({ baseURL: "http://localhost:3101" });
 
@@ -137,6 +137,55 @@ for (const width of [375, 430])
     expect((await stored(page)) + (await page.evaluate(() => JSON.stringify(localStorage)))).not.toContain("2PYLQ");
   });
 
+test("your own battles stay on the device after the game drops them", async ({ page }) => {
+  await pictures(page);
+  // The game first shows the older battles, and later only the newer ones.
+  let shown = [6, 12];
+  await page.route("**/api/player", async (route) => {
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const live = await response.json();
+    await route.fulfill({ response, json: { ...live, battles: live.battles.slice(...shown) } });
+  });
+  await open(page);
+  const results = page.locator("section", { has: page.getByRole("heading", { name: "Your results" }) });
+  /** Battles in both modes, going by the first figure of each. */
+  const counted = async () => {
+    let sum = 0;
+    for (const mode of ["Ranked", "Trophy Road"]) {
+      await results.getByRole("button", { name: mode, exact: true }).click();
+      sum += Number(await results.locator("dd").first().textContent());
+    }
+    return sum;
+  };
+  const before = await counted();
+  expect(before).toBeGreaterThan(3);
+  shown = [0, 6];
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect.poll(counted).toBeGreaterThan(before);
+  const all = await counted();
+  await shot(page, "live-results");
+  await accessible(page, "your own results");
+  await touchTargets(page);
+  await noSidewaysScroll(page);
+
+  await page.reload();
+  await expect.poll(counted).toBe(all);
+  // Someone else has battles of their own, and coming back brings all of yours.
+  shown = [0, 3];
+  for (const [tag, name] of [["#2PYLL", "Unfinished Deck"], ["#2PYLQ", "Mock Player"]] as const) {
+    await page.getByRole("button", { name: "Change player" }).click();
+    await lookUp(page, tag);
+    await expect(page.getByRole("heading", { name }).first()).toBeVisible();
+    if (tag === "#2PYLL") await expect(results.locator("dd").first()).toHaveText("1");
+    else await expect.poll(counted).toBe(all);
+  }
+  await results.locator(".against button").first().click();
+  await expect(results.locator(".against .tile")).toHaveCount(8);
+  await results.locator(".against a").first().click();
+  await expect(page).toHaveURL(/\/card\?id=\d+&mode=/);
+});
+
 test("a trained model is used everywhere, and says how good it is", async ({ page }) => {
   await pictures(page);
   await page.route("**/api/player", async (route) => {
@@ -154,6 +203,7 @@ test("a trained model is used everywhere, and says how good it is", async ({ pag
   await expect(page.locator(".battles").getByText(/^Predicted \d+\.\d% to win$/).first()).toBeVisible();
   // Events and duels are not what the model learned from.
   await expect(page.locator(".battles > li").first()).not.toContainText("Predicted");
+  await page.getByRole("button", { name: "Show all 12 battles" }).click();
   const old = page.locator(".battles > li").last();
   await old.locator("summary").click();
   await expect(old).toContainText("may have been used to make the predictions");

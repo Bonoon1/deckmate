@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { deckLink, DECK_SIZE, OWN_TRUST, type CardId, type Deck, type DeckMetrics } from "@/engine";
 import { deckName, levelsNote, testedHere, warApp, type App } from "@/lib/app";
-import { changeTools, sameDeck, saveDeck, update, useApp, useAppState } from "@/lib/store";
+import { recordWith } from "@/lib/results";
+import { changeTools, sameDeck, saveDeck, update, useApp, useAppState, usePlayed } from "@/lib/store";
 import { CardGrid, CardTile } from "./CardTile";
 
 const count = (n: number) => n.toLocaleString("en-US");
@@ -158,6 +159,7 @@ export function DeckCard({
   const [open, setOpen] = useState(false);
   const state = useAppState();
   const chosen = useApp();
+  const played = usePlayed();
   const app = war ? warApp(chosen) : chosen;
   const { engine, collection, slots, search } = app;
   const low = deck.cards.filter(search.tooLow);
@@ -181,6 +183,8 @@ export function DeckCard({
     scrollTo({ top: 0 });
   };
 
+  const record = recordWith(played, deck);
+
   const rest = () => (
     <>
       {issues.length > 0 && (
@@ -201,6 +205,11 @@ export function DeckCard({
         </p>
       )}
       {complete && <Figures metrics={engine.metrics(deck, collection)} app={app} />}
+      {complete && record.games > 0 && (
+        <p className="note">
+          You won {record.wins} of your {record.games} {record.games === 1 ? "battle" : "battles"} with this deck.
+        </p>
+      )}
       {complete && (
         <>
           <div className="deck-actions">

@@ -38,6 +38,7 @@ import {
 } from "../engine/index.ts";
 import { readTime, whole } from "./format.ts";
 import { arenaNumber, type LiveData } from "./live.ts";
+import { chanceOf, toPlayed } from "./results.ts";
 import { DEFAULT_SETTINGS, type Settings } from "./settings.ts";
 import { sampleBattles, sampleEngineData, samplePlayer, sampleStats, type ApiBattle, type ApiPlayer } from "./sample.ts";
 
@@ -293,13 +294,11 @@ export interface Foresight {
 }
 /** What would have been predicted for a battle, or null for battles the model does not cover. */
 export function foresee(app: Pick<App, "engine" | "predictions" | "stats">, battle: ApiBattle): Foresight | null {
-  const { type, leagueNumber, team, opponent } = battle;
   const until = app.predictions === "model" ? app.engine.model.trainedTo : app.stats?.modes.ranked.to;
-  if (app.predictions === "sample" || !until || (type !== "pathOfLegend" && type !== "PvP")) return null;
-  const [mine, theirs] = [team[0]!, opponent[0]!];
-  if (team.length !== 1 || opponent.length !== 1 || [mine, theirs].some((s) => new Set(s.cards.map((c) => c.id)).size !== DECK_SIZE || s.cards.length !== DECK_SIZE)) return null;
-  const levels = ({ cards }: typeof mine) => new Map(cards.map((c) => [c.id, gameLevel(c.level, c.maxLevel)]));
-  const chance = app.engine.predictPlayed(playedDeck(mine.cards), playedDeck(theirs.cards), [levels(mine), levels(theirs)], groupOf(type === "PvP" ? "ladder" : "ranked", leagueNumber));
+  const played = app.predictions === "sample" || !until ? null : toPlayed(battle);
+  if (!until || !played) return null;
+  const { mine, theirs } = played;
+  const chance = chanceOf(app, played);
   const drawn = mine.crowns === theirs.crowns || chance === 50;
   return {
     chance,

@@ -6,6 +6,7 @@ import { CardGrid, CardTile } from "@/components/CardTile";
 import { DeckCard } from "@/components/DeckCard";
 import { League } from "@/components/League";
 import { Refresh } from "@/components/Refresh";
+import { Results } from "@/components/Results";
 import { Page } from "@/components/Shell";
 import { TagForm } from "@/components/TagForm";
 import { When } from "@/components/When";
@@ -81,10 +82,13 @@ function Tally({ foresights, levels }: { foresights: (Foresight | null)[]; level
   );
 }
 
+/** The rest opens with a tap, so the cards below stay within reach. */
+const FIRST_BATTLES = 6;
 function Profile() {
   const app = useApp();
   const { player, collection, engine, battles } = app;
   const [all, setAll] = useState(false);
+  const [allBattles, setAllBattles] = useState(false);
   const [changing, setChanging] = useState<"player" | "pin" | null>(null);
   const cards = [...collection.values()].sort(
     (a, b) => b.level - a.level || engine.cardName(a.id).localeCompare(engine.cardName(b.id)),
@@ -137,6 +141,27 @@ function Profile() {
           <p className="note">The game gives no current deck for this player.</p>
         )}
       </section>
+      <Results />
+      <section>
+        <h2>Recent battles</h2>
+        {battles.length ? (
+          <>
+            <Tally foresights={foresights} levels={engine.model.levelWeight !== null} />
+            <ul className="battles">
+              {(allBattles ? battles : battles.slice(0, FIRST_BATTLES)).map((b, i) => (
+                <Battle key={`${b.battleTime}-${i}`} battle={b} foresight={foresights[i]!} />
+              ))}
+            </ul>
+            {battles.length > FIRST_BATTLES && (
+              <button className="button wide" type="button" aria-expanded={allBattles} onClick={() => setAllBattles(!allBattles)}>
+                {allBattles ? "Show fewer battles" : `Show all ${battles.length} battles`}
+              </button>
+            )}
+          </>
+        ) : (
+          <p className="note">No recent battles. The game only keeps the last few dozen.</p>
+        )}
+      </section>
       <section>
         <h2>Cards</h2>
         <CardGrid>
@@ -148,21 +173,6 @@ function Profile() {
           <button className="button wide" type="button" aria-expanded={all} onClick={() => setAll(!all)}>
             {all ? "Show fewer cards" : `Show all ${cards.length} cards`}
           </button>
-        )}
-      </section>
-      <section>
-        <h2>Recent battles</h2>
-        {battles.length ? (
-          <>
-            <Tally foresights={foresights} levels={engine.model.levelWeight !== null} />
-            <ul className="battles">
-              {battles.map((b, i) => (
-                <Battle key={`${b.battleTime}-${i}`} battle={b} foresight={foresights[i]!} />
-              ))}
-            </ul>
-          </>
-        ) : (
-          <p className="note">No recent battles. The game only keeps the last few dozen.</p>
         )}
       </section>
     </>

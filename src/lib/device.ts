@@ -32,6 +32,24 @@ export async function writeStored(data: unknown): Promise<boolean> {
   }
 }
 
+/** Battles are kept per player, so a look at someone else never loses them. */
+const battlesOf = (tag: string) => `/battles/${encodeURIComponent(tag)}.json`;
+export async function readKept(tag: string): Promise<unknown> {
+  try {
+    return await (await (await caches.open(CACHE)).match(battlesOf(tag)))?.json();
+  } catch {
+    return null;
+  }
+}
+/** When this fails, the battles the game still has come back with the next refresh. */
+export async function writeKept(tag: string, battles: unknown): Promise<void> {
+  try {
+    await (await caches.open(CACHE)).put(battlesOf(tag), new Response(JSON.stringify(battles), { headers: { "Content-Type": "application/json" } }));
+  } catch {
+    // Nothing on the screen depends on it now.
+  }
+}
+
 export async function forgetStored(): Promise<void> {
   localStorage.removeItem(OLD_KEY);
   await caches.delete(CACHE).catch(() => false);
