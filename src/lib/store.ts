@@ -5,7 +5,8 @@ import { EMPTY_CONTEXT, type Block, type ChatContext, type Idea } from "../chat/
 import { GAME_MODES, isWholeTeam, SERIES_DECKS, SERIES_LEAGUES, type Deck, type SeriesDecks, type Team } from "../engine/index.ts";
 import { appFor, type App } from "./app.ts";
 import { readPartner, type Partner } from "./duo.ts";
-import { forgetStored, readStored, writeStored } from "./device.ts";
+import { forgetStored, readKept, readStored, writeKept, writeStored } from "./device.ts";
+import { readPlayed, remember, type Played } from "./results.ts";
 import { DEFAULT_SETTINGS, isDefault, readSettings, type Settings } from "./settings.ts";
 import { isErrorCode, readLive, type Known, type LiveData, type LiveErrorCode } from "./live.ts";
 
@@ -85,6 +86,13 @@ const EMPTY: AppState = {
 
 let state: AppState | null = null;
 let live: LiveData | null = null;
+/** The battles of the player on screen that this device has seen, also those the game does not show any more. */
+interface Kept {
+  tag: string;
+  battles: readonly Played[];
+}
+let kept: Kept | null = null;
+const NO_BATTLES: readonly Played[] = [];
 /** Reading the player takes a moment; until then the screens show nothing. */
 let ready = false;
 let reading = false;
@@ -190,8 +198,11 @@ function shown(): AppState | null {
   if (getState().player !== "live") ready = true;
   else if (!reading) {
     reading = true;
-    void readStored().then((stored) => {
-      live ??= readLive(stored);
+    void readStored().then(async (stored) => {
+      const found = readLive(stored);
+      const own = found && (await keepBattles(found));
+      // Someone can have looked up a player by now.
+      if (!live) [live, kept] = [found, own];
       if (!live) state = { ...getState(), player: null };
       ready = true;
       tell();
@@ -215,6 +226,18 @@ export function useApp(): App {
   const state = useAppState();
   return appFor(state?.player === "live" ? live : null, state?.settings);
 }
+/** The normal battles of the player on screen, newest first. */
+export const usePlayed = (): readonly Played[] =>
+  useSyncExternalStore(subscribe, () => (kept && kept.tag === getLive()?.player.tag ? kept.battles : NO_BATTLES), () => NO_BATTLES);
+
+/** Adds the battles the game shows now to those this device has kept. */
+async function keepBattles({ player: { tag }, battles }: LiveData): Promise<Kept> {
+  const before = kept?.tag === tag ? kept.battles : readPlayed(await readKept(tag));
+  const all = remember(before, battles);
+  if (all[0]?.time !== before[0]?.time) await writeKept(tag, all);
+  return { tag, battles: all };
+}
+
 export const getLive = (): LiveData | null => (getState().player === "live" ? live : null);
 
 export function showLive(data: LiveData) {
@@ -232,7 +255,7 @@ export function showLive(data: LiveData) {
 /** Removes the player, the partner and all collected data, for when those make a screen fail. Saved items stay. */
 export async function forgetPlayer() {
   await forgetStored();
-  live = null;
+  live = kept = null;
   update(() => ({ player: null, partner: null }));
 }
 
@@ -278,8 +301,10 @@ export async function lookUp(tag: string): Promise<LiveErrorCode | null> {
   if ("error" in result) return result.error;
   const data = readLive(result.data);
   if (!data) return "unexpected";
+  const own = await keepBattles(data);
   // Someone chose another player while this refresh was under way.
   if (live !== before) return null;
+  kept = own;
   showLive(withKept(data, before));
   return null;
 }

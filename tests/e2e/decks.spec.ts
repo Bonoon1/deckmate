@@ -113,11 +113,13 @@ test("a model that knows each mode and what a level does per card", async ({ pag
   const plain = model(0.485);
   const ids = (read("cards").items as { id: number }[]).map((c) => c.id);
   const levels = { ...plain.evaluation.levels, cards: { used: true, returned: 0.97, error: 0.09 } };
+  const everyDeck = Object.values(read("stats").modes as Record<string, { decks: { cards: number[] }[] }>).flatMap((m) => m.decks);
+  const copied = Object.fromEntries(everyDeck.map((d) => [d.cards.toSorted((a, b) => a - b).join(), -0.28]));
   const errors = await open(page, {
     model: {
       ...plain,
       members: plain.members.map((m: object) => ({ ...m, ranked: { cards: { 26000000: 0.4 }, forms: {}, unusual: -0.2 } })),
-      modes: { ranked: { scale: 0.7, level: 0.5 }, ladder: { scale: 1, level: 0 } },
+      modes: { ranked: { scale: 0.7, level: 0.5 }, ladder: { scale: 1, level: 0, decks: copied } },
       // Spells gain nothing here, and everything else does.
       cardLevels: Object.fromEntries(ids.map((id, i) => [id, Math.floor(id / 1e6) === 28 ? -0.02 : 0.05 + i / 2000])),
       evaluation: { ...plain.evaluation, levels, withLevels: { accuracy: 0.6, logLoss: 0.66, modes: { ranked: part, ladder: part } } },
@@ -132,6 +134,7 @@ test("a model that knows each mode and what a level does per card", async ({ pag
   await expect.poll(rate).not.toBe(ranked);
   await page.getByRole("button", { name: "Win rate" }).first().click();
   await expect(page.locator(".explain").first()).toContainText(/It counts your card levels, compared with \d+\.\d, the average level of the decks you play\..* At equal levels it is \d+\.\d%\./);
+  await expect(page.locator(".explain").first()).toContainText("The people who play exactly this deck on Trophy Road now win about 7 points less than their cards promise");
   await expect(page.getByText(/^Your card levels (add|take off) \d+\.\d points\. At equal levels this deck is at \d+\.\d%\.$/).first()).toBeVisible();
   await shot(page, "decks-own-levels");
   await check(page);
@@ -212,6 +215,54 @@ for (const width of [375, 430])
     await page.getByRole("link", { name: "Tools" }).click();
     await page.getByRole("button", { name: "Preferences" }).click();
     await expect(page.getByRole("button", { name: /^Allow / })).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+for (const width of [375, 430])
+  test(`more decks to choose from at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    const errors = await open(page, { model: model(0.485) });
+    await page.getByRole("link", { name: "Decks", exact: true }).click();
+    const decks = page.locator(".deck");
+    const names = () => decks.evaluateAll((all) => all.map((d) => [...d.querySelectorAll(".tile-name")].map((t) => t.textContent).sort().join()));
+    const make = page.getByRole("button", { name: "Make 3 new decks" });
+    await expect(page.getByRole("heading", { name: "More decks to choose from" })).toBeVisible();
+    const first = await decks.count();
+    // The next known decks, for as long as there are any.
+    const known = page.getByRole("button", { name: /^Show \d+ more known/ });
+    const left = Number((await known.innerText()).match(/(\d+) left/)![1]);
+    await known.click();
+    await expect(decks).toHaveCount(first + Math.min(10, left));
+    await expect(decks.nth(first).locator(".deck-facts")).toContainText(/Win rate \d+\.\d%, \d\.\d elixir, [\d,]+ games/);
+    // New ones, and different new ones when asked again.
+    const before = await decks.count();
+    await make.click();
+    await expect(decks).toHaveCount(before + 3);
+    await expect(decks.last()).toContainText("Experimental");
+    await expect(decks.last().locator(".deck-facts")).toContainText("made by the app");
+    await make.click();
+    await expect(decks).toHaveCount(before + 6);
+    const all = await names();
+    expect(new Set(all).size).toBe(all.length);
+    await check(page);
+    await accessible(page, "more decks");
+    await shot(page, `${width}-more-decks`);
+    // Everything that can be done with a deck is one tap away.
+    await decks.last().getByText("Figures, save and discuss").click();
+    await expect(decks.last()).toContainText("the win rate is already lowered");
+    await decks.last().getByRole("button", { name: "Save" }).click();
+    await expect(decks.last().getByRole("button", { name: "Saved" })).toBeVisible();
+    // The list is still there after a look somewhere else.
+    await page.getByRole("link", { name: "Saved", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Saved" }).first()).toBeVisible();
+    await page.getByRole("link", { name: "Decks", exact: true }).click();
+    await expect(decks).toHaveCount(before + 6);
+    expect(await names()).toEqual(all);
+    // Popular only: nothing the app made.
+    await page.getByRole("button", { name: "Popular only" }).click();
+    await expect(page.getByRole("heading", { name: "More decks to choose from" })).toBeVisible();
+    await expect(make).toHaveCount(0);
+    await expect(page.getByText("Experimental", { exact: true })).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 

@@ -72,8 +72,12 @@ const LEVEL_GAP = 3;
 const MIN_POOL = 45;
 const MIN_WIN_RATE = 47;
 const ENOUGH_DECKS = 3;
-/** How many decks to show at most. Two of them are the app's own, unless only popular decks may come out. */
+/** How many decks to show at first. Two of them are the app's own, unless only popular decks may come out. */
 const MOST_DECKS = 5;
+/** In the full list of known decks two may be more alike, as long as they are not the same deck with one other card. */
+const SHARED_IN_LIST = DECK_SIZE - 2;
+/** How many new decks the player gets when asking for more. */
+export const MORE_NEW = 3;
 /**
  * Four war decks need more cards than are up to level, so there a low card costs
  * points per level instead. About what one level did in the collected battles.
@@ -306,27 +310,68 @@ export function createSearch(engine: Engine, player: Player) {
   /** The known decks that `recommend` begins with, and what it needs to go on from there. */
   function strongest(excluded?: ReadonlySet<CardId>) {
     const decks: Suggestion[] = [];
-    const different = (cards: readonly CardId[]) =>
-      decks.every((d) => sharedCards(d.deck.cards, cards) <= MAX_SHARED_CARDS);
+    const different = (cards: readonly CardId[], shared = MAX_SHARED_CARDS) =>
+      decks.every((d) => sharedCards(d.deck.cards, cards) <= shared);
 
     const good = popularDecks(excluded)
       .filter((d) => d.metrics.evenWinRate >= MIN_WIN_RATE)
       .map((built) => ({ built, low: built.deck.cards.filter((id) => tooLow(id, deckFloor)).length }))
       .sort((a, b) => a.low - b.low || worth(b.built) - worth(a.built));
-    const take = (list: typeof good, most: number) => {
+    const take = (list: typeof good, most: number, shared?: number) => {
       const among = list.map((d) => d.built);
       for (const built of among) {
         if (decks.length >= most) break;
-        if (!different(built.deck.cards)) continue;
+        if (!different(built.deck.cards, shared)) continue;
         const twin = mostPlayed(built, among, worth);
-        decks.push(different(twin.deck.cards) ? twin : built);
+        decks.push(different(twin.deck.cards, shared) ? twin : built);
       }
     };
     take(good.filter((d) => !d.low), player.popular ? MOST_DECKS : ENOUGH_DECKS);
-    return { decks, different, fillUp: () => take(good.filter((d) => d.low), ENOUGH_DECKS) };
+    return {
+      decks,
+      fillUp: () => take(good.filter((d) => d.low), ENOUGH_DECKS),
+      takeAll: () => take(good, Infinity, SHARED_IN_LIST),
+    };
   }
   /** What `recommend` begins with. This takes no time, so it can be shown while the rest is worked out. */
   const known = (): Suggestion[] => strongest().decks;
+  /** Every known deck worth playing: those `recommend` begins with, then the rest, best first. Decks with cards that are too low come last. */
+  function allKnown(): Suggestion[] {
+    const { decks, takeAll } = strongest();
+    takeAll();
+    return decks;
+  }
+
+  /**
+   * New decks from the player's cards that really differ from each other and from the `shown` ones.
+   * Fewer than asked for when no other deck is good enough.
+   */
+  function invent(shown: readonly (readonly CardId[])[], count: number, random: () => number, excluded?: ReadonlySet<CardId>): Suggestion[] {
+    const from = pool(excluded, deckFloor);
+    const made: Suggestion[] = [];
+    const different = (cards: readonly CardId[]) => [...shown, ...made.map((d) => d.deck.cards)].every((other) => sharedCards(other, cards) <= MAX_SHARED_CARDS);
+    for (let n = 0; n < count; n++) {
+      let best: BuiltDeck | null = null;
+      for (let start = 0; start < 5; start++) {
+        const first = randomDeck(from, [], random, excluded);
+        const found =
+          first &&
+          climb(first, {
+            pool: from,
+            excluded,
+            allow: different,
+            value: (b) => (b.metrics.exactGames || !different(b.deck.cards) ? null : worthPlaying(b)),
+          });
+        if (found && worthPlaying(found) > (best ? worthPlaying(best) : -Infinity)) best = found;
+      }
+      if (best && best.metrics.evenWinRate >= MIN_WIN_RATE) made.push({ ...best, name: null, experimental: true });
+    }
+    return made;
+  }
+  /** Repeatable, and different for every list of decks that are there already. */
+  const randomFor = (cards: readonly CardId[], salt: number) => seededRandom(cards.reduce((n, id) => (Math.imul(n, 31) + id) | 0, salt));
+  /** A few more new decks, for a player who already has the `shown` ones to choose from. */
+  const moreNew = (shown: readonly (readonly CardId[])[]): Suggestion[] => invent(shown, MORE_NEW, randomFor(shown.flat(), 19));
 
   /**
    * Up to five different decks: known strong ones first, then own ideas, unless
@@ -334,7 +379,7 @@ export function createSearch(engine: Engine, player: Player) {
    * when hardly anything can be played now.
    */
   function recommend(excluded?: ReadonlySet<CardId>): { decks: Suggestion[]; notes: string[] } {
-    const { decks, different, fillUp } = strongest(excluded);
+    const { decks, fillUp } = strongest(excluded);
     const notes: string[] = [];
     if (decks.length < ENOUGH_DECKS)
       notes.push(
@@ -342,26 +387,8 @@ export function createSearch(engine: Engine, player: Player) {
       );
 
     if (!player.popular) {
-      const from = pool(excluded, deckFloor);
-      const random = seededRandom(from.reduce((n, id) => (Math.imul(n, 31) + id) | 0, 7));
       const known = decks.length;
-      for (let n = 0; n < 2; n++) {
-        let best: BuiltDeck | null = null;
-        for (let start = 0; start < 5; start++) {
-          const first = randomDeck(from, [], random, excluded);
-          const found =
-            first &&
-            climb(first, {
-              pool: from,
-              excluded,
-              allow: different,
-              value: (b) => (b.metrics.exactGames || !different(b.deck.cards) ? null : worthPlaying(b)),
-            });
-          if (found && worthPlaying(found) > (best ? worthPlaying(best) : -Infinity)) best = found;
-        }
-        if (best && best.metrics.evenWinRate >= MIN_WIN_RATE)
-          decks.push({ ...best, name: null, experimental: true });
-      }
+      decks.push(...invent(decks.map((d) => d.deck.cards), 2, randomFor(pool(excluded, deckFloor), 7), excluded));
       if (decks.length - known < 2)
         notes.push("Your collection does not have enough usable cards for two new decks that are different and good enough.");
     }
@@ -707,7 +734,7 @@ export function createSearch(engine: Engine, player: Player) {
     return best && { card: best.card, scoreChange: best.built.metrics.score - base.metrics.score };
   }
 
-  return { owns: (id: CardId) => collection.has(id), build, measure, pool, tooLow: (id: CardId) => tooLow(id), known, recommend, buildAround, improve, cheaper, without, bestReplacement, finish, swaps, counter, war, starts, refine, wish, mostWish, upgrades };
+  return { owns: (id: CardId) => collection.has(id), build, measure, pool, tooLow: (id: CardId) => tooLow(id), known, recommend, allKnown, moreNew, buildAround, improve, cheaper, without, bestReplacement, finish, swaps, counter, war, starts, refine, wish, mostWish, upgrades };
 }
 
 export type Search = ReturnType<typeof createSearch>;

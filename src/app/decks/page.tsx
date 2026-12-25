@@ -7,6 +7,7 @@ import { Choice } from "@/components/Choice";
 import { DeckCard } from "@/components/DeckCard";
 import { DuoTeams } from "@/components/DuoTeams";
 import { HeightPicker } from "@/components/HeightPicker";
+import { MoreDecks } from "@/components/MoreDecks";
 import { PreferencesLink } from "@/components/PreferencesLink";
 import { SeriesDecks } from "@/components/SeriesDecks";
 import { NeedPlayer, Page } from "@/components/Shell";
@@ -58,6 +59,7 @@ function ForYou() {
               {n}
             </p>
           ))}
+          {result && <MoreDecks first={result.decks} />}
         </>
       )}
     </>

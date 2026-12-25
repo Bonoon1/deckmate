@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TEXT } from "../src/chat/text.ts";
 import { deckLine, sourceNote } from "../src/chat/data.ts";
-import { createEngine, createSearch, logit, OWN_TRUST, type Collection, type Deck, type ModelFile } from "../src/engine/index.ts";
+import { createEngine, createSearch, logit, type Collection, type Deck, type ModelFile } from "../src/engine/index.ts";
 import { appFor, levelsNote, usualLevel } from "../src/lib/app.ts";
 import { readStats, type LiveData } from "../src/lib/live.ts";
 import { DEFAULT_SETTINGS } from "../src/lib/settings.ts";
@@ -22,10 +22,20 @@ describe("a deck that hardly anyone plays", () => {
     for (const { deck, metrics } of own) {
       const plain = engine.metrics(deck).winRate;
       expect(plain).toBeGreaterThan(50);
-      expect(odds(metrics.winRate) / odds(plain)).toBeCloseTo(OWN_TRUST, 1);
+      expect(odds(metrics.winRate) / odds(plain)).toBeCloseTo(careful.ownTrust, 1);
       expect(careful.metrics(deck, collection)).toEqual(metrics);
     }
     for (const deck of known) expect(careful.metrics(deck).winRate).toBe(engine.metrics(deck).winRate);
+  });
+  it("keeps less in Ranked, and the least in the highest leagues", () => {
+    const [{ deck }] = own as [(typeof own)[0]];
+    const part = (group: "ladder" | "ranked" | "top") => {
+      const [doubting, plain] = [trained, sampleEngineData.model].map((model) => createEngine({ ...sampleEngineData, model, group }));
+      return odds(doubting!.metrics(deck).winRate) / odds(plain!.metrics(deck).winRate);
+    };
+    expect(part("top")).toBeCloseTo(0.5, 1);
+    expect(part("top")).toBeLessThan(part("ranked"));
+    expect(part("ranked")).toBeLessThan(part("ladder"));
   });
   it("does not look better than it was when it is weak", () => {
     const weak = free(ids("Hog Rider, Golem, Royal Giant, Balloon, Rocket, Arrows, Musketeer, Baby Dragon"));
@@ -39,7 +49,7 @@ describe("a deck that hardly anyone plays", () => {
     const mean = careful.field.reduce((n, f) => n + (f.meta.games / games) * found.find((m) => m.deck === f.deck)!.winRate, 0);
     expect(mean).toBeCloseTo(metrics.winRate, 9);
     const rival = careful.field[0]!.deck;
-    expect(odds(careful.against([rival])(deck).mean) / odds(engine.against([rival])(deck).mean)).toBeCloseTo(engine.against([rival])(deck).mean > 50 ? OWN_TRUST : 1, 9);
+    expect(odds(careful.against([rival])(deck).mean) / odds(engine.against([rival])(deck).mean)).toBeCloseTo(engine.against([rival])(deck).mean > 50 ? careful.ownTrust : 1, 9);
   });
 });
 

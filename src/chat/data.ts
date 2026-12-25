@@ -1,4 +1,4 @@
-import { autoName, CLEAR_GAIN, MAX_GAME_LEVEL, OWN_TRUST, type CardId, type Deck, type GameMode, type Role } from "../engine/index.ts";
+import { autoName, CLEAR_GAIN, MAX_GAME_LEVEL, type CardId, type Deck, type GameMode, type Role } from "../engine/index.ts";
 import type { App } from "../lib/app.ts";
 import { MODES as BATTLE_MODES, percent, readTime, whole } from "../lib/format.ts";
 import { kindsOf, spellsAgainst, worseAgainst, type CardKnowledge, type DeckKind, type Knowledge } from "../lib/knowledge.ts";
@@ -19,7 +19,7 @@ const EASIEST = 3;
 /** Says how far the figures can be trusted. */
 export const sourceNote = ({ predictions, engine }: Pick<App, "predictions" | "engine">) =>
   predictions === "model"
-    ? `Predicted win rates and scores come from a model trained on collected battles, ${engine.normalLevel === null ? "at equal card levels" : "with the card levels the player has now"} and between equally good players. It learned which cards win, work together and beat each other. In newer battles its favourite won ${percent(engine.model.evaluation?.accuracy ?? 0.5, 1)} of the time, so small differences say little. A deck played 0 times is less sure, so only ${OWN_TRUST * 100}% of its lead over 50% counts.`
+    ? `Predicted win rates and scores come from a model trained on collected battles, ${engine.normalLevel === null ? "at equal card levels" : "with the card levels the player has now"} and between equally good players. It learned which cards win, work together and beat each other. In newer battles its favourite won ${percent(engine.model.evaluation?.accuracy ?? 0.5, 1)} of the time, so small differences say little. A deck played 0 times is less sure, so only ${engine.ownTrust * 100}% of its lead over 50% counts.`
     : predictions === "estimate"
     ? "Predicted win rates and scores are early estimates at equal card levels: the average win rate of the cards, corrected by how that exact deck did. They do not know which cards work well together or counter each other."
     : "Predicted win rates and scores come from a made-up sample model and say nothing about the real game.";

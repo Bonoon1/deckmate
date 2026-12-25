@@ -286,6 +286,9 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .deck-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .deck-actions .primary { flex: 1 0 100%; }
 .deck-actions .button:not(.primary) { flex: 1; }
+.more-decks { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
+.more-decks .button { flex-direction: column; gap: 3px; }
+.more-decks small { color: var(--muted); font-size: 14px; font-weight: 400; }
 .issues { padding: 11px 14px; border: 1px solid rgb(200 31 55 / 0.45); border-radius: 16px; background: rgb(200 31 55 / 0.1); font-size: 15px; }
 .issues ul { list-style: disc; padding-left: 18px; }
 
@@ -379,9 +382,11 @@ button.tile:active, a.tile:active { transform: scale(0.97); }
 .swaps .loss { color: var(--loss); }
 .against { display: grid; margin: 10px 0 12px; overflow: hidden; }
 .against > li + li { border-top: 1px solid var(--line); }
-.against > li > button { width: 100%; min-height: 50px; padding: 7px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 0; background: none; text-align: left; font-weight: 600; line-height: 1.2; cursor: pointer; }
+.against > li > button, .against > li > a { width: 100%; min-height: 50px; padding: 7px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 0; background: none; text-align: left; font-weight: 600; line-height: 1.2; cursor: pointer; }
 .against > li > button[aria-expanded="true"] { background: var(--pressed); }
-.against > li > button:focus-visible { outline-offset: -3px; }
+.against > li > button:focus-visible, .against > li > a:focus-visible { outline-offset: -3px; }
+.against > li > a { text-decoration: none; }
+.against + .button + .note { margin-top: 10px; }
 .against small { display: block; color: var(--muted); font-size: 14px; font-weight: 400; }
 .against strong { font: 700 21px/1 var(--label); font-variant-numeric: tabular-nums; }
 .against .win { color: var(--win); }

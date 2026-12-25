@@ -8,6 +8,9 @@ import { findTeams, measureTeam, type TeamPlayer } from "./duo.ts";
 export type Job =
   | { type: "known" }
   | { type: "recommend" }
+  | { type: "allKnown" }
+  /** New decks that differ from the ones that are there already. */
+  | { type: "moreNew"; shown: readonly (readonly CardId[])[] }
   | { type: "finish"; cards: readonly CardId[] }
   | { type: "swaps"; deck: Deck }
   | { type: "counter"; rivals: readonly Deck[] }
@@ -38,6 +41,10 @@ export function runJob(app: App, job: Job): JobResult<JobType> {
       return app.search.known();
     case "recommend":
       return app.search.recommend();
+    case "allKnown":
+      return app.search.allKnown();
+    case "moreNew":
+      return app.search.moreNew(job.shown);
     case "finish":
       return app.search.finish(job.cards);
     case "swaps":

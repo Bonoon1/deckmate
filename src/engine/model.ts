@@ -14,6 +14,19 @@ function matchupWeight(member: ModelMember, a: CardId, b: CardId): number {
   return a < b ? w : -w;
 }
 
+/** What the cards of deck A that are in a special form add against the cards of deck B. */
+function specialLead({ special }: ModelFile, a: Deck, b: Deck): number {
+  let x = 0;
+  if (special) for (const i of a.cards) if (a.forms[i]) for (const j of b.cards) x += special[`${i}-${j}`] ?? 0;
+  return x;
+}
+
+/**
+ * What exactly this deck does better or worse than its cards say, for whoever plays it now. People copy
+ * popular decks on Trophy Road and win less with them than others with a deck that differs in one card.
+ */
+export const copiedEdge = ({ decks }: ModelFile, { cards }: Deck): number => (decks && decks[cards.toSorted((a, b) => a - b).join()]) ?? 0;
+
 function strength(member: ModelMember, deck: Deck): number {
   let s = 0;
   deck.cards.forEach((id, i) => {
@@ -59,8 +72,10 @@ const settings = ({ modes }: ModelFile, group: Group): GroupSettings | undefined
 export function forGroup(model: ModelFile, group: Group): ModelFile {
   const rest = { ...model };
   delete rest.modes;
-  const { scale = 1, matchups = scale, cards: added = {} } = settings(model, group) ?? {};
-  if (scale === 1 && matchups === 1 && !Object.keys(added).length && !model.members.some((m) => m.ranked)) return rest;
+  const { scale = 1, matchups = scale, cards: added = {}, versus = {}, decks } = settings(model, group) ?? {};
+  if (decks) rest.decks = decks;
+  if (model.special && matchups !== 1) rest.special = scaled(matchups, model.special);
+  if (scale === 1 && matchups === 1 && ![added, versus].some((w) => Object.keys(w).length) && !model.members.some((m) => m.ranked)) return rest;
   return {
     ...rest,
     members: model.members.map(({ ranked, ...member }) => {
@@ -70,7 +85,7 @@ export function forGroup(model: ModelFile, group: Group): ModelFile {
         cards: scaled(1, scaled(scale, member.cards, extra?.cards), added),
         forms: scaled(scale, member.forms, extra?.forms),
         pairs: scaled(scale, member.pairs),
-        matchups: scaled(matchups, member.matchups),
+        matchups: scaled(1, scaled(matchups, member.matchups), versus),
         unusual: scale * ((member.unusual ?? 0) + (extra?.unusual ?? 0)),
       };
     }),
@@ -102,7 +117,7 @@ export function levelLead(model: ModelFile, a: Levels, b: Levels, group: Group):
 function logOdds(model: ModelFile, a: Deck, b: Deck): number {
   const uses = (i: CardId, j: CardId) => model.support.pairs[pairKey(i, j)] ?? 0;
   const strange = strangeness(model, a.cards, uses) - strangeness(model, b.cards, uses);
-  let x = 0;
+  let x = specialLead(model, a, b) - specialLead(model, b, a);
   for (const member of model.members) x += member.share * (memberLogit(member, a, b) + (member.unusual ?? 0) * strange);
   return x;
 }
@@ -112,7 +127,7 @@ function logOdds(model: ModelFile, a: Deck, b: Deck): number {
  * levels unless there is a `lead`. Built from differences only, so
  * predict(A, B) + predict(B, A) = 1.
  */
-export const predict = (model: ModelFile, a: Deck, b: Deck, lead = 0): number => sigmoid(logOdds(model, a, b) + lead);
+export const predict = (model: ModelFile, a: Deck, b: Deck, lead = 0): number => sigmoid(logOdds(model, a, b) + copiedEdge(model, a) - copiedEdge(model, b) + lead);
 
 /** What a deck does better in 2v2 than in 1v1, in log-odds for its team. */
 export const duoEdge = (model: ModelFile, { cards }: Deck): number => cards.reduce((n, id) => n + (model.duo?.cards[id] ?? 0), 0);
@@ -162,16 +177,12 @@ export function compileTeams(model: ModelFile, rivals: readonly Team[]) {
     team.reduce((n, deck) => n + (strength(all, deck) + unusual * strangeness(model, deck.cards, uses)) / 2 + duoEdge(model, deck), 0),
   );
   /** What a card adds against each team. */
-  const rows = new Map<CardId, Float64Array>();
-  const row = (id: CardId) => {
-    let r = rows.get(id);
-    if (!r) {
-      const own = (all.cards[id] ?? 0) + 2 * (model.duo?.cards[id] ?? 0);
-      r = Float64Array.from(rivals, (team) => own + team.reduce((n, deck) => n + deck.cards.reduce((m, b) => m + matchupWeight(all, id, b), 0), 0) / 2);
-      rows.set(id, r);
-    }
-    return r;
-  };
+  const row = keptRows((id) => {
+    const own = (all.cards[id] ?? 0) + 2 * (model.duo?.cards[id] ?? 0);
+    return Float64Array.from(rivals, (team) => own + team.reduce((n, deck) => n + cardAgainst(model, all, id, deck), 0) / 2);
+  });
+  /** What it adds to that in its special form. */
+  const specialRow = keptRows((id) => Float64Array.from(rivals, (team) => team.reduce((n, deck) => n + specialAgainst(model, id, deck), 0) / 2));
   return ({ cards, forms }: Deck): Float64Array => {
     let own = unusual * strangeness(model, cards, uses);
     for (let i = 0; i < cards.length; i++) {
@@ -180,13 +191,39 @@ export function compileTeams(model: ModelFile, rivals: readonly Team[]) {
       for (let j = i + 1; j < cards.length; j++) own += pair(cards[i]!, cards[j]!);
     }
     const lead = new Float64Array(rivals.length);
-    for (const id of cards) {
-      const r = row(id);
-      for (let i = 0; i < lead.length; i++) lead[i]! += r[i]!;
-    }
+    addRows(lead, cards, forms, row, model.special && specialRow);
     for (let i = 0; i < lead.length; i++) lead[i]! += own - against[i]!;
     return lead;
   };
+}
+
+type Rows = (id: CardId) => Float64Array;
+/** Works out a row of figures for a card only once. */
+function keptRows(make: Rows): Rows {
+  const rows = new Map<CardId, Float64Array>();
+  return (id) => {
+    let r = rows.get(id);
+    if (!r) rows.set(id, (r = make(id)));
+    return r;
+  };
+}
+/** Matchups of one card against a deck, with what the special forms in that deck do to it. */
+function cardAgainst({ special }: ModelFile, member: ModelMember, id: CardId, { cards, forms }: Deck): number {
+  let x = 0;
+  for (const b of cards) x += matchupWeight(member, id, b) - (special && forms[b] ? (special[`${b}-${id}`] ?? 0) : 0);
+  return x;
+}
+/** What a card adds against a deck by being in its special form. */
+const specialAgainst = ({ special }: ModelFile, id: CardId, { cards }: Deck): number => (special ? cards.reduce((n, b) => n + (special[`${id}-${b}`] ?? 0), 0) : 0);
+/** Adds the rows of all cards in a deck, and those of the cards in a special form. */
+function addRows(to: Float64Array, cards: readonly CardId[], forms: Deck["forms"], row: Rows, special?: Rows) {
+  for (const id of cards) {
+    const r = row(id);
+    for (let i = 0; i < to.length; i++) to[i]! += r[i]!;
+    if (!special || !forms[id]) continue;
+    const s = special(id);
+    for (let i = 0; i < to.length; i++) to[i]! += s[i]!;
+  }
 }
 
 /** What is known of a deck without asking the models one by one. All of them are 0-1. */
@@ -246,17 +283,10 @@ export function compileOutline(model: ModelFile, field: readonly { deck: Deck; m
   const pair = pairTable(all.pairs);
   const unusual = all.unusual ?? 0;
   const forms = new Map(Object.entries(all.forms ?? {}));
-  const opponent = Float64Array.from(field, (f) => strength(all, f.deck) + unusual * strangeness(model, f.deck.cards, uses));
+  const opponent = Float64Array.from(field, (f) => strength(all, f.deck) + unusual * strangeness(model, f.deck.cards, uses) + copiedEdge(model, f.deck));
   // What a card adds against every deck of the field.
-  const rows = new Map<CardId, Float64Array>();
-  const row = (id: CardId) => {
-    let r = rows.get(id);
-    if (!r) {
-      r = Float64Array.from(field, (f) => f.deck.cards.reduce((n, b) => n + matchupWeight(all, id, b), all.cards[id] ?? 0));
-      rows.set(id, r);
-    }
-    return r;
-  };
+  const row = keptRows((id) => Float64Array.from(field, (f) => (all.cards[id] ?? 0) + cardAgainst(model, all, id, f.deck)));
+  const specialRow = keptRows((id) => Float64Array.from(field, (f) => specialAgainst(model, id, f.deck)));
   const x = new Float64Array(field.length);
   const averageWith = (more: number) => {
     let mean = 0;
@@ -272,10 +302,7 @@ export function compileOutline(model: ModelFile, field: readonly { deck: Deck; m
       for (let j = i + 1; j < cards.length; j++) own += pair(cards[i]!, cards[j]!);
     }
     for (let i = 0; i < x.length; i++) x[i] = own - opponent[i]!;
-    for (const id of cards) {
-      const r = row(id);
-      for (let i = 0; i < x.length; i++) x[i]! += r[i]!;
-    }
+    addRows(x, cards, deck.forms, row, model.special && specialRow);
     let even = averageWith(0);
     const believed = trust ? trust(logit(even)) - logit(even) : 0;
     if (believed) even = averageWith(believed);
@@ -290,7 +317,11 @@ export function compileOutline(model: ModelFile, field: readonly { deck: Deck; m
   };
 }
 
-/** Tables that make scoring one deck against the whole field cheap. */
+/**
+ * Tables that make scoring one deck against the whole field cheap. What copying does to a deck
+ * counts for the opponents only: they play it already, while a player who takes over a deck
+ * gets the cards and not the people who play it now.
+ */
 export function compileField(model: ModelFile, field: readonly { deck: Deck; meta: MetaDeck }[]) {
   const met = shares(field);
   const uses = pairTable(model.support.pairs);
@@ -298,19 +329,11 @@ export function compileField(model: ModelFile, field: readonly { deck: Deck; met
   const members = model.members.map((member) => {
     const pair = pairTable(member.pairs);
     // Card weight plus its matchup weights against every known deck.
-    const rows = new Map<CardId, Float64Array>();
-    const row = (id: CardId) => {
-      let r = rows.get(id);
-      if (!r) {
-        r = Float64Array.from(field, (f) =>
-          f.deck.cards.reduce((n, b) => n + matchupWeight(member, id, b), member.cards[id] ?? 0),
-        );
-        rows.set(id, r);
-      }
-      return r;
-    };
-    return { member, pair, row, opponent: field.map((f, i) => strength(member, f.deck) + (member.unusual ?? 0) * strange[i]!) };
+    const row = keptRows((id) => Float64Array.from(field, (f) => (member.cards[id] ?? 0) + cardAgainst(model, member, id, f.deck)));
+    return { member, pair, row, opponent: field.map((f, i) => strength(member, f.deck) + (member.unusual ?? 0) * strange[i]! + copiedEdge(model, f.deck)) };
   });
+  // The same in every model.
+  const specialRow = keptRows((id) => Float64Array.from(field, (f) => specialAgainst(model, id, f.deck)));
   const total = new Float64Array(field.length);
   const x = new Float64Array(field.length);
 
@@ -331,10 +354,7 @@ export function compileField(model: ModelFile, field: readonly { deck: Deck; met
         for (let j = i + 1; j < cards.length; j++) own += pair(cards[i]!, cards[j]!);
       }
       x.fill(own);
-      for (const id of cards) {
-        const r = row(id);
-        for (let i = 0; i < x.length; i++) x[i]! += r[i]!;
-      }
+      addRows(x, cards, forms, row, model.special && specialRow);
       let mean = 0;
       for (let i = 0; i < x.length; i++) {
         const logit = x[i]! - opponent[i]!;
