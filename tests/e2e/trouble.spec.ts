@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { accessible, noSidewaysScroll, shot, stored, touchTargets } from "./checks";
+import { accessible, noSidewaysScroll, readableAnywhere, shot, stored, touchTargets } from "./checks";
 
 test.use({ baseURL: "http://localhost:3101" });
 
@@ -130,6 +130,15 @@ test("the screens without a player are accessible", async ({ page }) => {
 });
 
 for (const colorScheme of ["light", "dark"] as const) {
+  test(`every colour of text can be read at every point of the backdrop, ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    // The waves move a little with the open tab.
+    for (const screen of ["/", "/meta", "/saved"]) {
+      await page.goto(screen);
+      await expect(page.locator(".nav a[aria-current]")).toBeVisible();
+      await readableAnywhere(page);
+    }
+  });
   const start = async (page: Page) => {
     await page.emulateMedia({ colorScheme });
     await open(page);
