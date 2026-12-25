@@ -33,22 +33,27 @@ function Decks({ decks, war }: { decks: readonly Suggestion[]; war?: boolean }) 
 
 function ForYou() {
   const app = useApp();
+  const { popular } = app.settings;
+  // Known decks are there at once, while putting new ones together takes a moment. With only popular decks there is nothing to wait for.
+  const known = useJob<"known">(app, popular ? null : { type: "known" });
   const result = useJob<"recommend">(app, { type: "recommend" });
+  const decks = result?.decks ?? known ?? [];
   return (
     <>
       <HeightPicker />
       <PreferencesLink />
-      {!result ? (
+      {!result && !decks.length ? (
         <Working text="Comparing decks from your cards…" />
       ) : (
         <>
           <p>
-            {app.settings.popular
+            {popular
               ? "The popular decks that fit your cards best, and that really differ from each other."
               : "Known decks come first. Decks marked Experimental were put together by the app, so their figures are less sure."}
           </p>
-          <Decks decks={result.decks} />
-          {result.notes.map((n) => (
+          <Decks decks={decks} />
+          {!result && <Working text="Putting two new decks together from your cards…" />}
+          {result?.notes.map((n) => (
             <p key={n} className="banner">
               {n}
             </p>

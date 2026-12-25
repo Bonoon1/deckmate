@@ -38,17 +38,21 @@ export function fitSpecials(
     if (others[0]) placed.set(MERGE_EXCEPTION.otherIndex, others[0].id);
     return placed;
   }
-  const place = (i: number, used: Map<number, CardId>): Map<number, CardId> | null => {
-    const special = specials[i];
-    if (!special) return used;
+  if (specials.length > slots.length) return null;
+  /** The slot of each special card so far. */
+  const taken: SlotRule[] = [];
+  const place = (): boolean => {
+    const special = specials[taken.length];
+    if (!special) return true;
     for (const slot of slots) {
-      if (used.has(slot.index) || !slot.accepts.includes(special.kind)) continue;
-      const result = place(i + 1, new Map(used).set(slot.index, special.id));
-      if (result) return result;
+      if (taken.includes(slot) || !slot.accepts.includes(special.kind)) continue;
+      taken.push(slot);
+      if (place()) return true;
+      taken.pop();
     }
-    return null;
+    return false;
   };
-  return specials.length > slots.length ? null : place(0, new Map());
+  return place() ? new Map(specials.map((s, i) => [taken[i]!.index, s.id])) : null;
 }
 
 /**
@@ -114,11 +118,15 @@ export function arrangeDeck(
   if (fixed.length > slots.length) return null;
 
   let best: { placed: Map<number, CardId>; specials: SpecialCard[]; value: number } | null = null;
+  const dearest = Math.max(0, ...optional.map((o) => o.value));
   const search = (from: number, specials: SpecialCard[], value: number) => {
     const placed = !best || value > best.value ? fitSpecials(specials, slots) : null;
     if (placed) best = { placed, specials, value };
     if (specials.length > slots.length) return;
+    const free = slots.length - specials.filter((s) => s.kind !== "champion").length;
     for (let i = from; i < optional.length; i++) {
+      // Even with the best forms in every slot that is left, this would not beat what was found.
+      if (best && value + Math.min(free, optional.length - i) * dearest < best.value - 1e-6) return;
       const option = optional[i]!;
       const rest = specials.filter((s) => s.id !== option.special.id);
       // Each card is played in one form only.

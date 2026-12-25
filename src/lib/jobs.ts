@@ -6,6 +6,7 @@ import { findTeams, measureTeam, type TeamPlayer } from "./duo.ts";
 
 /** Everything that takes a search. It runs off the main thread, so the screen never freezes. */
 export type Job =
+  | { type: "known" }
   | { type: "recommend" }
   | { type: "finish"; cards: readonly CardId[] }
   | { type: "swaps"; deck: Deck }
@@ -33,6 +34,8 @@ export type Work = <T extends JobType>(app: App, job: JobFor<T>) => Promise<JobR
 
 export function runJob(app: App, job: Job): JobResult<JobType> {
   switch (job.type) {
+    case "known":
+      return app.search.known();
     case "recommend":
       return app.search.recommend();
     case "finish":

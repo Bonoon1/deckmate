@@ -189,14 +189,18 @@ export function compileTeams(model: ModelFile, rivals: readonly Team[]) {
   };
 }
 
-export interface FieldResult {
-  /** Win rate (0-1) against each deck, in the same order. */
-  each: number[];
+/** What is known of a deck without asking the models one by one. All of them are 0-1. */
+export interface Outline {
+  /** The average win rate against the field. */
   mean: number;
   /** The mean without a lead. */
   even: number;
-  /** Spread between those decks. */
+  /** Spread between the decks of the field. */
   deviation: number;
+}
+export interface FieldResult extends Outline {
+  /** Win rate (0-1) against each deck, in the same order. */
+  each: number[];
   /** Spread between the models in the ensemble. */
   disagreement: number;
   /** What `trust` changed, in log-odds; the same against every deck. */
@@ -225,10 +229,70 @@ export function pairTable(weights: Weights | undefined): (a: CardId, b: CardId) 
   };
 }
 
+/** How often each deck of the field is met; together 1. */
+function shares(field: readonly { meta: MetaDeck }[]): number[] {
+  const everyone = field.reduce((n, f) => n + popularity(f.meta), 0);
+  return field.map((f) => popularity(f.meta) / everyone);
+}
+
+/**
+ * The part of `compileField` that needs only the average of the models, several times
+ * faster. It gives the same figures, apart from the rounding of the last decimals.
+ */
+export function compileOutline(model: ModelFile, field: readonly { deck: Deck; meta: MetaDeck }[]) {
+  const all = average(model);
+  const met = Float64Array.from(shares(field));
+  const uses = pairTable(model.support.pairs);
+  const pair = pairTable(all.pairs);
+  const unusual = all.unusual ?? 0;
+  const forms = new Map(Object.entries(all.forms ?? {}));
+  const opponent = Float64Array.from(field, (f) => strength(all, f.deck) + unusual * strangeness(model, f.deck.cards, uses));
+  // What a card adds against every deck of the field.
+  const rows = new Map<CardId, Float64Array>();
+  const row = (id: CardId) => {
+    let r = rows.get(id);
+    if (!r) {
+      r = Float64Array.from(field, (f) => f.deck.cards.reduce((n, b) => n + matchupWeight(all, id, b), all.cards[id] ?? 0));
+      rows.set(id, r);
+    }
+    return r;
+  };
+  const x = new Float64Array(field.length);
+  const averageWith = (more: number) => {
+    let mean = 0;
+    for (let i = 0; i < x.length; i++) mean += met[i]! / (1 + Math.exp(-(x[i]! + more)));
+    return mean;
+  };
+  return (deck: Deck, lead = 0, trust?: (odds: number) => number): Outline => {
+    const { cards } = deck;
+    let own = unusual * strangeness(model, cards, uses);
+    for (let i = 0; i < cards.length; i++) {
+      const form = deck.forms[cards[i]!];
+      if (form) own += forms.get(formKey(cards[i]!, form)) ?? 0;
+      for (let j = i + 1; j < cards.length; j++) own += pair(cards[i]!, cards[j]!);
+    }
+    for (let i = 0; i < x.length; i++) x[i] = own - opponent[i]!;
+    for (const id of cards) {
+      const r = row(id);
+      for (let i = 0; i < x.length; i++) x[i]! += r[i]!;
+    }
+    let even = averageWith(0);
+    const believed = trust ? trust(logit(even)) - logit(even) : 0;
+    if (believed) even = averageWith(believed);
+    let mean = 0;
+    let squares = 0;
+    for (let i = 0; i < x.length; i++) {
+      const p = 1 / (1 + Math.exp(-(x[i]! + believed + lead)));
+      mean += met[i]! * p;
+      squares += met[i]! * p * p;
+    }
+    return { mean, even, deviation: Math.sqrt(Math.max(0, squares - mean * mean)) };
+  };
+}
+
 /** Tables that make scoring one deck against the whole field cheap. */
 export function compileField(model: ModelFile, field: readonly { deck: Deck; meta: MetaDeck }[]) {
-  const everyone = field.reduce((n, f) => n + popularity(f.meta), 0);
-  const met = field.map((f) => popularity(f.meta) / everyone);
+  const met = shares(field);
   const uses = pairTable(model.support.pairs);
   const strange = field.map((f) => strangeness(model, f.deck.cards, uses));
   const members = model.members.map((member) => {
