@@ -10,6 +10,7 @@ import { buildCatalog } from "./levels.ts";
 import { compileField, compileTeams, formKey, forGroup, levelLead, levelWorth, pairTable, predict, type Levels } from "./model.ts";
 import { arrangeDeck, formsInSlots } from "./slots.ts";
 import { checkDeck, countRole } from "./validate.ts";
+import { compileCards } from "./win-conditions.ts";
 import type {
   ApiCard,
   CardId,
@@ -26,6 +27,7 @@ import type {
   Swap,
   Team,
   Weakness,
+  WinConditionMatchup,
 } from "./types.ts";
 
 /** Points taken off the score when nothing is known about a deck. */
@@ -75,6 +77,8 @@ export interface EngineData {
   field?: readonly MetaDeck[];
   /** A sample of the other decks this player meets. They count in every win rate, but nobody knows them by name. */
   others?: readonly MetaDeck[];
+  /** What is played at each height, the player's own first and then the nearest ones. Without it, the decks above. */
+  heights?: readonly (readonly Omit<MetaDeck, "name">[])[];
 }
 
 export type Engine = ReturnType<typeof createEngine>;
@@ -150,7 +154,8 @@ export function createEngine(data: EngineData) {
     .sort((a, b) => popularity(b.meta) - popularity(a.meta))
     .slice(0, FIELD_SIZE);
   // The popular decks come first, so a place in `field` is the same place in the results.
-  const scoreField = compileField(model, [...field, ...ready(data.others ?? [])]);
+  const everyone = [...field, ...ready(data.others ?? [])];
+  const scoreField = compileField(model, everyone);
   /** Card -> 1 for every known deck that holds it. */
   const holds = new Map<CardId, Uint8Array>();
   known.forEach(({ meta }, i) => {
@@ -256,11 +261,35 @@ export function createEngine(data: EngineData) {
     return (scoreField(deck, lead + worth(card), trust).mean - scoreField(deck, lead, trust).mean) * 100;
   }
 
+  /** Known decks, most popular first. */
+  function faced(deck: Deck, collection?: Collection) {
+    const lead = ownLead(deck.cards, collection);
+    const { each, believed, even } = scoreField(deck, lead, trustIn(games(deck.cards)));
+    return { decks: field.map((f, i): Matchup => ({ name: f.meta.name, deck: f.deck, winRate: each[i]! * 100 })), lead: lead + believed, believed, even };
+  }
+
   /** Known decks, hardest first. */
-  function matchups(deck: Deck, collection?: Collection): Matchup[] {
-    const { each } = scoreField(deck, ownLead(deck.cards, collection), trustIn(games(deck.cards)));
-    return field
-      .map((f, i) => ({ name: f.meta.name, deck: f.deck, winRate: each[i]! * 100 }))
+  const matchups = (deck: Deck, collection?: Collection): Matchup[] => faced(deck, collection).decks.sort((a, b) => a.winRate - b.winRate);
+
+  /** The same figures for decks of the player's choice, in the order they came in. */
+  function versus(deck: Deck, rivals: readonly Deck[], collection?: Collection): number[] {
+    const { lead } = faced(deck, collection);
+    return rivals.map((rival) => predict(model, deck, rival, lead) * 100);
+  }
+
+  let scoreCards: ReturnType<typeof compileCards> | undefined;
+  /** How a deck does against every win condition, hardest first. One that is too rare to say anything about is left out. */
+  function winConditions(deck: Deck, collection?: Collection): WinConditionMatchup[] {
+    // This takes a while and only one screen needs it, so it waits until someone asks.
+    scoreCards ??= compileCards(
+      model,
+      data.heights?.length ? data.heights.map((decks) => ready(decks.map((d) => ({ ...d, name: "" })))) : [everyone],
+      [...catalog.values()].filter((c) => c.roles.includes("win-condition")).map((c) => c.id),
+    );
+    const { decks, lead, believed, even } = faced(deck, collection);
+    const equal = scoreCards(deck, believed);
+    return scoreCards(deck, lead)
+      .map(({ card, chance }, i) => ({ card, winRate: chance * 100, edge: (equal[i]!.chance - even) * 100, decks: decks.filter((d) => d.deck.cards.includes(card)) }))
       .sort((a, b) => a.winRate - b.winRate);
   }
 
@@ -372,6 +401,8 @@ export function createEngine(data: EngineData) {
     normalLevel: levelsCount ? normalLevel : null,
     levelGain,
     matchups,
+    versus,
+    winConditions,
     against,
     teams,
     weaknesses,

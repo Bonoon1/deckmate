@@ -148,7 +148,7 @@ describe("what was counted", () => {
       expect(new Set(decks.map((d) => d.deck.cards.toSorted().join())).size).toBe(decks.length);
       expect(decks.map((d) => d.around)).toEqual(decks.map((d) => d.around).toSorted((a, b) => Number(b) - Number(a)));
       const all = opponents.decks.reduce((n, d) => n + d.games, 0);
-      expect(around).toEqual({ games: all, share: opponents.decks.filter((d) => d.cards.includes(card)).reduce((n, d) => n + d.games, 0) / all });
+      expect(around).toEqual({ all: false, games: all, share: opponents.decks.filter((d) => d.cards.includes(card)).reduce((n, d) => n + d.games, 0) / all });
     }
   });
 });

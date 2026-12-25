@@ -41,9 +41,83 @@ export const stored = (page: Page) =>
     return kept ? kept.text() : "";
   });
 
+/**
+ * Whether every text stands out enough from what is really behind it. Panels let the backdrop shine
+ * through, and axe cannot see those. So this measures the pixels with the text itself left out, at several
+ * places of the page, because the backdrop stays where it is while the text moves over it.
+ */
+async function readable(page: Page, where: string) {
+  const start = await page.evaluate(() => scrollY);
+  const places = await page.evaluate((most) => {
+    const end = document.documentElement.scrollHeight - innerHeight;
+    return [...new Set(Array.from({ length: most }, (_, i) => Math.round(Math.min(end, i * 330))))];
+  }, 5);
+  const faint = new Set<string>();
+  for (const top of places) {
+    // Card art loads when it comes into view, and a picture that does not exist makes way for a flag.
+    await page.evaluate((y) => scrollTo(0, y), top);
+    await page.waitForFunction(() => [...document.images].every((i) => {
+      const { top, bottom } = i.getBoundingClientRect();
+      return i.complete || !i.checkVisibility() || bottom <= 0 || top >= innerHeight;
+    }));
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const texts = await page.evaluate(() => {
+      const [head, foot] = [document.querySelector(".top"), document.querySelector(".nav")].map((e) => e?.getBoundingClientRect());
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const found = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const parent = node.parentElement!;
+        if (!node.textContent!.trim() || !parent.checkVisibility() || parent.closest(":disabled, .visually-hidden, script, style")) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const bar = parent.closest(".top, .nav");
+        for (const { left, right, top, bottom } of range.getClientRects()) {
+          if (left < 0 || right > innerWidth || top < 0 || bottom > innerHeight || right - left < 2) continue;
+          // What is on its way out under a bar fades on purpose.
+          if (!bar && (top < (head?.bottom ?? 0) + 16 || bottom > (foot?.height ? foot.top - 12 : innerHeight))) continue;
+          const seen = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+          if (!seen || !(parent.contains(seen) || seen.contains(parent))) continue;
+          const { color, fontSize, fontWeight } = getComputedStyle(parent);
+          const size = parseFloat(fontSize);
+          // A line is higher than its letters, and the corners of a round label lie in the part without any.
+          const air = (bottom - top) * 0.16;
+          found.push({ text: node.textContent!.trim().slice(0, 50), color, large: size >= 24 || (size >= 18.66 && +fontWeight >= 700), box: [left + 1, top + air, right - 1, bottom - air] });
+        }
+      }
+      return found;
+    });
+    const bare = await page.addStyleTag({ content: "*, *::placeholder { color: transparent !important; text-decoration-color: transparent !important; } .messages { -webkit-mask: none !important; mask: none !important; }" });
+    const picture = (await page.screenshot({ scale: "css" })).toString("base64");
+    await bare.evaluate((e) => (e as Element).remove());
+    const bad = await page.evaluate(async ({ picture, texts }) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${picture}`)).blob());
+      const pen = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+      const light = (rgb: ArrayLike<number>) => {
+        const [r, g, b] = [0, 1, 2].map((i) => { const c = rgb[i]! / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+      };
+      pen.drawImage(image, 0, 0);
+      return texts.flatMap(({ text, color, large, box: [left, top, right, bottom] }) => {
+        const ink = light(color.match(/[\d.]+/g)!.map(Number));
+        const { data } = pen.getImageData(left!, top!, Math.max(1, right! - left!), Math.max(1, bottom! - top!));
+        let worst = 21;
+        for (let i = 0; i < data.length; i += 4 * 7) {
+          const back = light(data.subarray(i, i + 3));
+          worst = Math.min(worst, (Math.max(ink, back) + 0.05) / (Math.min(ink, back) + 0.05));
+        }
+        return worst < (large ? 3 : 4.5) ? [`"${text}" ${worst.toFixed(2)}`] : [];
+      });
+    }, { picture, texts });
+    for (const one of bad) faint.add(one);
+  }
+  await page.evaluate((y) => scrollTo(0, y), start);
+  expect.soft([...faint], `${where}: text that is hard to read`).toEqual([]);
+}
+
 const AXE = readFileSync("node_modules/axe-core/axe.min.js", "utf8");
 /** Finds problems for people who use a screen reader or need contrast, as far as a program can see them. */
 export async function accessible(page: Page, where: string) {
+  await readable(page, where);
   const found = await page.evaluate(async (source) => {
     const scope = window as unknown as { axe?: { run: (options: object) => Promise<AxeResults> } };
     if (!scope.axe) (0, eval)(source);

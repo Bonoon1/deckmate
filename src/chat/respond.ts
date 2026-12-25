@@ -206,6 +206,13 @@ export function createRuleChat(engine: Engine, search: Search, player: ChatPlaye
           break;
         }
         const rivals = faced();
+        // For one win condition there is a figure that covers all decks with it, not only the popular ones.
+        const everyone = cards.length === 1 && engine.winConditions(deck, player.collection).find((w) => w.card === cards[0]);
+        if (everyone) {
+          const popular = everyone.decks.slice(0, MAX_FACED);
+          say(t.matchupCard(names(cards), everyone.winRate, popular.length), ...bullets(popular.map(line)));
+          break;
+        }
         if (!rivals.length) {
           say(t.notMet(names(cards)));
           break;

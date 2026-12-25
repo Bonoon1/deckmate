@@ -80,6 +80,25 @@ for (const width of [375, 430])
     await expect(page.locator(".figure-value").first()).toHaveText(best!);
 
     await page.getByRole("button", { name: "Matchups" }).click();
+    const against = page.locator(".against > li");
+    await expect(against).toHaveCount(6);
+    const chances = async () => (await against.locator("strong").allTextContents()).map(parseFloat);
+    expect(await chances()).toEqual((await chances()).toSorted((a, b) => a - b));
+    await shot(page, `${width}-tools-5-against`);
+    await check(page);
+    // Behind a win condition are the popular decks, and one of them can join the comparison with the same figure.
+    await page.getByRole("button", { name: /^Show all \d+ win conditions$/ }).click();
+    expect(await against.count()).toBeGreaterThan(6);
+    await against.filter({ hasText: "Hog Rider" }).getByRole("button").first().click();
+    const popular = against.locator("article").first();
+    const chance = /([\d.]+%)$/.exec((await popular.getByRole("heading").textContent())!)![1]!;
+    await shot(page, `${width}-tools-5-against-open`);
+    await check(page);
+    await popular.getByRole("button", { name: /^Compare with/ }).click();
+    await expect(popular.getByText("Compared below")).toBeVisible();
+    await expect(page.locator(".versus p strong").first()).toHaveText(`You ${chance}`);
+    await page.getByRole("button", { name: /^Remove / }).click();
+    await expect(page.locator(".versus")).toHaveCount(0);
     await page.getByRole("button", { name: /You (won|lost)/ }).first().click();
     await expect(page.locator(".versus")).toHaveCount(1);
     await page.getByRole("button", { name: "Add another deck" }).click();

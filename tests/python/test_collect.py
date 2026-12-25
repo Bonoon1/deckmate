@@ -234,6 +234,10 @@ class Heights(unittest.TestCase):
         self.assertEqual(len(played), c.OTHER_DECKS)
         self.assertNotIn(tuple(height["decks"][0]["cards"]), played)
         self.assertEqual(set(others["decks"][0]), {"cards", "forms"})
+        # Everyone counts once a day per deck, also in how often a card is met: whoever plays all day is still one person.
+        met = dict(map(tuple, height["cards"]))
+        self.assertEqual((met[height["decks"][0]["cards"][0]], met[others["decks"][0]["cards"][0]]), (100, 1))
+        self.assertEqual(sum(met.values()), 8 * (100 + others["players"]))
 
 
 class Requests(unittest.TestCase):

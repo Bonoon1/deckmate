@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_CONTEXT, createRuleChat, type Block, type ChatContext, type ChatPlayer, type Reply } from "../src/chat/respond.ts";
 import type { Lang } from "../src/chat/parse.ts";
-import { createEngine, createSearch, deckLink, SLOT_RULES, type Collection, type Engine, type Search } from "../src/engine/index.ts";
-import { sampleEngineData } from "../src/lib/sample.ts";
+import { createEngine, createSearch, deckLink, decksByHeight, SLOT_RULES, type Collection, type Engine, type Search } from "../src/engine/index.ts";
+import { sampleEngineData, sampleStats } from "../src/lib/sample.ts";
 import { DEFAULT_SETTINGS } from "../src/lib/settings.ts";
 import { collection, id, ids } from "./helpers.ts";
 import { free, HOG } from "./tools.ts";
 
 /** The sample model, but one that knows what a level is worth. */
-const engine = createEngine({ ...sampleEngineData, model: { ...sampleEngineData.model, levelWeight: 0.48 } });
+const heights = decksByHeight(sampleStats, { mode: "ladder", league: null, rating: 7500 });
+const engine = createEngine({ ...sampleEngineData, heights, model: { ...sampleEngineData.model, levelWeight: 0.48 } });
 const plain = createEngine(sampleEngineData);
 
 const calls: string[] = [];
@@ -50,6 +51,8 @@ const allHave = (...names: string[]) => (r: Reply) => {
   expect(decksOf(r).length).toBeGreaterThan(0);
   for (const deck of decksOf(r)) expect(deck.cards).toEqual(expect.arrayContaining(names.map(id)));
 };
+/** The same figure as on the Matchups screen. */
+const versusGolem = engine.winConditions(free(HOG), collection).find((w) => w.card === id("Golem"))!.winRate.toFixed(1);
 const ENGLISH: Case[] = [
   ["What are the best decks for me?", "recommend"],
   ["recommend me some decks", "recommend"],
@@ -58,7 +61,7 @@ const ENGLISH: Case[] = [
   ["Which swaps make this deck better?", "swaps"],
   ["What can I replace Cannon with?", "swaps", (r) => expect(textOf(r)).toContain("Cannon → ")],
   ["swap Cannon for Tesla", "", (r) => expect(textOf(r)).toContain("Cannon → Tesla")],
-  ["How does my deck do against Golem?", "", (r) => expect(textOf(r)).toContain("Golem")],
+  ["How does my deck do against Golem?", "", (r) => expect(textOf(r)).toContain(`Against everyone who plays Golem the prediction is ${versusGolem}%`)],
   ["show me the matchups", "matchups"],
   ["What beats this deck?", "counter"],
   ["I keep losing to Mega Knight", "counter"],
@@ -84,7 +87,7 @@ const DUTCH: Case[] = [
   ["Welke wissels maken dit deck beter?", "swaps"],
   ["Waarmee kan ik Cannon vervangen?", "swaps", (r) => expect(textOf(r)).toContain("Cannon → ")],
   ["wissel Cannon voor Tesla", "", (r) => expect(textOf(r)).toContain("Cannon → Tesla")],
-  ["Hoe doet mijn deck het tegen Golem?", "", (r) => expect(textOf(r)).toContain("Golem")],
+  ["Hoe doet mijn deck het tegen Golem?", "", (r) => expect(textOf(r)).toContain(`Tegen iedereen die Golem speelt is de voorspelling ${versusGolem}%`)],
   ["laat de matchups zien", "matchups"],
   ["Wat verslaat dit deck?", "counter"],
   ["Ik verlies steeds van Mega Knight", "counter"],

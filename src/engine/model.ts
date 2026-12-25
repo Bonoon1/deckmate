@@ -199,6 +199,8 @@ export interface FieldResult {
   deviation: number;
   /** Spread between the models in the ensemble. */
   disagreement: number;
+  /** What `trust` changed, in log-odds; the same against every deck. */
+  believed: number;
 }
 
 /** Numeric lookup for "low-high" weights; string keys are too slow in a search. */
@@ -293,6 +295,7 @@ export function compileField(model: ModelFile, field: readonly { deck: Deck; met
       even,
       deviation: Math.sqrt(variance),
       disagreement: Math.sqrt(means.reduce((n, m) => n + (m - average) ** 2, 0) / means.length),
+      believed,
     };
   };
 }

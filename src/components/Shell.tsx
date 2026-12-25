@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { useApp, useAppState } from "@/lib/store";
+import { Backdrop } from "./Backdrop";
 import { Notices } from "./Notices";
 import { Optional } from "./Optional";
 
@@ -15,6 +16,9 @@ const TABS = [
   { href: "/chat", label: "Chat", icon: "M4 4h16v12h-9l-5 4v-4H4z" },
   { href: "/saved", label: "Saved", icon: "M6 21V3h13l-3 5 3 5H6" },
 ];
+
+/** Which tab a screen belongs to, or -1 for a page that does not exist. */
+const tabOf = (path: string) => TABS.findIndex((t) => path === t.href || (t.href === "/meta" && (path === "/model" || path === "/card")));
 
 /** One label for the whole app: what is real here and what is not? */
 function DataLabel() {
@@ -48,9 +52,12 @@ function useOfflineCopy() {
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const hasPlayer = !!useAppState()?.player;
+  const at = tabOf(path);
   useOfflineCopy();
   return (
-    <div className="shell">
+    // The highlight in the navigation and the waves behind it move along with the open tab.
+    <div className="shell" data-tab={at < 0 ? undefined : at} style={{ "--at": Math.max(at, 0) } as React.CSSProperties}>
+      <Backdrop />
       <header className="top">
         <span className="brand">
           <span className="brand-flag" aria-hidden />
@@ -60,8 +67,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </header>
       {children}
       <nav className="nav" aria-label="Main">
-        {TABS.map((t) => (
-          <Link key={t.href} href={t.href} aria-current={path === t.href || (t.href === "/meta" && (path === "/model" || path === "/card")) ? "page" : undefined}>
+        {TABS.map((t, i) => (
+          <Link key={t.href} href={t.href} aria-current={i === at ? "page" : undefined}>
             <svg viewBox="0 0 24 24" aria-hidden>
               <path d={t.icon} />
             </svg>

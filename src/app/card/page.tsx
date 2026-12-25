@@ -99,7 +99,8 @@ function Use({ report: { use, around }, app }: { report: CardReport; app: App })
       </p>
       {around && app.opponents && (
         <p className="note">
-          Around you it is in {share(around.share)} of the popular decks ({app.opponents.range}, {whole(around.games)} games with those decks).
+          Around you it is in {share(around.share)} of {around.all ? "all decks" : "the popular decks"} ({app.opponents.range}, {whole(around.games)}{" "}
+          {around.all ? "played decks" : "games with those decks"}).
         </p>
       )}
     </section>

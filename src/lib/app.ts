@@ -7,6 +7,7 @@ import {
   capLevels,
   createEngine,
   createSearch,
+  decksByHeight,
   ENOUGH_GAMES,
   isAt,
   DECK_SIZE,
@@ -155,6 +156,7 @@ function makeEngine(live: LiveData | null, place: Place, usual: number | null, e
           group: groupOf(place.mode, place.league),
           normalLevel,
           metaDecks: metaDecksFrom(estimate, catalog, !pastBeginner(place)),
+          heights: decksByHeight(estimate, place),
           ...(opponents ? { field: withNames(opponents.decks, catalog), others: withNames(opponents.others, catalog) } : {}),
         }
       : { ...sampleEngineData, cards },
