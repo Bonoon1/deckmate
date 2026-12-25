@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { deckLink, DECK_SIZE, OWN_TRUST, type CardId, type Deck, type DeckMetrics } from "@/engine";
+import { copiedEdge, deckLink, DECK_SIZE, OWN_TRUST, type CardId, type Deck, type DeckMetrics } from "@/engine";
 import { deckName, levelsNote, testedHere, warApp, type App } from "@/lib/app";
 import { recordWith } from "@/lib/results";
 import { changeTools, sameDeck, saveDeck, update, useApp, useAppState, usePlayed } from "@/lib/store";
@@ -44,7 +44,14 @@ function levelsLine({ winRate, evenWinRate, levelsIncluded }: DeckMetrics): stri
   return `Your card levels ${change > 0 ? "add" : "take off"} ${Math.abs(change).toFixed(1)} points. At equal levels this deck is at ${evenWinRate.toFixed(1)}%.`;
 }
 
-function figures(m: DeckMetrics, app: App): Figure[] {
+/** Many people copy this deck and win less with it than its cards promise. Near 50% a tenth in log-odds is 2.5 points. */
+const CLEARLY_COPIED = -0.1;
+function copiedNote(deck: Deck, app: App): string {
+  const edge = copiedEdge(app.engine.model, deck);
+  return edge > CLEARLY_COPIED ? "" : ` This is about the cards. The people who play exactly this deck on Trophy Road now win about ${Math.round(-25 * edge)} points less than their cards promise, probably because many of them copied it.`;
+}
+
+function figures(deck: Deck, m: DeckMetrics, app: App): Figure[] {
   const source = predictionSource(app);
   const where = app.opponents && `${app.opponents.exact ? "your height" : "the nearest heights with enough battles"} (${app.opponents.range})`;
   const popular = `the ${app.engine.field.length} decks played most`;
@@ -56,7 +63,7 @@ function figures(m: DeckMetrics, app: App): Figure[] {
       value: `${m.winRate.toFixed(1)}%`,
       explain: `The predicted average against ${field}, weighted by how often they are played. ${levelsNote(app)}${m.levelsIncluded ? ` At equal levels it is ${m.evenWinRate.toFixed(1)}%.` : ""} ${source}${sourceHere(app)}${
         app.predictions === "model" && !m.exactGames ? ` This is not one of the popular decks, so only ${OWN_TRUST * 100}% of its lead over 50% counts.` : ""
-      } Ranking score: ${m.score.toFixed(1)}, which is the win rate minus a penalty for uncertainty.`,
+      }${copiedNote(deck, app)} Ranking score: ${m.score.toFixed(1)}, which is the win rate minus a penalty for uncertainty.`,
     },
     {
       label: "Data",
@@ -96,10 +103,10 @@ function figures(m: DeckMetrics, app: App): Figure[] {
   ];
 }
 
-function Figures({ metrics, app }: { metrics: DeckMetrics; app: App }) {
+function Figures({ deck, metrics, app }: { deck: Deck; metrics: DeckMetrics; app: App }) {
   const [open, setOpen] = useState<number | null>(null);
   const id = useId();
-  const all = figures(metrics, app);
+  const all = figures(deck, metrics, app);
   const levels = levelsLine(metrics);
   return (
     <div>
@@ -211,7 +218,7 @@ export function DeckCard({
           {engine.normalLevel === null ? "The win rate does not count that, so upgrade first." : "Hardly anyone plays cards that low, so the win rate is a guess. Upgrade first."}
         </p>
       )}
-      {complete && <Figures metrics={engine.metrics(deck, collection)} app={app} />}
+      {complete && <Figures deck={deck} metrics={engine.metrics(deck, collection)} app={app} />}
       {complete && record.games > 0 && (
         <p className="note">
           You won {record.wins} of your {record.games} {record.games === 1 ? "battle" : "battles"} with this deck.

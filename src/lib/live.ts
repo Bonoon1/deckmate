@@ -198,7 +198,7 @@ const isTime = (x: unknown) => typeof x === "string" && !Number.isNaN(Date.parse
 const isPart = (x: unknown) => isObject(x) && isNumber(x.games) && (x.accuracy === null || isNumber(x.accuracy));
 const perMode = (x: unknown, is: (part: unknown) => boolean) => isObject(x) && GAME_MODES.every((m) => is(x[m]));
 const isGroup = (x: unknown) =>
-  isObject(x) && isNumber(x.scale) && x.scale >= 0 && (x.matchups === undefined || (isNumber(x.matchups) && x.matchups >= 0)) && (x.cards === undefined || isWeights(x.cards)) && isNumber(x.level);
+  isObject(x) && isNumber(x.scale) && x.scale >= 0 && (x.matchups === undefined || (isNumber(x.matchups) && x.matchups >= 0)) && [x.cards, x.versus, x.decks].every((w) => w === undefined || isWeights(w)) && isNumber(x.level);
 const isLevelCheck = (x: unknown) =>
   isObject(x) &&
   typeof x.reliable === "boolean" &&
@@ -238,7 +238,7 @@ export function readModel(x: unknown): ModelFile | null {
           (isObject(m.ranked) && isWeights(m.ranked.cards) && (m.ranked.forms === undefined || isWeights(m.ranked.forms)) && (m.ranked.unusual === undefined || isNumber(m.ranked.unusual)))),
     ) &&
     (x.modes === undefined || (perMode(x.modes, isGroup) && ((x.modes as Json).top === undefined || isGroup((x.modes as Json).top)))) &&
-    (x.cardLevels === undefined || isWeights(x.cardLevels)) &&
+    [x.cardLevels, x.special].every((w) => w === undefined || isWeights(w)) &&
     // A level can only help, so anything else is a damaged file.
     (x.levelWeight === null || (isNumber(x.levelWeight) && x.levelWeight > 0)) &&
     [x.pairGames, ...members.map((m) => (m as Json).unusual)].every((n) => n === undefined || isNumber(n)) &&

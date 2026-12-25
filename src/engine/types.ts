@@ -111,6 +111,10 @@ export interface GroupSettings {
   matchups?: number;
   /** To add for each card, already multiplied. */
   cards?: Weights;
+  /** The same for matchups: "lowId-highId", as in a member. */
+  versus?: Weights;
+  /** To add for exactly this deck, its cards from low to high with commas. Decks that many people copy win less than their cards say. */
+  decks?: Weights;
   /** What one average card level adds to `levelWeight`. */
   level: number;
 }
@@ -123,6 +127,10 @@ export interface ModelFile {
   members: ModelMember[];
   /** How the weights count in each group of battles. Missing in the oldest models; `top` came later than the other two. */
   modes?: Record<"ranked" | "ladder", GroupSettings> & { top?: GroupSettings };
+  /** What a card adds against another one when it is played as an Evolution or Hero: "cardId-otherId", the one in its special form first. */
+  special?: Weights;
+  /** What exactly these decks do differently in the group this model is for. Only there after `forGroup`. */
+  decks?: Weights;
   /** Log-odds per average card level of difference; null until unseen battles have confirmed it. */
   levelWeight: number | null;
   /**

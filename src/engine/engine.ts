@@ -7,7 +7,7 @@ import {
 } from "../config/deck-rules.ts";
 import { popularity } from "./heights.ts";
 import { buildCatalog } from "./levels.ts";
-import { compileField, compileOutline, compileTeams, formKey, forGroup, levelLead, levelWorth, pairTable, predict, type Levels, type Outline } from "./model.ts";
+import { compileField, compileOutline, compileTeams, copiedEdge, formKey, forGroup, levelLead, levelWorth, pairTable, predict, type Levels, type Outline } from "./model.ts";
 import { arrangeDeck, formsInSlots } from "./slots.ts";
 import { checkDeck, countRole } from "./validate.ts";
 import { compileCards } from "./win-conditions.ts";
@@ -303,7 +303,8 @@ export function createEngine(data: EngineData) {
 
   /** The same figures for decks of the player's choice, in the order they came in. */
   function versus(deck: Deck, rivals: readonly Deck[], collection?: Collection): number[] {
-    const { lead } = faced(deck, collection);
+    // Like every figure for a deck to play, this is about its cards and not about who plays it now.
+    const lead = faced(deck, collection).lead - copiedEdge(model, deck);
     return rivals.map((rival) => predict(model, deck, rival, lead) * 100);
   }
 

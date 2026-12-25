@@ -113,11 +113,13 @@ test("a model that knows each mode and what a level does per card", async ({ pag
   const plain = model(0.485);
   const ids = (read("cards").items as { id: number }[]).map((c) => c.id);
   const levels = { ...plain.evaluation.levels, cards: { used: true, returned: 0.97, error: 0.09 } };
+  const everyDeck = Object.values(read("stats").modes as Record<string, { decks: { cards: number[] }[] }>).flatMap((m) => m.decks);
+  const copied = Object.fromEntries(everyDeck.map((d) => [d.cards.toSorted((a, b) => a - b).join(), -0.28]));
   const errors = await open(page, {
     model: {
       ...plain,
       members: plain.members.map((m: object) => ({ ...m, ranked: { cards: { 26000000: 0.4 }, forms: {}, unusual: -0.2 } })),
-      modes: { ranked: { scale: 0.7, level: 0.5 }, ladder: { scale: 1, level: 0 } },
+      modes: { ranked: { scale: 0.7, level: 0.5 }, ladder: { scale: 1, level: 0, decks: copied } },
       // Spells gain nothing here, and everything else does.
       cardLevels: Object.fromEntries(ids.map((id, i) => [id, Math.floor(id / 1e6) === 28 ? -0.02 : 0.05 + i / 2000])),
       evaluation: { ...plain.evaluation, levels, withLevels: { accuracy: 0.6, logLoss: 0.66, modes: { ranked: part, ladder: part } } },
@@ -132,6 +134,7 @@ test("a model that knows each mode and what a level does per card", async ({ pag
   await expect.poll(rate).not.toBe(ranked);
   await page.getByRole("button", { name: "Win rate" }).first().click();
   await expect(page.locator(".explain").first()).toContainText(/It counts your card levels, compared with \d+\.\d, the average level of the decks you play\..* At equal levels it is \d+\.\d%\./);
+  await expect(page.locator(".explain").first()).toContainText("The people who play exactly this deck on Trophy Road now win about 7 points less than their cards promise");
   await expect(page.getByText(/^Your card levels (add|take off) \d+\.\d points\. At equal levels this deck is at \d+\.\d%\.$/).first()).toBeVisible();
   await shot(page, "decks-own-levels");
   await check(page);

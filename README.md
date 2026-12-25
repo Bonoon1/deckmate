@@ -54,9 +54,11 @@ No service here has payment details, so none of them can send a bill.
 After two of the four runs the same workflow trains a model (`scripts/train/train.py`) and tests it on the newest days, which it never trains on. The model learns:
 
 - which cards win, which work together and which beat each other
+- what an Evolution or Hero does against each card, and what differs in the two highest Ranked leagues
 - what kinds of cards do against each other, which helps for two cards that hardly ever met
 - what cards do differently in Ranked than on Trophy Road
 - that decks full of unusual card pairs do worse
+- that people who copy a popular deck win less with it on Trophy Road than its cards promise. This counts for opponents and for battles that were played, and not for a deck the app suggests, because it is about the people and not the cards
 - what a level is worth, per card, when newer battles confirm it
 
 It gives a chance for deck A against deck B; both chances always add up to 100%. Where unseen battles show that the model is too sure of itself in a mode, its predictions there are toned down. The two highest Ranked leagues get their own figures for that, one for how strong a deck is in general and one for matchups, when unseen battles clearly show that they need them.

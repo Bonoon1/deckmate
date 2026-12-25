@@ -108,16 +108,46 @@ class Training(unittest.TestCase):
         # High enough for these random decks to have both usual and unusual pairs.
         parts = t.design(data)
         rows = np.arange(200)
-        parts = t.with_unusual(data, parts, everything, 600)
-        weights = t.train(data, parts, everything, {**t.CANDIDATES[1], "ranked": 30, "roles": 30})
+        # Every made-up deck is played once, so here one player is enough to call it copied.
+        with mock.patch.object(t, "COPIED", 1):
+            parts = t.with_counted(data, parts, everything, 600)
+        learned = t.train(data, parts, everything, {**t.CANDIDATES[1], "ranked": 30, "roles": 30, "top": 30, "special": 30, "decks": 10, "card_levels": 30})
+        weights = t.settle(data, learned, everything)
+        self.assertFalse(np.allclose(weights["forms"], learned["forms"]))
         with mock.patch.object(t, "DECIMALS", 9):
-            model = {"members": [{**t.as_member(data, weights, "x"), "share": 1}], "pairGames": 600}
+            model = {
+                "members": [{**t.as_member(data, weights, "x"), "share": 1}],
+                "pairGames": 600,
+                "special": t.in_file(data, weights["special"], ordered=True),
+                "modes": {
+                    "ladder": {"scale": 1, "level": 0, "decks": t.copied_in_file(data, weights["decks"], 1)},
+                    "ranked": {"scale": 1, "level": 0},
+                    "top": {"scale": 1, "level": 0, "versus": t.in_file(data, weights["top_matchups"])},
+                },
+            }
+        self.assertTrue(model["special"] and model["modes"]["ladder"]["decks"] and model["modes"]["top"]["versus"])
         pairs = Counter(f"{x}-{y}" for b in self.battles for s in "ab" for x, y in combinations(sorted(k[0] for k in b[s]["k"]), 2))
         model["support"] = {"pairs": {k: n for k, n in pairs.items() if n >= t.MIN_SEEN}}
         self.assertNotEqual(model["members"][0]["unusual"], 0)
         self.assertNotEqual(model["members"][0]["ranked"]["unusual"], 0)
         self.assertTrue(data.role_names and np.any(weights["roles"]))
         np.testing.assert_allclose(t.score_battles(model, self.battles[:200]), t.predict_log_odds(parts, weights, rows), atol=1e-6)
+        # Moving strength from one part to another may not change a thing.
+        np.testing.assert_allclose(t.predict_log_odds(parts, learned, rows), t.predict_log_odds(parts, weights, rows), atol=1e-9)
+
+    def test_a_deck_is_copied_from_ten_players_on(self):
+        """The same player on one day counts once, and only decks on Trophy Road get a correction."""
+        first, second = (sorted(b["a"]["k"]) for b in self.battles[:2])
+        battle = lambda deck, player, mode="ladder": {**self.battles[2], "m": mode, "a": {**self.battles[2]["a"], "k": deck, "p": player}}  # noqa: E731
+        battles = [battle(first, f"p{i}") for i in range(10)] + [battle(second, f"p{i % 9}") for i in range(30)] + [battle(first, "p1", "ranked")]
+        data = t.Data(battles)
+        rows = np.arange(len(data))
+        self.assertEqual([tuple(data.ids[d]) for d in data.decks[t.copied(data, rows) > 0]], [tuple(k[0] for k in first)])
+        columns = t.copied_columns(data, rows).toarray()
+        self.assertEqual(np.abs(columns[:10]).sum(axis=1).tolist(), [2] * 10)
+        self.assertEqual(np.abs(columns[10:]).sum(), 0)
+        # Counted in the training battles only.
+        self.assertEqual(t.copied(data, rows[:9]).sum(), 0)
 
     def test_predictions_that_are_too_sure_are_toned_down(self):
         r = np.random.default_rng(1)

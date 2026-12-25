@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { deckLine, sourceNote } from "../src/chat/data.ts";
-import { compileField, createEngine, formsFromFlag, forGroup, predict, predictTeams, type Deck, type Form, type ModelFile, type TrainingReport } from "../src/engine/index.ts";
+import { compileField, compileOutline, copiedEdge, createEngine, formsFromFlag, forGroup, predict, predictTeams, type Deck, type Form, type ModelFile, type TrainingReport } from "../src/engine/index.ts";
 import { appFor, foresee } from "../src/lib/app.ts";
 import { readLive, readModel, readTraining, type LiveData } from "../src/lib/live.ts";
 import { sampleBattles, sampleEngineData, samplePlayer, sampleStats } from "../src/lib/sample.ts";
@@ -77,13 +77,34 @@ describe("trained model", () => {
     expect(all.chance(all.lead(x), all.lead(y))).toBeCloseTo(100 * mean, 7);
   });
 
-  it("scores the whole field at once exactly like one deck at a time", () => {
-    const file = forGroup(parity.model as unknown as ModelFile, "ranked");
-    const plain = (cards: number[][]): Deck => ({ cards: cards.map(([id]) => id!), forms: {} });
-    const field = parity.battles.map(({ b }) => ({ deck: plain(b), meta: { name: "x", cards: [], games: 1, wins: 0 } }));
+  it.each(["ranked", "ladder", "top"] as const)("scores the whole field at once exactly like one deck at a time (%s)", (group) => {
+    const file = forGroup(parity.model as unknown as ModelFile, group);
+    const deck = (cards: number[][]): Deck => ({ cards: cards.map(([id]) => id!), forms: Object.fromEntries(cards.flatMap(([id, flag]) => formsFromFlag(flag).map((form) => [id, form]))) });
+    const field = parity.battles.map(({ b }) => ({ deck: deck(b), meta: { name: "x", cards: [], games: 1, wins: 0 } }));
     const score = compileField(file, field);
-    for (const { a } of parity.battles)
-      score(plain(a)).each.forEach((chance, i) => expect(chance).toBeCloseTo(predict(file, plain(a), field[i]!.deck), 10));
+    const outline = compileOutline(file, field);
+    for (const { a } of parity.battles) {
+      const mine = deck(a);
+      const { each, mean, deviation } = score(mine);
+      // Who plays the deck now says nothing about the player who takes it over, so that counts for the opponents only.
+      each.forEach((chance, i) => expect(chance).toBeCloseTo(predict(file, mine, field[i]!.deck, -copiedEdge(file, mine)), 10));
+      expect(outline(mine).mean).toBeCloseTo(mean, 10);
+      expect(outline(mine).deviation).toBeCloseTo(deviation, 10);
+    }
+  });
+
+  it("knows which decks people copy on Trophy Road, and nowhere else", () => {
+    const raw = parity.model as unknown as ModelFile;
+    const [key, edge] = Object.entries(raw.modes!.ladder.decks!)[0]!;
+    const deck: Deck = { cards: key.split(",").map(Number).reverse(), forms: {} };
+    expect(copiedEdge(forGroup(raw, "ladder"), deck)).toBe(edge);
+    for (const group of ["ranked", "top"] as const) expect(copiedEdge(forGroup(raw, group), deck)).toBe(0);
+    // The same deck has the same figure on every screen, copied or not.
+    const engine = createEngine({ ...sampleEngineData, model: { ...raw, sample: false, trainedTo: "2026-12-20T00:00:00Z" } });
+    for (const rival of engine.field.slice(0, 5)) {
+      const [figure] = engine.versus(deck, [rival.deck]);
+      expect(figure).toBeCloseTo(engine.matchups(deck).find((m) => m.deck === rival.deck)!.winRate, 8);
+    }
   });
 
   it("only accepts a complete model that was tested", () => {
@@ -92,13 +113,14 @@ describe("trained model", () => {
       null, {}, { ...model, sample: true }, { ...model, evaluation: null }, { ...model, trainedTo: undefined }, { ...model, members: [] },
       { ...model, members: [{ name: "x", share: 1, cards: { 1: "2" } }] }, { ...model, support: {} },
       { ...model, members: model.members.map((m) => ({ ...m, ranked: { cards: { 1: null } } })) }, { ...model, modes: { ranked: { scale: 1, level: 0 } } },
-      { ...model, modes: { ranked: { scale: -1, level: 0 }, ladder: { scale: 1, level: 0 } } }, { ...model, cardLevels: [1] },
+      { ...model, modes: { ranked: { scale: -1, level: 0 }, ladder: { scale: 1, level: 0 } } }, { ...model, cardLevels: [1] }, { ...model, special: { "1-2": "3" } },
+      { ...model, modes: { ranked: { scale: 1, level: 0 }, ladder: { scale: 1, level: 0, decks: { "1,2": null } } } },
       ...[{ scale: 1 }, { scale: 1, matchups: -1, level: 0 }, { scale: 1, cards: { 1: "2" }, level: 0 }].map((top) => ({ ...model, modes: { ranked: { scale: 1, level: 0 }, ladder: { scale: 1, level: 0 }, top } })),
     ])
       expect(readModel(bad)).toBeNull();
     const more = {
-      ...model, members: model.members.map((m) => ({ ...m, ranked: { cards: { 26000000: 0.1 } } })), cardLevels: { 26000000: -0.01 },
-      modes: { ranked: { scale: 0.7, matchups: 0.7, level: 0.5 }, ladder: { scale: 1, level: 0 }, top: { scale: 0.3, matchups: 1, cards: { 26000000: -0.05 }, level: 0.5 } },
+      ...model, members: model.members.map((m) => ({ ...m, ranked: { cards: { 26000000: 0.1 } } })), cardLevels: { 26000000: -0.01 }, special: { "26000000-26000001": 0.1 },
+      modes: { ranked: { scale: 0.7, matchups: 0.7, level: 0.5 }, ladder: { scale: 1, level: 0, decks: { "1,2,3,4,5,6,7,8": -0.3 } }, top: { scale: 0.3, matchups: 1, cards: { 26000000: -0.05 }, versus: { "26000000-26000001": 0.1 }, level: 0.5 } },
       evaluation: { ...evaluation, withLevels: { accuracy: 0.6, logLoss: 0.66, modes: evaluation.modes }, levels: { reliable: true, games: 900, needed: 500, trained: 0.4, trainedError: 0.01, tested: 0.5, testedError: 0.02, cards: { used: true, returned: 0.9, error: 0.1 } } },
     };
     expect(readModel(more)).toEqual(more);

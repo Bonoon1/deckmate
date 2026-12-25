@@ -20,7 +20,10 @@ const four: ModelFile = (() => {
   const [first] = sampleEngineData.model.members;
   const shift = (weights: Record<string, number> = {}) => Object.fromEntries(Object.entries(weights).map(([key, w]) => [key, w + (random() - 0.5) / 5]));
   const members = [1, 2, 3, 4].map((n) => ({ ...first!, name: `sample ${n}`, share: 0.25, cards: shift(first!.cards), forms: shift(first!.forms ?? {}), unusual: -random() }));
-  return { ...sampleEngineData.model, members, levelWeight: 0.4, trainedTo: "2026-12-20T00:00:00Z" };
+  const ids = Object.keys(first!.cards);
+  const special = Object.fromEntries(ids.flatMap((a) => ids.map((b) => [`${a}-${b}`, (random() - 0.5) / 4])));
+  const decks = Object.fromEntries(sampleEngineData.metaDecks.map((d) => [d.cards.toSorted((a, b) => a - b).join(), -random() / 2]));
+  return { ...sampleEngineData.model, members, special, modes: { ranked: { scale: 1, level: 0 }, ladder: { scale: 0.9, level: 0, decks } }, levelWeight: 0.4, trainedTo: "2026-12-20T00:00:00Z" };
 })();
 const engines: [string, Engine][] = [
   ["the sample model", engine],
