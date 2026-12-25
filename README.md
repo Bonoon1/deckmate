@@ -63,7 +63,7 @@ After two of the four runs the same workflow trains a model (`scripts/train/trai
 
 It gives a chance for deck A against deck B; both chances always add up to 100%. Where unseen battles show that the model is too sure of itself in a mode, its predictions there are toned down. The two highest Ranked leagues get their own figures for that, one for how strong a deck is in general and one for matchups, when unseen battles clearly show that they need them.
 
-A win rate on a deck counts your own card levels. In Ranked they are compared with the average level in your league. On Trophy Road the game matches people by trophies, so there they are compared with the decks you usually play. A tap on the win rate shows what it would be at equal levels. A deck that is not one of the popular ones keeps only 75% of its lead over 50%, because a search for the highest prediction finds decks that look better than they are.
+A win rate on a deck counts your own card levels. In Ranked they are compared with the average level in your league. On Trophy Road the game matches people by trophies, so there they are compared with the decks you usually play. A tap on the win rate shows what it would be at equal levels. A deck that is not one of the popular ones keeps only a part of its lead over 50% (75% on Trophy Road, 65% in Ranked leagues 1 to 5, 50% above that), because a search for the highest prediction finds decks that look better than they are.
 
 The model learns from 1v1 only. For 2v2 the app averages its predictions over the four pairs of decks. After every run the trainer checks how often that is right in 2v2, and whether some cards do better or worse there. That correction only goes live once newer 2v2 battles confirm it.
 

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { copiedEdge, deckLink, DECK_SIZE, OWN_TRUST, type CardId, type Deck, type DeckMetrics } from "@/engine";
+import { copiedEdge, deckLink, DECK_SIZE, type CardId, type Deck, type DeckMetrics } from "@/engine";
 import { deckName, levelsNote, testedHere, warApp, type App } from "@/lib/app";
 import { recordWith } from "@/lib/results";
 import { changeTools, sameDeck, saveDeck, update, useApp, useAppState, usePlayed } from "@/lib/store";
@@ -62,7 +62,7 @@ function figures(deck: Deck, m: DeckMetrics, app: App): Figure[] {
       label: "Win rate",
       value: `${m.winRate.toFixed(1)}%`,
       explain: `The predicted average against ${field}, weighted by how often they are played. ${levelsNote(app)}${m.levelsIncluded ? ` At equal levels it is ${m.evenWinRate.toFixed(1)}%.` : ""} ${source}${sourceHere(app)}${
-        app.predictions === "model" && !m.exactGames ? ` This is not one of the popular decks, so only ${OWN_TRUST * 100}% of its lead over 50% counts.` : ""
+        app.predictions === "model" && !m.exactGames ? ` This is not one of the popular decks, so only ${app.engine.ownTrust * 100}% of its lead over 50% counts.` : ""
       }${copiedNote(deck, app)} Ranking score: ${m.score.toFixed(1)}, which is the win rate minus a penalty for uncertainty.`,
     },
     {
@@ -195,7 +195,7 @@ export function DeckCard({
   const warning = experimental && app.predictions === "model" && (
     <p className="note">
       This is not one of the popular decks in the collected battles. The app looked for the highest prediction, and that
-      finds decks that look better than they are. So the win rate is already lowered: only {OWN_TRUST * 100}% of the lead over 50% counts.
+      finds decks that look better than they are. So the win rate is already lowered: only {engine.ownTrust * 100}% of the lead over 50% counts.
     </p>
   );
   const rest = () => (

@@ -43,10 +43,13 @@ const FIELD_SIZE = 60;
 /**
  * A search ends at the decks the model thinks too highly of. So of the lead over 50%
  * of a deck that is not one of the known ones, only this part counts (in log-odds).
- * Measured on 2026-12-24 by searching with a model of half the battles and judging
- * with one of the other half, and with made-up results of which the truth is known.
+ * Measured on 2026-12-25 by searching with a model of half the battles and judging with
+ * one of the other half: 0.86 was left on Trophy Road, 0.59 in league 1 to 5 and 0.43 in
+ * league 6 and 7, where decks differ less. A model of all battles goes wrong less, so in
+ * Ranked it is a bit more here. On Trophy Road it is less, because no battle can tell how
+ * a deck does that nobody plays.
  */
-export const OWN_TRUST = 0.75;
+const OWN_TRUST: Record<Group, number> = { ladder: 0.75, ranked: 0.65, top: 0.5 };
 
 /** The most and the least that levels did in the collected battles, in log-odds. Nobody knows what more would do. */
 const MOST_LEAD = 1;
@@ -86,6 +89,7 @@ export type TeamScore = ReturnType<Engine["teams"]>;
 
 export function createEngine(data: EngineData) {
   const { group = "ladder", normalLevel = null } = data;
+  const ownTrust = OWN_TRUST[group];
   const inGroup = new Map<Group, ModelFile>();
   const modelIn = (group: Group) => {
     const model = inGroup.get(group) ?? forGroup(data.model, group);
@@ -180,7 +184,7 @@ export function createEngine(data: EngineData) {
   let question = 0;
   /** Only a model that was trained and tested has shown how far a search goes too far. */
   const doubts = model.trainedTo !== undefined;
-  const careful = (odds: number) => (odds > 0 ? OWN_TRUST * odds : odds);
+  const careful = (odds: number) => (odds > 0 ? ownTrust * odds : odds);
   const trustIn = ({ exact }: { exact: number }) => (exact || !doubts ? undefined : careful);
   const pairGames = pairTable(model.support.pairs);
 
@@ -421,6 +425,8 @@ export function createEngine(data: EngineData) {
   return {
     catalog,
     model,
+    /** The part (0-1) of its lead over 50% that counts for a deck that is not a known one, as long as the model was trained. */
+    ownTrust,
     /** Every known deck, not only the ones used for scoring. */
     metaDecks: known,
     /** The decks every score is worked out against. */
