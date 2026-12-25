@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { noSidewaysScroll, shot, tilesReadable, touchTargets } from "./checks";
+import { noSidewaysScroll, playerStored, shot, tilesReadable, touchTargets } from "./checks";
 
 const read = (name: string) => JSON.parse(readFileSync(`data/sample/${name}.json`, "utf8"));
 /** Answers a look-up with the made-up data, so the site without keys can be tested too. */
@@ -18,6 +18,7 @@ async function openPlayer(page: Page) {
   await page.getByLabel("Player tag").fill("#2PYLQ");
   await page.getByRole("button", { name: "Look up player" }).click();
   await expect(page.getByRole("heading", { name: "Sample Player" }).first()).toBeVisible();
+  await playerStored(page);
 }
 
 const WIDTHS = [375, 430];

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { noSidewaysScroll, shot, stored, tilesReadable, touchTargets } from "./checks";
+import { noSidewaysScroll, playerStored, shot, stored, tilesReadable, touchTargets } from "./checks";
 
 test.use({ baseURL: "http://localhost:3101" });
 
@@ -19,6 +19,7 @@ const open = async (page: Page) => {
   await page.getByLabel("App PIN").fill("e2e-test-pin");
   await page.getByRole("button", { name: "Look up player" }).click();
   await expect(page.getByRole("heading", { name: "Mock Player" }).first()).toBeVisible();
+  await playerStored(page);
 };
 
 for (const width of [375, 430])
@@ -34,6 +35,7 @@ for (const width of [375, 430])
     await page.getByLabel("App PIN").fill("e2e-test-pin");
     await page.getByRole("button", { name: "Look up player" }).click();
     await expect(page.getByRole("heading", { name: "Mock Player" }).first()).toBeVisible();
+    await playerStored(page);
     await expect(page.getByText("Not enough data: estimates")).toBeVisible();
     await expect(page.getByText("Sample data", { exact: true })).toHaveCount(0);
 
@@ -118,6 +120,7 @@ for (const width of [375, 430])
     // Still there after closing, and gone for good after choosing another player.
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Mock Player" }).first()).toBeVisible();
+    await playerStored(page);
     await page.getByRole("button", { name: "Change player" }).click();
     await shot(page, `${width}-live-7-change`, false);
     await touchTargets(page);
@@ -238,6 +241,7 @@ test("a failed refresh keeps the last data, and a missing picture falls back to 
   await page.getByRole("button", { name: "Refresh" }).click();
   await expect(page.getByText("You still see the data from")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Mock Player" }).first()).toBeVisible();
+  await playerStored(page);
 });
 
 test("a missing Evolution picture shows the normal picture, still marked Evo", async ({ page }) => {
