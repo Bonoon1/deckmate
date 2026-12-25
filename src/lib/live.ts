@@ -158,6 +158,7 @@ const isDecks = (x: unknown) =>
 /** Nothing was counted for these decks, so only the cards and forms have to be right. */
 const areUncounted = (x: unknown) => Array.isArray(x) && isDecks(x.map((d: unknown) => (isObject(d) ? { ...d, games: 0, wins: 0 } : d)));
 const isOthers = (x: unknown) => x === undefined || (isObject(x) && isNumber(x.players) && areUncounted(x.decks));
+const isCounted = (x: unknown) => x === undefined || (Array.isArray(x) && x.every((c) => Array.isArray(c) && c.length === 2 && isId(c[0]) && isNumber(c[1])));
 const isHeight = (x: unknown): x is Json & Height =>
   isObject(x) && (x.league === null || isId(x.league)) && typeof x.from === "number" && (x.to === null || typeof x.to === "number");
 const isMode = (x: unknown): x is ModeStats =>
@@ -173,7 +174,7 @@ const isMode = (x: unknown): x is ModeStats =>
       p.cards.every((c) => Array.isArray(c) && c.length === 3 && c.every((n) => typeof n === "number")),
   ) &&
   isDecks(x.decks) &&
-  (x.heights === undefined || (Array.isArray(x.heights) && x.heights.every((h) => isHeight(h) && typeof h.games === "number" && (h.level === undefined || isNumber(h.level)) && isDecks(h.decks) && isOthers(h.others))));
+  (x.heights === undefined || (Array.isArray(x.heights) && x.heights.every((h) => isHeight(h) && typeof h.games === "number" && (h.level === undefined || isNumber(h.level)) && isDecks(h.decks) && isOthers(h.others) && isCounted(h.cards))));
 
 const isDuo = (x: unknown): x is DuoStats =>
   isObject(x) &&

@@ -57,15 +57,15 @@ export interface CardEffect {
   card: CardId;
   /** Points of win rate, seen from the card the report is about. */
   points: number;
-  /** 0-1: the share of all decks in this mode that hold the other card, or null when that was not counted. */
+  /** 0-1: the share of the decks around the player that hold the other card, or of all decks in this mode as long as that is not counted. Null without either. */
   met: number | null;
 }
 
 export interface CardReport {
   /** Counted at every height in this mode together; null when nothing was collected. */
   use: CardUse | null;
-  /** Counted in the popular decks around the player; null without any. */
-  around: { share: number; games: number } | null;
+  /** Counted in everything that is played around the player, or as long as that is not counted (`all`) in the popular decks there; null without any. */
+  around: { share: number; games: number; all: boolean } | null;
   /** Counted in the popular decks of this mode, and the games behind it. */
   partners: Partner[];
   partnerGames: number;
@@ -158,7 +158,13 @@ export function cardReport(
   const uses = (id: CardId) => model.support.cards[id] ?? 0;
   const learnedDecks = Object.values(model.support.cards).reduce((a, b) => a + b, 0) / DECK_SIZE;
   const others = [...catalog.keys()].filter((id) => id !== card);
-  const met = (id: CardId) => (recent ? countOf(id, recent).share : null);
+  const met = (id: CardId) => (opponents?.met ? (opponents.met.get(id) ?? 0) : recent ? countOf(id, recent).share : null);
+  const near = (): CardReport["around"] => {
+    if (!opponents) return null;
+    if (opponents.met) return { share: opponents.met.get(card) ?? 0, games: opponents.games, all: true };
+    const games = sum(opponents.decks);
+    return games ? { share: sum(around) / games, games, all: false } : null;
+  };
   const effects = (seen: (id: CardId) => number, weight: (member: ModelMember, id: CardId) => number, least: number) =>
     others
       .flatMap((id): CardEffect[] => {
@@ -185,7 +191,7 @@ export function cardReport(
 
   return {
     use: recent ? countOf(card, recent) : null,
-    around: opponents && sum(opponents.decks) ? { share: sum(around) / sum(opponents.decks), games: sum(opponents.decks) } : null,
+    around: near(),
     partners: partnersOf(card, popular),
     partnerGames: sum(holding),
     extras: PAIRS_CONFIRMED[mode] ? best(extras, LIST) : null,

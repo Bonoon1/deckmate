@@ -10,10 +10,11 @@ import { DeckKind } from "@/components/DeckKind";
 import { LinkForm, Rows } from "@/components/DeckSource";
 import { HeightPicker } from "@/components/HeightPicker";
 import { NeedPlayer, Page } from "@/components/Shell";
+import { WinConditions } from "@/components/WinConditions";
 import {
   DECK_SIZE, PRIORITIES, type BuildFailure, type CardId, type Deck, type Priority, type PriorityKey, type TestedSwap,
 } from "@/engine";
-import { currentDeck, deckName, playedDeck, type App } from "@/lib/app";
+import { currentDeck, deckName, levelsNote, playedDeck, type App } from "@/lib/app";
 import { dateTime, readTime } from "@/lib/format";
 import {
   changeSettings, changeTools, MAX_RIVALS, NO_CARDS, sameDeck, useApp, useAppState, type ToolTab, type Tools,
@@ -366,10 +367,11 @@ function Counters({ rivals }: { rivals: readonly Deck[] }) {
 
 function MatchupsTab({ tools: { deck, rivals } }: { tools: Tools }) {
   const app = useApp();
-  const { engine } = app;
+  const { engine, collection } = app;
   const complete = deck.cards.length === DECK_SIZE;
   const mine = currentDeck(app);
-  const chances = complete ? rivals.map((r) => engine.predict(deck, r)) : [];
+  const chances = complete ? engine.versus(deck, rivals, collection) : [];
+  const compared = (other: Deck) => rivals.some((r) => sameDeck(r, other));
   return (
     <>
       <section>
@@ -385,6 +387,14 @@ function MatchupsTab({ tools: { deck, rivals } }: { tools: Tools }) {
           />
         )}
       </section>
+      {complete && (
+        <WinConditions
+          key={deck.cards.join()}
+          deck={deck}
+          compared={compared}
+          onCompare={rivals.length < MAX_RIVALS ? (other) => changeTools({ rivals: [...rivals, other] }) : undefined}
+        />
+      )}
       {rivals.map((r, i) => {
         const unknown = r.cards.filter((id) => !engine.catalog.has(id)).length;
         return (
@@ -408,7 +418,7 @@ function MatchupsTab({ tools: { deck, rivals } }: { tools: Tools }) {
       {complete && rivals.length > 0 && (
         <p className="note">
           {rivals.length > 1 && `Average over these ${rivals.length} decks: ${(chances.reduce((a, b) => a + b, 0) / chances.length).toFixed(1)}%. `}
-          Both players and all card levels count as equal. {predictionSource(app)}
+          {predictionSource(app)} {levelsNote(app)}
         </p>
       )}
       {rivals.length > 0 && <Counters rivals={rivals} />}

@@ -265,6 +265,18 @@ button.tile:active, a.tile:active { transform: translateY(1px); }
 .swaps strong { font: 700 20px/1 var(--label); font-variant-numeric: tabular-nums; }
 .swaps .win { color: var(--win); }
 .swaps .loss { color: var(--loss); }
+.against { display: grid; margin: 10px 0 12px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.against li + li { border-top: 1px solid var(--line); }
+.against li > button { width: 100%; min-height: 48px; padding: 7px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 0; background: none; text-align: left; font-weight: 600; line-height: 1.2; cursor: pointer; }
+.against li > button[aria-expanded="true"] { background: var(--sunken); }
+.against li > button:focus-visible { outline-offset: -3px; }
+.against small { display: block; color: var(--muted); font-size: 14px; font-weight: 400; }
+.against strong { font: 700 21px/1 var(--label); font-variant-numeric: tabular-nums; }
+.against .win { color: var(--win); }
+.against .loss { color: var(--loss); }
+.against li > div { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); padding: 12px; border-top: 1px solid var(--line); }
+.against article { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.against h3 { font-size: 18px; }
 .versus { display: grid; gap: 6px; }
 .versus p { display: flex; justify-content: space-between; font: 700 21px/1 var(--label); font-variant-numeric: tabular-nums; }
 .versus span { height: 14px; border-radius: 3px; }

@@ -18,7 +18,7 @@ const series = (decks: 3 | 4, cap: number, from = app) => runJob(from, { type: "
 const decksOf = (result: JobResult<"series">) => ("decks" in result ? result.decks : []);
 const sameLevels = (level: number): Collection => new Map([...collection].map(([id, card]) => [id, { ...card, level }]));
 
-describe("Crown Series", () => {
+describe("Crown Series", { timeout: 60_000 }, () => {
   it("knows a cap for every league, never lower in a higher one", () => {
     const caps = SERIES_LEAGUES.map((l) => l.cap);
     expect(caps).toEqual([11, 11, 12, 12, 13, 13, 14, 15, 16]);

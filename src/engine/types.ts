@@ -288,6 +288,19 @@ export interface Matchup {
   winRate: number;
 }
 
+/** How a deck does against everyone with one win condition. */
+export interface WinConditionMatchup {
+  card: CardId;
+  winRate: number;
+  /**
+   * Points of win rate more or less than the deck gets on average, at equal levels. Far too
+   * low levels push every figure down to nearly the same, but the cards still differ as much.
+   */
+  edge: number;
+  /** The popular decks around the player that hold it, most popular first. */
+  decks: Matchup[];
+}
+
 export type WeaknessCode =
   | "bad-matchup"
   | "few-anti-air"

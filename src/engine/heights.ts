@@ -1,5 +1,5 @@
 import type { DeckStat, GameMode, StatsFile } from "./baseline.ts";
-import type { Group } from "./types.ts";
+import type { CardId, Group } from "./types.ts";
 
 /**
  * Decks differ by height: how many trophies someone has on Trophy Road, or which
@@ -25,6 +25,8 @@ export interface HeightStats extends Height {
    * a day, and an even sample of their decks. Missing in statistics from before 2026-12-25.
    */
   others?: { players: number; decks: Pick<DeckStat, "cards" | "forms">[] };
+  /** [card, how many people play it there], counted like those people. Missing in statistics from before 2026-12-26. */
+  cards?: [CardId, number][];
 }
 /** Where a player stands in one mode. */
 export interface Place {
@@ -62,6 +64,8 @@ export interface Opponents {
   exact: boolean;
   /** The average card level there; null when that was not counted. */
   level: number | null;
+  /** 0-1: the share of the people there who play each card; null when that was not counted. */
+  met: ReadonlyMap<CardId, number> | null;
 }
 
 const whole = (n: number) => n.toLocaleString("en-US");
@@ -113,6 +117,25 @@ function sumOf(a: DeckStat, b: DeckStat): Pick<DeckStat, "games" | "wins" | "pla
   return { games: a.games + b.games, wins: a.wins + b.wins, ...(counted ? { players: a.players! + b.players! } : {}) };
 }
 
+const nearestFirst = (heights: readonly HeightStats[], place: Place) => heights.toSorted((a, b) => distance(a, place) - distance(b, place));
+
+/** The sampled decks of a height, each standing for as many people as it should. Nobody counted their games. */
+const sampled = ({ others }: HeightStats): DeckStat[] =>
+  others?.decks.map((deck) => ({ ...deck, games: 0, wins: 0, players: others.players / others.decks.length })) ?? [];
+
+/** What is played at each height of a mode, the height nearest to the player first. */
+export const decksByHeight = (stats: StatsFile, place: Place): DeckStat[][] =>
+  nearestFirst(stats.modes[place.mode].heights ?? [], place).map((h) => [...h.decks, ...sampled(h)]);
+
+/** How often each card is met at these heights, or null when one of them did not count it. */
+function cardsMet(heights: readonly HeightStats[]): Map<CardId, number> | null {
+  if (!heights.every((h) => h.cards && h.others)) return null;
+  const people = heights.reduce((n, h) => n + h.others!.players + h.decks.reduce((m, d) => m + (d.players ?? 0), 0), 0);
+  const met = new Map<CardId, number>();
+  for (const [card, n] of heights.flatMap((h) => h.cards!)) met.set(card, (met.get(card) ?? 0) + n / people);
+  return met;
+}
+
 /**
  * The decks a player meets. When too little was collected at the player's own
  * height, the nearest heights join until there is enough, and the result says so.
@@ -121,22 +144,19 @@ export function opponentsFor(stats: StatsFile, place: Place): Opponents | null {
   const { battles, decks, heights = [] } = stats.modes[place.mode];
   if (!decks.length) return null;
   const own = heights.find((h) => isAt(h, place));
-  const nearest = heights.toSorted((a, b) => distance(a, place) - distance(b, place));
   const used: HeightStats[] = [];
-  for (const height of nearest) {
+  for (const height of nearestFirst(heights, place)) {
     if (used.reduce((n, h) => n + h.games, 0) >= ENOUGH_GAMES) break;
     used.push(height);
   }
   const found = { own: own ? rangeName(own) : placeName(place), ownGames: own?.games ?? 0 };
   const merged = addDecks(used.map((h) => h.decks));
   // Statistics from before heights were counted, or hardly any battles with a known height.
-  if (!merged.length) return { ...found, decks, others: [], games: 2 * battles, range: "every height", exact: false, level: null };
+  if (!merged.length) return { ...found, decks, others: [], games: 2 * battles, range: "every height", exact: false, level: null, met: null };
   used.sort((a, b) => (a.league ?? 0) - (b.league ?? 0) || a.from - b.from);
   const games = used.reduce((n, h) => n + h.games, 0);
   const level = used.every((h) => h.level !== undefined) ? used.reduce((n, h) => n + h.level! * h.games, 0) / games : null;
   // Without the others at every one of these heights, the popular decks of some would count for too little.
-  const others = used.every((h) => h.others)
-    ? used.flatMap(({ others }) => others!.decks.map((deck) => ({ ...deck, games: 0, wins: 0, players: others!.players / others!.decks.length })))
-    : [];
-  return { ...found, decks: merged, others, games, range: rangeName(used[0]!, used.at(-1)), exact: used.length === 1 && used[0] === own && games >= ENOUGH_GAMES, level };
+  const others = used.every((h) => h.others) ? used.flatMap(sampled) : [];
+  return { ...found, decks: merged, others, games, range: rangeName(used[0]!, used.at(-1)), exact: used.length === 1 && used[0] === own && games >= ENOUGH_GAMES, level, met: cardsMet(used) };
 }

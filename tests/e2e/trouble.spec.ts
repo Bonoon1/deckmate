@@ -168,6 +168,12 @@ for (const colorScheme of ["light", "dark"] as const) {
     }
     await page.getByRole("button", { name: "Exclude a card" }).click();
     await check("Tools, choosing a card");
+    await page.getByRole("button", { name: "Your deck", exact: true }).click();
+    await page.getByRole("button", { name: /My current deck/ }).click();
+    await page.getByRole("button", { name: "Matchups", exact: true }).click();
+    await page.locator(".against > li > button").first().click();
+    await expect(page.locator(".against article").first()).toBeVisible();
+    await check("Tools, against each win condition");
     await page.goto("/meta");
     await expect(page.locator(".card-table")).toBeVisible();
     await check("Meta");

@@ -169,6 +169,8 @@ const en = {
   swappedTitle: "After the swap",
   matchupWith: (cards: string, decks: number, mean: number) =>
     decks === 1 ? `Against the popular deck with ${cards} the prediction is ${num(mean)}%.` : `Against the ${decks} popular decks with ${cards} the prediction is ${num(mean)}% on average:`,
+  matchupCard: (card: string, win: number, decks: number) =>
+    `Against everyone who plays ${card} the prediction is ${num(win)}%.${decks ? ` The popular ${decks === 1 ? "deck" : "decks"} with it:` : " No popular deck around you has it, so that comes from other decks people played with it."}`,
   matchupAll: "The hardest popular decks for this deck, then the easiest:",
   notMet: (cards: string) => `None of the popular decks around you has ${cards}, so I cannot work that out.`,
   counter: (cards: string, decks: number) => `Decks from your cards that should do best against ${decks === 1 ? "the popular deck" : `the ${decks} popular decks`} with ${cards}, with their predicted win rate there:`,
@@ -307,6 +309,8 @@ const nl: typeof en = {
   swappedTitle: "Na de wissel",
   matchupWith: (cards, decks, mean) =>
     decks === 1 ? `Tegen het populaire deck met ${cards} is de voorspelling ${num(mean)}%.` : `Tegen de ${decks} populaire decks met ${cards} is de voorspelling gemiddeld ${num(mean)}%:`,
+  matchupCard: (card, win, decks) =>
+    `Tegen iedereen die ${card} speelt is de voorspelling ${num(win)}%.${decks ? ` ${decks === 1 ? "Het populaire deck" : "De populaire decks"} daarmee:` : " Geen populair deck om je heen heeft die kaart, dus dat komt van andere decks die ermee gespeeld zijn."}`,
   matchupAll: "De lastigste populaire decks voor dit deck, en daarna de makkelijkste:",
   notMet: (cards) => `Geen van de populaire decks om je heen heeft ${cards}, dus dat kan ik niet uitrekenen.`,
   counter: (cards, decks) => `Decks van jouw kaarten die het best zouden moeten werken tegen ${decks === 1 ? "het populaire deck" : `de ${decks} populaire decks`} met ${cards}, met hun voorspelde win rate daartegen:`,

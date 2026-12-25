@@ -480,7 +480,7 @@ def popular(games, won, layouts, players, most):
 
 
 def height_decks(sides):
-    """The popular decks at one height, and an even sample of what everyone else plays there."""
+    """The popular decks at one height, an even sample of what everyone else plays there, and how many people play each card."""
     decks = popular(*count_decks(sides), HEIGHT_DECKS)
     listed = {tuple(sorted(deck["cards"])) for deck in decks}
     # Someone who plays a deck all day counts once, as in "players".
@@ -488,7 +488,8 @@ def height_decks(sides):
     kept = list(others.values())
     step = max(1, len(kept) / OTHER_DECKS)
     sample = [as_deck([(card[0], card[2]) for card in kept[int(i * step)]["k"]]) for i in range(min(OTHER_DECKS, len(kept)))]
-    return {"decks": decks, "others": {"players": len(kept), "decks": sample}}
+    met = Counter(card for *_, key in {(day, side["p"], deck_key(side)) for side, _, day in sides} for card in key)
+    return {"decks": decks, "others": {"players": len(kept), "decks": sample}, "cards": sorted(map(list, met.items()))}
 
 
 def mode_stats(battles, now, since):

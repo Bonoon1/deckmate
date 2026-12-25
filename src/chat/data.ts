@@ -43,6 +43,13 @@ export function matchupLines({ engine, collection }: AppData, title: string, dec
   return [...once.slice(0, HARDEST).map((m) => line(m, "Hard matchup")), ...easiest.map((m) => line(m, "Good matchup"))];
 }
 
+/** What each win condition of an opponent does to the chances of a deck, in one line. */
+export const winConditionLine = ({ engine, collection }: AppData, title: string, deck: Deck): string =>
+  `Predicted win rate of "${title}" against everyone who plays a certain win condition, hardest first: ${engine
+    .winConditions(deck, collection)
+    .map((w) => `${engine.cardName(w.card)} ${w.winRate.toFixed(1)}%`)
+    .join(", ")}.`;
+
 const ago = (time: string, now: number) => {
   const hours = Math.max(0, Math.round((now - readTime(time).getTime()) / 3_600_000));
   return Number.isNaN(hours) ? "some time ago" : hours < 1 ? "less than an hour ago" : hours < 48 ? `${hours} hours ago` : `${Math.round(hours / 24)} days ago`;
@@ -259,7 +266,7 @@ export function allData(app: AppData, deck: Deck | null, title: string, knowledg
   const lines = [sourceNote(app), ...(app.opponents ? [`The player plays ${COLLECTED.find(([m]) => m === app.mode)![1]}, at ${app.opponents.own}. Scores are against ${app.opponents.others.length ? "a fair sample of what people play" : "the most played decks"} at ${app.opponents.range}, matchups against the most played decks there.`] : [])];
   if (deck) {
     lines.push("", "THE DECK BEING DISCUSSED", deckLine(app, title, deck));
-    lines.push(...engine.weaknesses(deck, collection).map((w) => `Weak spot: ${TEXT.en.weak(w)}`), ...matchupLines(app, title, deck));
+    lines.push(...engine.weaknesses(deck, collection).map((w) => `Weak spot: ${TEXT.en.weak(w)}`), ...matchupLines(app, title, deck), winConditionLine(app, title, deck));
   }
   if (knowledge.length) lines.push("", ...knowledge);
   for (const [mode, name] of COLLECTED) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENOUGH_GAMES, SLOT_RULES, opponentsFor, placeName, rangeName, type DeckStat, type HeightStats, type Place, type StatsFile } from "../src/engine/index.ts";
+import { ENOUGH_GAMES, SLOT_RULES, decksByHeight, opponentsFor, placeName, rangeName, type DeckStat, type HeightStats, type Place, type StatsFile } from "../src/engine/index.ts";
 import { appFor, basisOf, currentDeck, leagueDoubt, opponentsNote, placeOf, testedHere, usualMode, warApp } from "../src/lib/app.ts";
 import { runJob } from "../src/lib/jobs.ts";
 import { readBattles, readLive, readModel, readPlayer, readStats, type LiveData } from "../src/lib/live.ts";
@@ -56,6 +56,20 @@ describe("opponents at the player's height", () => {
     expect(readStats(JSON.parse(JSON.stringify(file)))).toEqual(JSON.parse(JSON.stringify(file)));
     for (const bad of [{ players: 9 }, { players: "9", decks: [] }, { players: 9, decks: [{ cards: [1], forms: {} }] }, []])
       expect(readStats(stats("ladder", [low, { ...high, others: bad as never }]))).toBeNull();
+  });
+  it("tells how often each card is met, when that was counted at every one of these heights", () => {
+    const others = { players: 60, decks: [] };
+    const low = { ...height(null, 6000, 7000, 600, { ...deck(1, 30), players: 40 }), others, cards: [[1, 40], [99, 30]] as [number, number][] };
+    const high = { ...height(null, 7000, 8000, 800, { ...deck(1, 5), players: 40 }), others, cards: [[1, 50]] as [number, number][] };
+    expect([...opponentsFor(stats("ladder", [low, high]), ladder(7100))!.met!]).toEqual([[1, 90 / 200], [99, 30 / 200]]);
+    expect(opponentsFor(stats("ladder", [low, { ...high, cards: undefined }]), ladder(7100))!.met).toBeNull();
+    const file = stats("ladder", [low, high]);
+    expect(readStats(JSON.parse(JSON.stringify(file)))).toEqual(JSON.parse(JSON.stringify(file)));
+    for (const bad of [{}, [[1]], [["1", 2]], [[1, "2"]]]) expect(readStats(stats("ladder", [{ ...low, cards: bad as never }]))).toBeNull();
+  });
+  it("puts what is played nearest to the player first", () => {
+    expect(decksByHeight(all, ladder(8100)).map((decks) => decks[0]!.cards[0])).toEqual([60, 1, 1, 80]);
+    expect(decksByHeight(stats("ladder", undefined), ladder(8100))).toEqual([]);
   });
   it("names heights in words", () => {
     expect(rangeName(height(null, 0, 3000, 0))).toBe("below 3,000 trophies");
