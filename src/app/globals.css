@@ -45,9 +45,9 @@
     --ink: #eef3f8;
     --muted: #c3d0df;
     --win: #7fe0ae;
-    --loss: #ffa3ae;
+    --loss: #ffb3bc;
     --glass: rgb(17 35 62 / 0.62);
-    --control: rgb(190 215 255 / 0.1);
+    --control: rgb(190 215 255 / 0.09);
     --pressed: rgb(190 215 255 / 0.16);
     --chip: rgb(200 220 255 / 0.18);
     --float: rgb(20 40 70 / 0.62);
@@ -60,9 +60,9 @@
     --press: inset 0 0 0 1px rgb(200 220 255 / 0.12);
     --wave-1: #0d2650;
     --wave-2: #12397c;
-    --wave-3: #17479a;
+    --wave-3: #153f8a;
     --wave-4: #0f2f69;
-    --crest: rgb(150 195 255 / 0.3);
+    --crest: rgb(150 195 255 / 0.14);
     --glow: 255 170 40;
     --glow-strength: 0.32;
   }

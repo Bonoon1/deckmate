@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { shot, stored, touchTargets } from "./checks";
+import { playerStored, shot, stored, touchTargets } from "./checks";
 
 test.use({ baseURL: "http://localhost:3101", serviceWorkers: "allow" });
 
@@ -10,6 +10,7 @@ const open = async (page: Page) => {
   await page.getByLabel("App PIN").fill("e2e-test-pin");
   await page.getByRole("button", { name: "Look up player" }).click();
   await expect(page.getByRole("heading", { name: "Mock Player" }).first()).toBeVisible();
+  await playerStored(page);
 };
 const nav = (page: Page, name: string) => page.getByRole("navigation").getByRole("link", { name }).click();
 

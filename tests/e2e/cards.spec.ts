@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { accessible, noSidewaysScroll, shot, tilesReadable, touchTargets } from "./checks";
+import { accessible, noSidewaysScroll, playerStored, shot, tilesReadable, touchTargets } from "./checks";
 import { read, trained } from "./trained";
 
 async function open(page: Page, model: object | null = trained(), stats: object = { ...read("stats"), sample: false }) {
@@ -9,6 +9,7 @@ async function open(page: Page, model: object | null = trained(), stats: object 
   await page.getByLabel("Player tag").fill("#2PYLQ");
   await page.getByRole("button", { name: "Look up player" }).click();
   await expect(page.getByRole("heading", { name: "Sample Player" }).first()).toBeVisible();
+  await playerStored(page);
 }
 const check = async (page: Page, where: string) => {
   await noSidewaysScroll(page);

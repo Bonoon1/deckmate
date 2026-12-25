@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { accessible, noSidewaysScroll, shot, stored, tilesReadable, touchTargets } from "./checks";
+import { accessible, noSidewaysScroll, playerStored, shot, stored, tilesReadable, touchTargets } from "./checks";
 
 const read = (name: string) => JSON.parse(readFileSync(`data/sample/${name}.json`, "utf8"));
 const part = { games: 1400, accuracy: 0.557 };
@@ -43,6 +43,7 @@ async function open(page: Page, world: World = {}) {
   await page.getByLabel("Player tag").fill("#2PYLQ");
   await page.getByRole("button", { name: "Look up player" }).click();
   await expect(page.getByRole("heading", { name: "Sample Player" }).first()).toBeVisible();
+  await playerStored(page);
   return errors;
 }
 const check = async (page: Page) => {
@@ -417,6 +418,7 @@ test("2v2 gets the newest 2v2 battles along with the partner", async ({ page }) 
   await expect(page.locator(".team")).toHaveCount(2);
   await page.getByRole("link", { name: "Player", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sample Player" }).first()).toBeVisible();
+  await playerStored(page);
   // They are still there after closing the app.
   await page.goto("/decks");
   await expect(page.locator(".team")).toHaveCount(2);

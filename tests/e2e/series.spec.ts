@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { accessible, noSidewaysScroll, shot, tilesReadable, touchTargets } from "./checks";
+import { accessible, noSidewaysScroll, playerStored, shot, tilesReadable, touchTargets } from "./checks";
 import { read, trained } from "./trained";
 
 async function open(page: Page, { cards, trophies }: { cards?: number; trophies?: number } = {}) {
@@ -13,6 +13,7 @@ async function open(page: Page, { cards, trophies }: { cards?: number; trophies?
   await page.getByLabel("Player tag").fill("#2PYLQ");
   await page.getByRole("button", { name: "Look up player" }).click();
   await expect(page.getByRole("heading", { name: "Sample Player" }).first()).toBeVisible();
+  await playerStored(page);
   await page.getByRole("link", { name: "Decks", exact: true }).click();
   await page.getByRole("button", { name: "Crown Series" }).click();
   await expect(page.getByRole("heading", { name: "Crown Series decks" })).toBeVisible();

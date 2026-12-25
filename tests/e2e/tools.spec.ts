@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { noSidewaysScroll, shot, tilesReadable, touchTargets } from "./checks";
+import { noSidewaysScroll, playerStored, shot, tilesReadable, touchTargets } from "./checks";
 
 const read = (name: string) => JSON.parse(readFileSync(`data/sample/${name}.json`, "utf8"));
 /** The made-up player, with statistics that count as real, so heights are used. */
@@ -12,6 +12,7 @@ async function open(page: Page, errors: string[] = []) {
   await page.getByLabel("Player tag").fill("#2PYLQ");
   await page.getByRole("button", { name: "Look up player" }).click();
   await expect(page.getByRole("heading", { name: "Sample Player" }).first()).toBeVisible();
+  await playerStored(page);
 }
 const check = async (page: Page) => {
   await noSidewaysScroll(page);

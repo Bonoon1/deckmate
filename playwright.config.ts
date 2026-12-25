@@ -7,6 +7,8 @@ export default defineConfig({
   // The first start of a browser can be slow.
   timeout: 60_000,
   retries: ci ? 1 : 0,
+  // Which test failed also shows on the page of the run, which anyone can read. The log asks for a login.
+  reporter: ci ? [["list"], ["github"]] : "list",
   // The build server is small, and one test measures time.
   fullyParallel: !ci,
   workers: ci ? 1 : 4,

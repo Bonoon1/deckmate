@@ -40,6 +40,52 @@ export const stored = (page: Page) =>
     const kept = await (await caches.open("deckmate-data")).match("/live.json");
     return kept ? kept.text() : "";
   });
+/** A player shows before it is stored, which takes a moment. A test that opens an address right away would lose it. */
+export const playerStored = (page: Page) => expect.poll(() => stored(page)).not.toBe("");
+
+/** What WCAG asks for between normal text and what is behind it. */
+const CONTRAST = 4.5;
+
+/**
+ * Every colour of text against every point of the backdrop, bare and through each kind of glass. Where a text
+ * ends up differs per phone and per font, so a check of the texts on one screen can miss a weak spot.
+ */
+export async function readableAnywhere(page: Page) {
+  const weak: string[] = [];
+  for (const glass of ["transparent", "var(--glass)", "var(--control)"]) {
+    const bare = await page.addStyleTag({ content: `
+      .top, main, .nav, .shell::after { display: none !important; }
+      .shell::before { content: ""; position: fixed; inset: 0; background: ${glass}; }` });
+    const picture = (await page.screenshot({ scale: "css" })).toString("base64");
+    await bare.evaluate((e) => (e as Element).remove());
+    weak.push(...(await page.evaluate(async ({ picture, glass, least }) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${picture}`)).blob());
+      const pen = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+      pen.drawImage(image, 0, 0);
+      const { data } = pen.getImageData(0, 0, image.width, image.height);
+      const light = (rgb: ArrayLike<number>) => {
+        const [r, g, b] = [0, 1, 2].map((i) => { const c = rgb[i]! / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+      };
+      let [darkest, lightest] = [1, 0];
+      for (let i = 0; i < data.length; i += 4 * 3) {
+        const at = light(data.subarray(i, i + 3));
+        darkest = Math.min(darkest, at);
+        lightest = Math.max(lightest, at);
+      }
+      const probe = document.body.appendChild(document.createElement("i"));
+      const weak = ["--ink", "--muted", "--win", "--loss"].flatMap((name) => {
+        probe.style.color = `var(${name})`;
+        const ink = light(getComputedStyle(probe).color.match(/[\d.]+/g)!.map(Number));
+        const worst = Math.min(...[darkest, lightest].map((at) => (Math.max(ink, at) + 0.05) / (Math.min(ink, at) + 0.05)));
+        return worst < least ? [`${name} on ${glass}: ${worst.toFixed(2)}`] : [];
+      });
+      probe.remove();
+      return weak;
+    }, { picture, glass, least: CONTRAST })));
+  }
+  expect(weak).toEqual([]);
+}
 
 /**
  * Whether every text stands out enough from what is really behind it. Panels let the backdrop shine
@@ -89,7 +135,7 @@ async function readable(page: Page, where: string) {
     const bare = await page.addStyleTag({ content: "*, *::placeholder { color: transparent !important; text-decoration-color: transparent !important; } .messages { -webkit-mask: none !important; mask: none !important; }" });
     const picture = (await page.screenshot({ scale: "css" })).toString("base64");
     await bare.evaluate((e) => (e as Element).remove());
-    const bad = await page.evaluate(async ({ picture, texts }) => {
+    const bad = await page.evaluate(async ({ picture, texts, least }) => {
       const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${picture}`)).blob());
       const pen = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
       const light = (rgb: ArrayLike<number>) => {
@@ -105,9 +151,9 @@ async function readable(page: Page, where: string) {
           const back = light(data.subarray(i, i + 3));
           worst = Math.min(worst, (Math.max(ink, back) + 0.05) / (Math.min(ink, back) + 0.05));
         }
-        return worst < (large ? 3 : 4.5) ? [`"${text}" ${worst.toFixed(2)}`] : [];
+        return worst < (large ? 3 : least) ? [`"${text}" ${worst.toFixed(2)}`] : [];
       });
-    }, { picture, texts });
+    }, { picture, texts, least: CONTRAST });
     for (const one of bad) faint.add(one);
   }
   await page.evaluate((y) => scrollTo(0, y), start);
