@@ -215,6 +215,54 @@ for (const width of [375, 430])
     expect(errors).toEqual([]);
   });
 
+for (const width of [375, 430])
+  test(`more decks to choose from at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    const errors = await open(page, { model: model(0.485) });
+    await page.getByRole("link", { name: "Decks", exact: true }).click();
+    const decks = page.locator(".deck");
+    const names = () => decks.evaluateAll((all) => all.map((d) => [...d.querySelectorAll(".tile-name")].map((t) => t.textContent).sort().join()));
+    const make = page.getByRole("button", { name: "Make 3 new decks" });
+    await expect(page.getByRole("heading", { name: "More decks to choose from" })).toBeVisible();
+    const first = await decks.count();
+    // The next known decks, for as long as there are any.
+    const known = page.getByRole("button", { name: /^Show \d+ more known/ });
+    const left = Number((await known.innerText()).match(/(\d+) left/)![1]);
+    await known.click();
+    await expect(decks).toHaveCount(first + Math.min(10, left));
+    await expect(decks.nth(first).locator(".deck-facts")).toContainText(/Win rate \d+\.\d%, \d\.\d elixir, [\d,]+ games/);
+    // New ones, and different new ones when asked again.
+    const before = await decks.count();
+    await make.click();
+    await expect(decks).toHaveCount(before + 3);
+    await expect(decks.last()).toContainText("Experimental");
+    await expect(decks.last().locator(".deck-facts")).toContainText("made by the app");
+    await make.click();
+    await expect(decks).toHaveCount(before + 6);
+    const all = await names();
+    expect(new Set(all).size).toBe(all.length);
+    await check(page);
+    await accessible(page, "more decks");
+    await shot(page, `${width}-more-decks`);
+    // Everything that can be done with a deck is one tap away.
+    await decks.last().getByText("Figures, save and discuss").click();
+    await expect(decks.last()).toContainText("the win rate is already lowered");
+    await decks.last().getByRole("button", { name: "Save" }).click();
+    await expect(decks.last().getByRole("button", { name: "Saved" })).toBeVisible();
+    // The list is still there after a look somewhere else.
+    await page.getByRole("link", { name: "Saved", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Saved" }).first()).toBeVisible();
+    await page.getByRole("link", { name: "Decks", exact: true }).click();
+    await expect(decks).toHaveCount(before + 6);
+    expect(await names()).toEqual(all);
+    // Popular only: nothing the app made.
+    await page.getByRole("button", { name: "Popular only" }).click();
+    await expect(page.getByRole("heading", { name: "More decks to choose from" })).toBeVisible();
+    await expect(make).toHaveCount(0);
+    await expect(page.getByText("Experimental", { exact: true })).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
 test("only popular decks, wherever the app makes decks", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   const errors = await open(page, { model: model(0.485) });

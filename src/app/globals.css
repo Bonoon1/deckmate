@@ -286,6 +286,9 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .deck-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .deck-actions .primary { flex: 1 0 100%; }
 .deck-actions .button:not(.primary) { flex: 1; }
+.more-decks { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
+.more-decks .button { flex-direction: column; gap: 3px; }
+.more-decks small { color: var(--muted); font-size: 14px; font-weight: 400; }
 .issues { padding: 11px 14px; border: 1px solid rgb(200 31 55 / 0.45); border-radius: 16px; background: rgb(200 31 55 / 0.1); font-size: 15px; }
 .issues ul { list-style: disc; padding-left: 18px; }
 

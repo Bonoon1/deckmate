@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { SLOT_RULES } from "../src/config/deck-rules.ts";
-import { arrangeDeck, createEngine, createSearch, seededRandom, type CardId, type Engine, type ModelFile } from "../src/engine/index.ts";
+import { DECK_SIZE, MAX_SHARED_CARDS, SLOT_RULES } from "../src/config/deck-rules.ts";
+import { arrangeDeck, createEngine, createSearch, seededRandom, sharedCards, type BuiltDeck, type CardId, type Engine, type ModelFile } from "../src/engine/index.ts";
 import { fitSpecials, openSlots, type SpecialCard } from "../src/engine/slots.ts";
 import { sampleEngineData } from "../src/lib/sample.ts";
 import { collection, engine, search } from "./helpers.ts";
@@ -95,5 +95,47 @@ describe("known decks first", () => {
     expect(known.length).toBeGreaterThan(0);
     expect(known.every((d) => !d.experimental)).toBe(true);
     expect(search.recommend().decks.slice(0, known.length)).toEqual(known);
+  });
+});
+
+describe("more decks to choose from", () => {
+  const key = ({ deck }: BuiltDeck) => deck.cards.toSorted((a, b) => a - b).join();
+  const first = search.recommend().decks;
+
+  it("go on from the first ones with every other known deck", () => {
+    const known = search.known();
+    const all = search.allKnown();
+    expect(all.slice(0, known.length)).toEqual(known);
+    expect(all.length).toBeGreaterThan(known.length);
+    expect(new Set(all.map(key)).size).toBe(all.length);
+    for (const [i, d] of all.entries()) {
+      expect(d.experimental).toBe(false);
+      expect(d.metrics.evenWinRate).toBeGreaterThanOrEqual(47);
+      // One other card does not make another deck.
+      for (const other of all.slice(0, i)) expect(sharedCards(d.deck.cards, other.deck.cards)).toBeLessThan(DECK_SIZE - 1);
+    }
+  });
+
+  it("are new every time the player asks again", () => {
+    const shown = [...first];
+    for (let round = 0; round < 3; round++) {
+      const more = search.moreNew(shown.map((d) => d.deck.cards));
+      expect(more.length).toBeGreaterThan(0);
+      for (const d of more) {
+        expect(d.experimental).toBe(true);
+        expect(engine.check(d.deck, { collection })).toEqual([]);
+        expect(d.metrics.evenWinRate).toBeGreaterThanOrEqual(47);
+        for (const other of shown) expect(sharedCards(d.deck.cards, other.deck.cards)).toBeLessThanOrEqual(MAX_SHARED_CARDS);
+        shown.push(d);
+      }
+    }
+    const again = first.map((d) => d.deck.cards);
+    expect(search.moreNew(again)).toEqual(search.moreNew(again));
+  });
+
+  it("leave out the cards the player excluded", () => {
+    const never = first[0]!.deck.cards[0]!;
+    const picky = createSearch(engine, { collection, excluded: [never] });
+    for (const d of [...picky.allKnown(), ...picky.moreNew([])]) expect(d.deck.cards).not.toContain(never);
   });
 });

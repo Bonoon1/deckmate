@@ -185,8 +185,15 @@ export function DeckCard({
 
   const record = recordWith(played, deck);
 
+  const warning = experimental && app.predictions === "model" && (
+    <p className="note">
+      This is not one of the popular decks in the collected battles. The app looked for the highest prediction, and that
+      finds decks that look better than they are. So the win rate is already lowered: only {OWN_TRUST * 100}% of the lead over 50% counts.
+    </p>
+  );
   const rest = () => (
     <>
+      {folded && warning}
       {issues.length > 0 && (
         <div className="issues">
           <p>{own ? "This deck breaks a rule. It is shown as it is:" : engine.played(deck.cards) ? "Many people play this deck, but watch out:" : "Check this deck:"}</p>
@@ -247,12 +254,7 @@ export function DeckCard({
         <Heading>{title}</Heading>
         {experimental && <span className="tag">Experimental</span>}
       </header>
-      {experimental && app.predictions === "model" && (
-        <p className="note">
-          This is not one of the popular decks in the collected battles. The app looked for the highest prediction, and that
-          finds decks that look better than they are. So the win rate is already lowered: only {OWN_TRUST * 100}% of the lead over 50% counts.
-        </p>
-      )}
+      {!folded && warning}
       {facts && <p className="deck-facts">{facts}</p>}
       <CardGrid>
         {deck.cards.map((id) => (
