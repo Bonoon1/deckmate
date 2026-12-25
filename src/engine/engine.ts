@@ -7,7 +7,7 @@ import {
 } from "../config/deck-rules.ts";
 import { popularity } from "./heights.ts";
 import { buildCatalog } from "./levels.ts";
-import { compileField, compileTeams, formKey, forGroup, levelLead, levelWorth, pairTable, predict, type Levels } from "./model.ts";
+import { compileField, compileOutline, compileTeams, formKey, forGroup, levelLead, levelWorth, pairTable, predict, type Levels, type Outline } from "./model.ts";
 import { arrangeDeck, formsInSlots } from "./slots.ts";
 import { checkDeck, countRole } from "./validate.ts";
 import { compileCards } from "./win-conditions.ts";
@@ -118,10 +118,18 @@ export function createEngine(data: EngineData) {
       if (card && !card.forms.includes(form)) catalog.set(card.id, { ...card, forms: [...card.forms, form].sort() });
     }
   const mostGames = Math.max(1, ...formGames.values());
+  const formValues = { evolution: new Map<CardId, number>(), hero: new Map<CardId, number>() };
   /** Popularity only breaks ties between forms the model has no opinion on. */
-  const formValue = (id: CardId, form: "evolution" | "hero") =>
-    model.members.reduce((n, m) => n + m.share * (m.forms?.[formKey(id, form)] ?? 0), 0) +
-    (0.001 * (formGames.get(formKey(id, form)) ?? 0)) / mostGames;
+  const formValue = (id: CardId, form: "evolution" | "hero") => {
+    let value = formValues[form].get(id);
+    if (value === undefined) {
+      value =
+        model.members.reduce((n, m) => n + m.share * (m.forms?.[formKey(id, form)] ?? 0), 0) +
+        (0.001 * (formGames.get(formKey(id, form)) ?? 0)) / mostGames;
+      formValues[form].set(id, value);
+    }
+    return value;
+  };
 
   const arrange = (
     cards: readonly CardId[],
@@ -156,16 +164,20 @@ export function createEngine(data: EngineData) {
   // The popular decks come first, so a place in `field` is the same place in the results.
   const everyone = [...field, ...ready(data.others ?? [])];
   const scoreField = compileField(model, everyone);
-  /** Card -> 1 for every known deck that holds it. */
-  const holds = new Map<CardId, Uint8Array>();
+  /** Per card the known decks that hold it: as a list, and as a 1 at the place of each. */
+  const holds = new Map<CardId, { list: number[]; row: Uint8Array }>();
   known.forEach(({ meta }, i) => {
-    for (const id of meta.cards) {
-      let row = holds.get(id);
-      if (!row) holds.set(id, (row = new Uint8Array(known.length)));
-      row[i] = 1;
+    for (const id of new Set(meta.cards)) {
+      let held = holds.get(id);
+      if (!held) holds.set(id, (held = { list: [], row: new Uint8Array(known.length) }));
+      held.list.push(i);
+      held.row[i] = 1;
     }
   });
-  const shared = new Uint8Array(known.length);
+  const nowhere = { list: [], row: new Uint8Array(known.length) };
+  /** Which question a known deck was last looked at for, so none counts twice. */
+  const looked = new Uint32Array(known.length);
+  let question = 0;
   /** Only a model that was trained and tested has shown how far a search goes too far. */
   const doubts = model.trainedTo !== undefined;
   const careful = (odds: number) => (odds > 0 ? OWN_TRUST * odds : odds);
@@ -187,31 +199,52 @@ export function createEngine(data: EngineData) {
   }
 
   function games(cards: readonly CardId[]) {
-    shared.fill(0);
-    for (const id of cards) {
-      const row = holds.get(id);
-      if (row) for (let i = 0; i < row.length; i++) shared[i]! += row[i]!;
-    }
+    const held = cards.map((id) => holds.get(id) ?? nowhere).sort((a, b) => a.list.length - b.list.length);
     let exact = 0;
     let wins = 0;
     let similar = 0;
-    for (let i = 0; i < shared.length; i++) {
-      if (shared[i]! < SIMILAR_DECK_CARDS) continue;
-      const { meta } = known[i]!;
-      if (shared[i] === DECK_SIZE) {
-        exact += meta.games;
-        wins += meta.wins;
-      } else similar += meta.games;
-    }
+    question++;
+    // A similar deck misses so few cards that it has at least one of these, the ones in the fewest decks.
+    for (let k = 0; k <= held.length - SIMILAR_DECK_CARDS; k++)
+      for (const i of held[k]!.list) {
+        if (looked[i] === question) continue;
+        looked[i] = question;
+        let shared = 0;
+        for (let c = 0; c < held.length; c++) shared += held[c]!.row[i]!;
+        if (shared < SIMILAR_DECK_CARDS) continue;
+        const { meta } = known[i]!;
+        if (shared === DECK_SIZE) {
+          exact += meta.games;
+          wins += meta.wins;
+        } else similar += meta.games;
+      }
     return { exact, wins, similar };
   }
 
   function metrics(deck: Deck, collection?: Collection): DeckMetrics {
-    const { cards } = deck;
-    const played = games(cards);
-    const { exact, wins, similar } = played;
-    const result = scoreField(deck, ownLead(cards, collection), trustIn(played));
+    const played = games(deck.cards);
+    const result = scoreField(deck, ownLead(deck.cards, collection), trustIn(played));
+    // One model cannot agree or disagree with anything, so it earns nothing here.
+    const agreement = model.members.length > 1 ? 1 - Math.min(1, (result.disagreement * 100) / FULL_DISAGREEMENT) : 0;
+    return figures(deck.cards, played, result, agreement, collection);
+  }
 
+  let outline: ReturnType<typeof compileOutline> | undefined;
+  /**
+   * The figures if all models would agree about the deck, for a search to tell quickly that a
+   * deck cannot win. Score and confidence are never below those of `metrics`; the rest is the same.
+   */
+  function atBest(deck: Deck, collection?: Collection): DeckMetrics {
+    outline ??= compileOutline(model, everyone);
+    const played = games(deck.cards);
+    const { mean, even, deviation } = outline(deck, ownLead(deck.cards, collection), trustIn(played));
+    // A hair too high, so rounding never rules a deck out.
+    const result = { mean: mean + 1e-9, even: even + 1e-9, deviation };
+    return figures(deck.cards, played, result, model.members.length > 1 ? 1 : 0, collection);
+  }
+
+  /** `agreement` is how much the models agree, 0-1. */
+  function figures(cards: readonly CardId[], { exact, wins, similar }: ReturnType<typeof games>, result: Outline, agreement: number, collection?: Collection): DeckMetrics {
     const seen = Math.log1p(exact + 0.25 * similar) / Math.log1p(FULL_DATA_GAMES);
     let knownPairs = 0;
     let pairs = 0;
@@ -220,9 +253,6 @@ export function createEngine(data: EngineData) {
         pairs++;
         knownPairs += Math.min(1, pairGames(cards[i]!, cards[j]!) / (model.pairGames ?? KNOWN_PAIR_GAMES));
       }
-    // One model cannot agree or disagree with anything, so it earns nothing here.
-    const agreement =
-      model.members.length > 1 ? 1 - Math.min(1, (result.disagreement * 100) / FULL_DISAGREEMENT) : 0;
     const confidence =
       100 * (0.4 * Math.min(1, seen) + 0.35 * (pairs ? knownPairs / pairs : 0) + 0.25 * agreement);
 
@@ -397,6 +427,7 @@ export function createEngine(data: EngineData) {
     arrange,
     arrangeLink,
     metrics,
+    atBest,
     /** What the player's levels are compared with; null when win rates leave levels out. */
     normalLevel: levelsCount ? normalLevel : null,
     levelGain,

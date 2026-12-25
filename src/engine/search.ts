@@ -155,6 +155,8 @@ export function createSearch(engine: Engine, player: Player) {
   const arrange = (cards: readonly CardId[], keep?: Deck["forms"]) => engine.arrange(cards, collection, slots, keep);
   /** The numbers of a deck exactly as it is, without choosing other forms. */
   const measure = (deck: Deck): BuiltDeck => ({ deck, metrics: engine.metrics(deck, collection) });
+  /** The same, but as if all models agree: much faster, and never lower than the real score and confidence. */
+  const atBest = (deck: Deck): BuiltDeck => ({ deck, metrics: engine.atBest(deck, collection) });
   const build = (cards: readonly CardId[], keep?: Deck["forms"]): BuiltDeck | null => {
     const deck = arrange(cards, keep);
     return deck && measure(deck);
@@ -201,7 +203,7 @@ export function createSearch(engine: Engine, player: Player) {
     locked?: ReadonlySet<CardId>;
     excluded?: ReadonlySet<CardId>;
     maxSwaps?: number;
-    /** null for decks that are not allowed. */
+    /** null for decks that are not allowed. Never lower for the same deck with a higher score or confidence. */
     value: (built: BuiltDeck) => number | null;
     /** What `value` can be at most, for skipping the figures of a deck that cannot win anyway. */
     ceiling?: (deck: Deck) => number;
@@ -243,7 +245,10 @@ export function createSearch(engine: Engine, player: Player) {
           const trial = cards.with(i, id);
           if (!valid(trial, options.excluded) || options.allow?.(trial) === false) continue;
           const deck = arrange(trial);
-          if (!deck || (options.ceiling && options.ceiling(deck) <= (next?.value ?? best))) continue;
+          if (!deck) continue;
+          // Nearly every deck falls short of the best one so far, and that can be seen without its exact figures.
+          const most = options.ceiling ? options.ceiling(deck) : valueOf(atBest(deck));
+          if (most === null || most <= (next?.value ?? best)) continue;
           const built = measure(deck);
           const value = valueOf(built);
           if (value !== null && value > (next?.value ?? best) + 1e-9)
@@ -298,14 +303,9 @@ export function createSearch(engine: Engine, player: Player) {
   /** What the player finds important may never lead to a deck that is too weak to suggest. */
   const worthPlaying = (built: BuiltDeck, cost = 10) => worth(built) - cost * Math.max(0, MIN_WIN_RATE - built.metrics.evenWinRate);
 
-  /**
-   * Up to five different decks: known strong ones first, then own ideas, unless
-   * the player only wants popular decks. Decks that need upgrades only fill up
-   * when hardly anything can be played now.
-   */
-  function recommend(excluded?: ReadonlySet<CardId>): { decks: Suggestion[]; notes: string[] } {
+  /** The known decks that `recommend` begins with, and what it needs to go on from there. */
+  function strongest(excluded?: ReadonlySet<CardId>) {
     const decks: Suggestion[] = [];
-    const notes: string[] = [];
     const different = (cards: readonly CardId[]) =>
       decks.every((d) => sharedCards(d.deck.cards, cards) <= MAX_SHARED_CARDS);
 
@@ -323,6 +323,19 @@ export function createSearch(engine: Engine, player: Player) {
       }
     };
     take(good.filter((d) => !d.low), player.popular ? MOST_DECKS : ENOUGH_DECKS);
+    return { decks, different, fillUp: () => take(good.filter((d) => d.low), ENOUGH_DECKS) };
+  }
+  /** What `recommend` begins with. This takes no time, so it can be shown while the rest is worked out. */
+  const known = (): Suggestion[] => strongest().decks;
+
+  /**
+   * Up to five different decks: known strong ones first, then own ideas, unless
+   * the player only wants popular decks. Decks that need upgrades only fill up
+   * when hardly anything can be played now.
+   */
+  function recommend(excluded?: ReadonlySet<CardId>): { decks: Suggestion[]; notes: string[] } {
+    const { decks, different, fillUp } = strongest(excluded);
+    const notes: string[] = [];
     if (decks.length < ENOUGH_DECKS)
       notes.push(
         `${["No known decks fit", "Only 1 known deck fits"][decks.length] ?? `Only ${decks.length} known decks fit`} your collection. Known decks need cards you own that are not far behind your best cards in level${never.size ? " and did not exclude" : ""}, a predicted win rate of at least ${MIN_WIN_RATE}%, and at least 3 different cards.${player.popular ? " Choose All decks to also get decks that the app puts together from your cards." : ""}`,
@@ -353,7 +366,7 @@ export function createSearch(engine: Engine, player: Player) {
         notes.push("Your collection does not have enough usable cards for two new decks that are different and good enough.");
     }
     const ready = decks.length;
-    take(good.filter((d) => d.low), ENOUGH_DECKS);
+    fillUp();
     if (decks.length > ready) notes.push("Some decks need upgrades first. Each of them says which cards are too low.");
     return { decks, notes };
   }
@@ -561,7 +574,9 @@ export function createSearch(engine: Engine, player: Player) {
       slots,
       cards: allowed.toSorted((a, b) => behind(a) - behind(b) || strength(b) - strength(a) || a - b),
       known: popularDecks().filter(({ deck }) => !deck.cards.some((id) => tooLow(id))),
-      build,
+      arrange,
+      measure,
+      atBest,
       valid,
       value,
       climb: (start, from, value) => climb(start, { pool: from, maxSwaps: 8, value }),
@@ -692,7 +707,7 @@ export function createSearch(engine: Engine, player: Player) {
     return best && { card: best.card, scoreChange: best.built.metrics.score - base.metrics.score };
   }
 
-  return { owns: (id: CardId) => collection.has(id), build, measure, pool, tooLow: (id: CardId) => tooLow(id), recommend, buildAround, improve, cheaper, without, bestReplacement, finish, swaps, counter, war, starts, refine, wish, mostWish, upgrades };
+  return { owns: (id: CardId) => collection.has(id), build, measure, pool, tooLow: (id: CardId) => tooLow(id), known, recommend, buildAround, improve, cheaper, without, bestReplacement, finish, swaps, counter, war, starts, refine, wish, mostWish, upgrades };
 }
 
 export type Search = ReturnType<typeof createSearch>;

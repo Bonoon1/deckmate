@@ -2,7 +2,7 @@ import { DECK_SIZE, MIN_ANTI_AIR, type SlotRule } from "../config/deck-rules.ts"
 import { sharedCards } from "./engine.ts";
 import type { Catalog } from "./levels.ts";
 import type { BuiltDeck } from "./search.ts";
-import type { CardId, Collection } from "./types.ts";
+import type { CardId, Collection, Deck } from "./types.ts";
 
 /** What a collection lacks for a number of decks that share no card. */
 export interface Shortage {
@@ -76,7 +76,11 @@ export interface WarTools<T extends BuiltDeck> {
   cards: readonly CardId[];
   /** Known decks the player can make. */
   known: readonly T[];
-  build: (cards: readonly CardId[]) => BuiltDeck | null;
+  /** These cards as a deck, or null when they do not fit the slots. */
+  arrange: (cards: readonly CardId[]) => Deck | null;
+  measure: (deck: Deck) => BuiltDeck;
+  /** Like `measure` and much faster, with figures for which `value` is never lower. */
+  atBest: (deck: Deck) => BuiltDeck;
   valid: (cards: readonly CardId[]) => boolean;
   value: (built: BuiltDeck) => number;
   climb: (start: readonly CardId[], pool: readonly CardId[], value: (built: BuiltDeck) => number) => BuiltDeck | null;
@@ -89,7 +93,7 @@ const PASSES = 6;
 const MOVES = 4;
 
 /** The best decks without a shared card, or null when there are not enough cards. */
-export function warDecks({ count, catalog, slots, cards, known, build, valid, value, climb }: WarTools<BuiltDeck>): BuiltDeck[] | null {
+export function warDecks({ count, catalog, slots, cards, known, arrange, measure, atBest, valid, value, climb }: WarTools<BuiltDeck>): BuiltDeck[] | null {
   if (shortages(cards, count, catalog, slots).length) return null;
   const without = (decks: readonly (readonly CardId[])[]) => cards.filter((id) => !decks.some((d) => d.includes(id)));
 
@@ -112,24 +116,40 @@ export function warDecks({ count, catalog, slots, cards, known, build, valid, va
   const starts = [...families.slice(0, STARTS), []].flatMap((family) => {
     const own = family.map((d) => d.deck.cards);
     const dealt = deal([...own, ...Array.from({ length: count - own.length }, () => [])], without(own), catalog, slots);
-    const decks = dealt?.flatMap((d) => build(d) ?? []);
+    const decks = dealt?.flatMap((d) => arrange(d) ?? []).map(measure);
     return decks?.length === count ? [decks] : [];
   });
 
-  interface Option {
+  interface Exact {
     built: BuiltDeck;
     value: number;
+  }
+  interface Option {
+    /** What the deck is worth at most. */
+    most: number;
+    /** Worked out only for a deck that can still win. */
+    exact: () => Exact;
   }
   const tried = new Map<string, Option | null>();
   /** One card of a deck replaced. The same decks come up again and again, so each is worked out once. */
   function swap({ deck }: BuiltDeck, at: number, card: CardId): Option | null {
     const next = deck.cards.with(at, card);
     const key = next.toSorted((a, b) => a - b).join();
-    let option = tried.get(key);
-    if (option === undefined) {
-      const built = valid(next) ? build(next) : null;
-      tried.set(key, (option = built && { built, value: value(built) }));
-    }
+    const before = tried.get(key);
+    if (before !== undefined) return before;
+    const arranged = valid(next) ? arrange(next) : null;
+    let known: Exact | undefined;
+    const option = arranged && {
+      most: value(atBest(arranged)),
+      exact: () => {
+        if (!known) {
+          const built = measure(arranged);
+          known = { built, value: value(built) };
+        }
+        return known;
+      },
+    };
+    tried.set(key, option);
     return option;
   }
 
@@ -138,20 +158,30 @@ export function warDecks({ count, catalog, slots, cards, known, build, valid, va
    * back what the other gives up, or a card that no deck uses yet.
    */
   function passOn(decks: BuiltDeck[]): boolean {
-    const better = (a: Option | null, b: Option | null) => (!a || (b && b.value > a.value) ? b : a);
+    const better = (a: Exact | null, b: Option | null) => {
+      if (!b || (a && b.most <= a.value)) return a;
+      const found = b.exact();
+      return !a || found.value > a.value ? found : a;
+    };
     const bench = without(decks.map((d) => d.deck.cards));
     const values = decks.map(value);
     let best: { gain: number; from: number; to: number; giver: BuiltDeck; taker: BuiltDeck } | null = null;
     decks.forEach((giver, from) =>
       giver.deck.cards.forEach((card, at) => {
-        const filled = bench.reduce<Option | null>((found, id) => better(found, swap(giver, at, id)), null);
+        const filled = bench.reduce<Exact | null>((found, id) => better(found, swap(giver, at, id)), null);
         decks.forEach((taker, to) => {
           if (to === from) return;
           taker.deck.cards.forEach((back, place) => {
-            const taken = swap(taker, place, card);
-            const given = taken && better(filled, swap(giver, at, back));
-            const gain = taken && given ? taken.value + given.value - values[from]! - values[to]! : 0;
-            if (taken && given && gain > (best?.gain ?? 1e-6)) best = { gain, from, to, giver: given.built, taker: taken.built };
+            const least = values[from]! + values[to]! + (best?.gain ?? 1e-6);
+            const taking = swap(taker, place, card);
+            if (!taking) return;
+            const giving = swap(giver, at, back);
+            // A hair of room, because the order of adding up changes the last decimals.
+            if (taking.most + Math.max(filled?.value ?? -Infinity, giving?.most ?? -Infinity) < least - 1e-6) return;
+            const taken = taking.exact();
+            const given = better(filled, giving);
+            const gain = given ? taken.value + given.value - values[from]! - values[to]! : 0;
+            if (given && gain > (best?.gain ?? 1e-6)) best = { gain, from, to, giver: given.built, taker: taken.built };
           });
         });
       }),
